@@ -9,6 +9,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Android app foundation and GitHub Actions debug APK build
 - [x] YouTube search with paginated results and local recent-search history
 - [x] Open YouTube watch, Shorts, live, embed and youtu.be links directly from Search
+- [x] Receive shared YouTube URLs from the Android Share sheet (including while YUNO is already running)
 - [x] Open YouTube playlist links with real playlist metadata and paginated contents
 - [x] Video metadata, thumbnails, channel links and upload-date labels
 - [x] Video stream resolution and Media3 playback
@@ -50,6 +51,7 @@ The project is under active development. A successful CI build confirms compilat
 - The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or prove end-to-end tunnel traffic. Hysteria2 uses UDP and therefore cannot be assessed by this TCP diagnostic.
 - IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
 - Picture-in-Picture compiles into the app but still needs testing with actual devices and Android launchers.
+- Android Share-sheet integration is implemented for text/plain YouTube links; it still needs testing against different source apps and their share-text formats.
 - The current build is a debug APK. Release signing, Play distribution and device-specific QA remain future work.
 
 ## Build

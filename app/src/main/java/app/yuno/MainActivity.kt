@@ -141,6 +141,8 @@ private fun YunoApp(
 
     androidx.compose.runtime.LaunchedEffect(sharedUrl) {
         sharedUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            selectedVideo = null
+            selectedChannel = null
             searchQuery = url
             destination = YunoDestination.SEARCH
             onSharedUrlConsumed()
