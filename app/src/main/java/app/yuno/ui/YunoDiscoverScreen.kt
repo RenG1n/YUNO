@@ -15,27 +15,29 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
+import kotlinx.coroutines.launch
 
 private data class DiscoverCategory(val title: String, val query: String)
 
@@ -61,14 +63,22 @@ fun YunoDiscoverScreen(
     var selected by remember { mutableStateOf(0) }
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var nextPageToken by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(selected) {
         loading = true
+        loadingMore = false
         error = null
         videos = emptyList()
+        nextPageToken = null
         when (val result = YunoVideoSource.search(discoverCategories[selected].query)) {
-            is VideoSourceResult.Success -> videos = result.value.videos
+            is VideoSourceResult.Success -> {
+                videos = result.value.videos
+                nextPageToken = result.value.nextPageToken
+            }
             is VideoSourceResult.Failure -> error = result.message
         }
         loading = false
@@ -86,7 +96,7 @@ fun YunoDiscoverScreen(
                 Spacer(Modifier.height(14.dp))
                 Text("Категории", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 Spacer(Modifier.height(8.dp))
-                androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(discoverCategories.size) { index ->
                         FilterChip(
                             selected = selected == index,
@@ -129,33 +139,6 @@ fun YunoDiscoverScreen(
                 }
             }
         }
-        if (!loading && error == null && videos.isNotEmpty() && nextPageToken != null) {
-            item {
-                Button(
-                    onClick = {
-                        val categoryQuery = discoverCategories[selected].query
-                        val token = nextPageToken ?: return@Button
-                        scope.launch {
-                            loadingMore = true
-                            when (val result = YunoVideoSource.search(categoryQuery, token)) {
-                                is VideoSourceResult.Success -> {
-                                    val known = videos.mapTo(mutableSetOf()) { it.id }
-                                    videos = videos + result.value.videos.filter { known.add(it.id) }
-                                    nextPageToken = result.value.nextPageToken
-                                }
-                                is VideoSourceResult.Failure -> error = result.message
-                            }
-                            loadingMore = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    enabled = !loadingMore
-                ) {
-                    if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text("Загрузить ещё")
-                }
-            }
-        }
         items(videos, key = { "discover:${discoverCategories[selected].title}:${it.id}" }) { video ->
             Box(Modifier.padding(horizontal = 16.dp)) {
                 VideoResultCard(
@@ -166,6 +149,38 @@ fun YunoDiscoverScreen(
                     subscribed = isSubscribed(video),
                     onSubscribe = { onSubscribe(video) }
                 )
+            }
+        }
+        if (!loading && error == null && videos.isNotEmpty() && nextPageToken != null) {
+            item {
+                Button(
+                    onClick = {
+                        val requestedCategory = selected
+                        val categoryQuery = discoverCategories[requestedCategory].query
+                        val token = nextPageToken ?: return@Button
+                        scope.launch {
+                            loadingMore = true
+                            when (val result = YunoVideoSource.search(categoryQuery, token)) {
+                                is VideoSourceResult.Success -> {
+                                    if (selected == requestedCategory) {
+                                        val known = videos.mapTo(mutableSetOf()) { it.id }
+                                        videos = videos + result.value.videos.filter { known.add(it.id) }
+                                        nextPageToken = result.value.nextPageToken
+                                    }
+                                }
+                                is VideoSourceResult.Failure -> {
+                                    if (selected == requestedCategory) error = result.message
+                                }
+                            }
+                            if (selected == requestedCategory) loadingMore = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    enabled = !loadingMore
+                ) {
+                    if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Загрузить ещё")
+                }
             }
         }
     }
