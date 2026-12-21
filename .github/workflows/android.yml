@@ -42,6 +42,7 @@ jobs:
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
       - name: Install Android NDK
         run: |
+          yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" --install "ndk;27.2.12479018"
       - name: Build Xray Android library
         run: |
@@ -50,6 +51,7 @@ jobs:
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           export PATH="$(go env GOPATH)/bin:$PATH"
           gomobile init
+          mkdir -p app/libs
           cd xraybridge
           go mod tidy
           gomobile bind -v -target=android -androidapi 23 -o ../app/libs/xray.aar .

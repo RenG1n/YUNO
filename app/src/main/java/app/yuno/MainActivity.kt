@@ -50,6 +50,7 @@ import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
+import app.yuno.vpn.VpnRoutingStore
 import app.yuno.data.model.Video
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.ui.YunoEmptyScreen
@@ -91,6 +92,7 @@ private fun YunoApp() {
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
     val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
+    val vpnRoutingStore = remember(context) { VpnRoutingStore(context) }
     var subscriptions by remember(subscriptionStore) { mutableStateOf(subscriptionStore.all()) }
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
@@ -233,6 +235,7 @@ private fun YunoApp() {
                         )
                         YunoDestination.VPN -> YunoVpnScreen(
                             store = proxyConfigStore,
+                            routingStore = vpnRoutingStore,
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.PROFILE -> YunoLibraryScreen(

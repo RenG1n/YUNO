@@ -24,6 +24,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Parser for public Happ-compatible proxy links: VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2/Hy2
 - [x] VPN configuration screen with clipboard paste, HTTPS subscription import, server list and deletion
 - [x] AES-GCM encrypted local storage for proxy credentials using Android Keystore
+- [x] Saved per-app VPN routing policy (YUNO-only or selected launchable apps; applied when the VPN service is completed)
 
 ## Current limitations
 
@@ -31,7 +32,7 @@ The project is under active development. A successful CI build confirms compilat
 - The Shorts screen uses search results filtered for short videos. It is not the official Shorts API, feed ranking, or recommendation system.
 - Local subscriptions are stored on this device only. Google/YouTube account sign-in and cloud synchronization are not implemented.
 - Stream extraction can fail if YouTube changes its website/API behavior or requires additional anti-bot verification.
-- VPN service, per-app routing, and live proxy connections are not implemented. Standard HTTPS subscriptions and public URI links can be imported and stored, but Happ encrypted subscriptions (`happ://crypto` / `happ://crypt`) and advanced Xray JSON arrays are not yet decrypted or imported.
+- Android VpnService and live proxy connections are not implemented yet. Per-app routing choices are stored locally but are not applied until the service is wired to Xray. The Xray Go bridge is built as an Android AAR in CI. Standard HTTPS subscriptions and public URI links can be imported and stored, but Happ encrypted subscriptions (`happ://crypto` / `happ://crypt`) and advanced Xray JSON arrays are not yet decrypted or imported.
 - Runtime compatibility and playback quality need testing across Android versions and devices.
 
 ## Build

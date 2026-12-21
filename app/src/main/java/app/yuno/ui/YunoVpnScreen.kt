@@ -21,12 +21,15 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -36,21 +39,41 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.yuno.vpn.ConfigImportResult
 import app.yuno.vpn.HappConfigParser
 import app.yuno.vpn.ProxyConfig
 import app.yuno.vpn.ProxyConfigStore
+import app.yuno.vpn.VpnRoutingMode
+import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.HappSubscriptionImporter
 import kotlinx.coroutines.launch
 
 @Composable
+private data class VpnAppChoice(val packageName: String, val label: String)
+
+@Composable
 fun YunoVpnScreen(
     store: ProxyConfigStore,
+    routingStore: VpnRoutingStore,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
+    var routingMode by remember(routingStore) { mutableStateOf(routingStore.mode()) }
+    var selectedPackages by remember(routingStore) { mutableStateOf(routingStore.selectedPackages()) }
+    val installedApps = remember(context) {
+        val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        context.packageManager.queryIntentActivities(launcherIntent, 0)
+            .mapNotNull { resolve ->
+                val info = resolve.activityInfo ?: return@mapNotNull null
+                VpnAppChoice(info.packageName, info.loadLabel(context.packageManager).toString())
+            }
+            .distinctBy { it.packageName }
+            .sortedBy { it.label.lowercase() }
+    }
     var sourceText by remember { mutableStateOf("") }
     var configs by remember(store) { mutableStateOf(store.all()) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -160,7 +183,70 @@ fun YunoVpnScreen(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text("Состояние VPN", fontWeight = FontWeight.SemiBold)
-                Text("VPN-ядро ещё не подключено. Конфигурации можно импортировать и хранить, но соединение пока недоступно.", color = YunoVisual.Muted)
+                Text("Xray-core уже включён в сборку. Подключение станет доступно после завершения Android VpnService и генератора конфигураций.", color = YunoVisual.Muted)
+            }
+        }
+        item {
+            Column(
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("Маршрутизация приложений", fontWeight = FontWeight.SemiBold)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = routingMode == VpnRoutingMode.YUNO_ONLY,
+                        onClick = {
+                            routingMode = VpnRoutingMode.YUNO_ONLY
+                            routingStore.setMode(VpnRoutingMode.YUNO_ONLY)
+                        }
+                    )
+                    Column {
+                        Text("Только YUNO")
+                        Text("Через VPN пойдёт только трафик самого клиента.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = routingMode == VpnRoutingMode.SELECTED_APPS,
+                        onClick = {
+                            routingMode = VpnRoutingMode.SELECTED_APPS
+                            routingStore.setMode(VpnRoutingMode.SELECTED_APPS)
+                        }
+                    )
+                    Column {
+                        Text("Выбранные приложения")
+                        Text("В VPN попадут только отмеченные приложения.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                }
+                if (routingMode == VpnRoutingMode.SELECTED_APPS) {
+                    Text("Выбрано: " + selectedPackages.size, color = YunoVisual.Accent, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        if (selectedPackages.isEmpty()) "Отметь хотя бы одно приложение. Пустой список не означает все приложения."
+                        else "Выбранные приложения сохраняются на устройстве.",
+                        color = YunoVisual.Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+            }
+        }
+        if (routingMode == VpnRoutingMode.SELECTED_APPS) {
+            items(installedApps, key = { "vpn-app:" + it.packageName }) { app ->
+                Row(
+                    Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(13.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Checkbox(
+                        checked = app.packageName in selectedPackages,
+                        onCheckedChange = { checked ->
+                            routingStore.setPackageSelected(app.packageName, checked)
+                            selectedPackages = routingStore.selectedPackages()
+                        }
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(app.label, fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(app.packageName, color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+                    }
+                }
             }
         }
         item {
