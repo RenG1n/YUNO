@@ -32,7 +32,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Category-based discovery backed by real YouTube searches
 - [x] Vertical Shorts feed using NewPipe's short-form metadata rather than duration alone
 - [x] Shared dark/glass-inspired visual system
-- [x] Happ-compatible public proxy URI parsing for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2/Hy2
+- [x] Public proxy URI parsing for VLESS, VMess, Shadowsocks, SOCKS5, Trojan, Hysteria2/Hy2 and WireGuard
 - [x] Xray JSON outbound and outbound-array import for supported proxy protocols
 - [x] HTTPS subscription import and clipboard-paste workflow
 - [x] AES-GCM encrypted local proxy-profile storage using Android Keystore

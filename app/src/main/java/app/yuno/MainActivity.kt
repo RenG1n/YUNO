@@ -391,7 +391,7 @@ private fun extractVpnImportText(intent: Intent?): String? {
         ?: return null
     val isShareLink = listOf(
         "vless://", "vmess://", "ss://", "socks://", "socks5://",
-        "trojan://", "hysteria2://", "hy2://", "happ://"
+        "trojan://", "hysteria2://", "hy2://", "happ://", "wireguard://"
     ).any { firstDataLine.startsWith(it, ignoreCase = true) }
     val isJson = rawText.startsWith("{") || rawText.startsWith("[")
     val isHttpsSubscription = firstDataLine.startsWith("https://", ignoreCase = true)
