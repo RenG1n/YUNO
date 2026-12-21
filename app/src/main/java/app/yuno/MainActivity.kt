@@ -53,6 +53,7 @@ import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoDiscoverScreen
 import app.yuno.ui.YunoLibraryScreen
 import app.yuno.ui.YunoSearchScreen
+import app.yuno.ui.YunoShortsScreen
 import app.yuno.ui.YunoSubscriptionsScreen
 import app.yuno.ui.YunoWatchScreen
 import app.yuno.ui.YunoVisual
@@ -175,10 +176,9 @@ private fun YunoApp() {
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
                             onSubscribe = ::toggleSubscription
                         )
-                        YunoDestination.SHORTS -> YunoEmptyScreen(
-                            title = "Shorts",
-                            description = "Короткие видео подключим отдельным разделом.",
-                            modifier = Modifier.weight(1f)
+                        YunoDestination.SHORTS -> YunoShortsScreen(
+                            modifier = Modifier.weight(1f),
+                            onVideoOpened = ::openVideo
                         )
                         YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
                             subscriptions = subscriptions,
