@@ -56,6 +56,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.yuno.data.model.Video
@@ -205,9 +207,13 @@ fun YunoSearchScreen(
         if (query.isBlank()) {
             videos = emptyList()
             nextPageToken = null
+            playlistDetails = null
+            playlistNextPage = null
+            playlistMoreError = null
             error = null
             loading = false
         } else {
+            val requestedQuery = query.trim()
             delay(450)
             loading = true
             error = null
@@ -216,45 +222,59 @@ fun YunoSearchScreen(
             playlistDetails = null
             playlistNextPage = null
             playlistMoreError = null
-            if (isYouTubePlaylistUrl(query)) {
-                when (val result = YunoVideoSource.getPlaylist(query.trim())) {
+            val requestContext = currentCoroutineContext()
+            if (isYouTubePlaylistUrl(requestedQuery)) {
+                val result = YunoVideoSource.getPlaylist(requestedQuery)
+                requestContext.ensureActive()
+                if (query.trim() != requestedQuery) return@LaunchedEffect
+                when (result) {
                     is VideoSourceResult.Success -> {
                         playlistDetails = result.value.details
                         videos = result.value.videos
                         playlistNextPage = result.value.nextPage
                         error = if (videos.isEmpty()) "В этом плейлисте пока нет доступных видео." else null
-                        if (videos.isNotEmpty()) onSearchSucceeded(query.trim())
+                        if (videos.isNotEmpty()) onSearchSucceeded(requestedQuery)
                     }
                     is VideoSourceResult.Failure -> {
                         videos = emptyList()
                         error = result.message
                     }
                 }
-            } else if (extractYouTubeVideoId(query) != null) {
-                val videoId = extractYouTubeVideoId(query).orEmpty()
-                when (val result = YunoVideoSource.resolveStream(videoId)) {
-                    is VideoSourceResult.Success -> {
-                        onQueryChange("")
-                        onVideoClick(result.value)
+            } else {
+                val directVideoId = extractYouTubeVideoId(requestedQuery)
+                if (directVideoId != null) {
+                    val result = YunoVideoSource.resolveStream(directVideoId)
+                    requestContext.ensureActive()
+                    if (query.trim() != requestedQuery) return@LaunchedEffect
+                    when (result) {
+                        is VideoSourceResult.Success -> {
+                            onQueryChange("")
+                            onVideoClick(result.value)
+                        }
+                        is VideoSourceResult.Failure -> {
+                            videos = emptyList()
+                            error = result.message
+                        }
                     }
-                    is VideoSourceResult.Failure -> {
-                        videos = emptyList()
-                        error = result.message
+                } else {
+                    val result = YunoVideoSource.search(requestedQuery)
+                    requestContext.ensureActive()
+                    if (query.trim() != requestedQuery) return@LaunchedEffect
+                    when (result) {
+                        is VideoSourceResult.Success -> {
+                            videos = result.value.videos
+                            nextPageToken = result.value.nextPageToken
+                            error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
+                            if (videos.isNotEmpty()) onSearchSucceeded(requestedQuery)
+                        }
+                        is VideoSourceResult.Failure -> {
+                            videos = emptyList()
+                            error = result.message
+                        }
                     }
-                }
-            } else when (val result = YunoVideoSource.search(query)) {
-                is VideoSourceResult.Success -> {
-                    videos = result.value.videos
-                    nextPageToken = result.value.nextPageToken
-                    error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
-                    if (videos.isNotEmpty()) onSearchSucceeded(query.trim())
-                }
-                is VideoSourceResult.Failure -> {
-                    videos = emptyList()
-                    error = result.message
                 }
             }
-            loading = false
+            if (query.trim() == requestedQuery) loading = false
         }
     }
 
