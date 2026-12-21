@@ -20,6 +20,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -79,8 +80,11 @@ fun YunoVpnScreen(
         if (input.startsWith("https://", ignoreCase = true)) {
             scope.launch {
                 importing = true
-                applyImport(HappSubscriptionImporter.fetch(input))
-                importing = false
+                try {
+                    applyImport(HappSubscriptionImporter.fetch(input))
+                } finally {
+                    importing = false
+                }
             }
         } else {
             applyImport(HappConfigParser.parse(input))
@@ -136,9 +140,10 @@ fun YunoVpnScreen(
                         Icon(Icons.Filled.ContentPaste, contentDescription = null)
                         Text(" Вставить")
                     }
-                    Button(onClick = ::importText, enabled = sourceText.isNotBlank()) {
-                        Text("Импортировать")
+                    Button(onClick = ::importText, enabled = sourceText.isNotBlank() && !importing) {
+                        Text(if (importing) "Загрузка…" else "Импортировать")
                     }
+                    if (importing) CircularProgressIndicator()
                 }
                 message?.let {
                     Text(
