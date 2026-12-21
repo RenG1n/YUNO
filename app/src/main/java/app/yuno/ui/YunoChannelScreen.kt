@@ -1,0 +1,133 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 YUNO contributors
+
+package app.yuno.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.PersonAddAlt1
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
+import app.yuno.data.model.ChannelSubscription
+import app.yuno.data.model.Video
+import app.yuno.data.model.VideoSourceResult
+import app.yuno.data.source.YunoVideoSource
+
+@Composable
+fun YunoChannelScreen(
+    channel: ChannelSubscription,
+    subscribed: Boolean,
+    onBack: () -> Unit,
+    onToggleSubscription: () -> Unit,
+    onVideoClick: (Video) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var videos by remember(channel.url) { mutableStateOf<List<Video>>(emptyList()) }
+    var loading by remember(channel.url) { mutableStateOf(true) }
+    var error by remember(channel.url) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(channel.url) {
+        loading = true
+        error = null
+        when (val result = YunoVideoSource.getChannelVideos(channel.url)) {
+            is VideoSourceResult.Success -> videos = result.value
+            is VideoSourceResult.Failure -> error = result.message
+        }
+        loading = false
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
+                }
+                Text("Канал", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+        }
+        item {
+            Column(
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(20.dp)).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                AsyncImage(
+                    model = channel.avatarUrl,
+                    contentDescription = channel.name,
+                    modifier = Modifier.padding(bottom = 12.dp).height(88.dp).fillMaxWidth(0.25f).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+                Text(channel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Канал YouTube", color = YunoVisual.Muted)
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = onToggleSubscription) {
+                    Icon(
+                        if (subscribed) Icons.Filled.PersonRemove else Icons.Filled.PersonAddAlt1,
+                        contentDescription = null
+                    )
+                    Text(if (subscribed) "  Отписаться" else "  Подписаться")
+                }
+            }
+        }
+        item {
+            Text("Видео канала", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        }
+        if (loading) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator()
+                    Text("  Загружаем видео…", color = YunoVisual.Muted)
+                }
+            }
+        } else if (error != null) {
+            item { Text(error.orEmpty(), color = YunoVisual.Muted) }
+        } else if (videos.isEmpty()) {
+            item { Text("Видео пока не найдены.", color = YunoVisual.Muted) }
+        } else {
+            items(videos, key = { it.id }) { video ->
+                VideoResultCard(
+                    video = video,
+                    onClick = { onVideoClick(video) },
+                    saved = false,
+                    onToggleSaved = {},
+                    subscribed = subscribed,
+                    onSubscribe = onToggleSubscription
+                )
+            }
+        }
+    }
+}
