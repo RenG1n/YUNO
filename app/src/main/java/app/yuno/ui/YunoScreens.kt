@@ -231,7 +231,7 @@ fun YunoSearchScreen(
                     is VideoSourceResult.Success -> {
                         playlistDetails = result.value.details
                         videos = result.value.videos
-                        playlistNextPage = result.value.nextPage
+                        playlistNextPage = result.value.nextPageCursor
                         error = if (videos.isEmpty()) "В этом плейлисте пока нет доступных видео." else null
                         if (videos.isNotEmpty()) onSearchSucceeded(requestedQuery)
                     }
@@ -263,7 +263,7 @@ fun YunoSearchScreen(
                     when (result) {
                         is VideoSourceResult.Success -> {
                             videos = result.value.videos
-                            nextPageCursor = result.value.nextPageCursor
+                            nextPageCursor = result.value.nextPageCursorCursor
                             error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
                             if (videos.isNotEmpty()) onSearchSucceeded(requestedQuery)
                         }
@@ -389,7 +389,7 @@ fun YunoSearchScreen(
                                             if (query.trim() == requestedUrl) {
                                                 val known = videos.mapTo(mutableSetOf()) { it.id }
                                                 videos = videos + result.value.videos.filter { known.add(it.id) }
-                                                playlistNextPage = result.value.nextPage
+                                                playlistNextPage = result.value.nextPageCursor
                                             }
                                         }
                                         is VideoSourceResult.Failure -> {
@@ -432,7 +432,7 @@ fun YunoSearchScreen(
                                             if (query == requestedQuery) {
                                                 val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                                                 videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                                                nextPageCursor = result.value.nextPageCursor
+                                                nextPageCursor = result.value.nextPageCursorCursor
                                             }
                                         }
                                         is VideoSourceResult.Failure -> {
