@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,6 +36,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,6 +49,7 @@ import coil.compose.AsyncImage
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
+import kotlinx.coroutines.launch
 import app.yuno.data.source.YunoVideoSource
 
 @Composable
@@ -61,12 +64,16 @@ fun YunoChannelScreen(
     var videos by remember(channel.url) { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember(channel.url) { mutableStateOf(true) }
     var error by remember(channel.url) { mutableStateOf<String?>(null) }
+    var nextPageToken by remember(channel.url) { mutableStateOf<String?>(null) }
+    var loadingMore by remember(channel.url) { mutableStateOf(false) }
+    var moreError by remember(channel.url) { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(channel.url) {
         loading = true
         error = null
-        when (val result = YunoVideoSource.getChannelVideos(channel.url)) {
-            is VideoSourceResult.Success -> videos = result.value
+        when (val result = YunoVideoSource.getChannelVideoPage(channel.url, null)) {
+            is VideoSourceResult.Success -> { videos = result.value.videos; nextPageToken = result.value.nextPageToken }
             is VideoSourceResult.Failure -> error = result.message
         }
         loading = false
@@ -140,6 +147,34 @@ fun YunoChannelScreen(
                         Spacer(Modifier.height(5.dp))
                         Text(video.channelName, color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
                     }
+                }
+            }
+            if (nextPageToken != null) {
+                item {
+                    Button(
+                        onClick = {
+                            val token = nextPageToken ?: return@Button
+                            scope.launch {
+                                loadingMore = true
+                                moreError = null
+                                when (val result = YunoVideoSource.getChannelVideoPage(channel.url, token)) {
+                                    is VideoSourceResult.Success -> {
+                                        val known = videos.mapTo(mutableSetOf()) { it.id }
+                                        videos = videos + result.value.videos.filter { known.add(it.id) }
+                                        nextPageToken = result.value.nextPageToken
+                                    }
+                                    is VideoSourceResult.Failure -> moreError = result.message
+                                }
+                                loadingMore = false
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !loadingMore
+                    ) {
+                        if (loadingMore) CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
+                        else Text("Загрузить ещё")
+                    }
+                    if (moreError != null) Text(moreError.orEmpty(), color = YunoVisual.Muted)
                 }
             }
         }
