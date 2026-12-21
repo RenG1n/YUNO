@@ -34,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,7 +50,6 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
-import kotlinx.coroutines.launch
 import app.yuno.data.source.YunoVideoSource
 
 @Composable
@@ -62,7 +60,6 @@ fun YunoShortsScreen(modifier: Modifier = Modifier) {
     var refresh by remember { mutableStateOf(0) }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
     var loadingMore by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
 
     LaunchedEffect(refresh) {
         loading = true
