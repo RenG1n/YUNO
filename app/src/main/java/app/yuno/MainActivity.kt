@@ -44,9 +44,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.yuno.data.model.Video
 import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoHomeScreen
 import app.yuno.ui.YunoSearchScreen
+import app.yuno.ui.YunoWatchScreen
 
 private val YunoRed = Color(0xFFE53950)
 private val YunoPink = Color(0xFFFF557D)
@@ -72,6 +74,7 @@ class MainActivity : ComponentActivity() {
 private fun YunoApp() {
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
+    var selectedVideo by remember { mutableStateOf<Video?>(null) }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -81,57 +84,60 @@ private fun YunoApp() {
             surface = YunoSurface
         )
     ) {
-        Scaffold(
-            containerColor = YunoBackground,
-            bottomBar = {
-                if (destination != YunoDestination.SEARCH) {
-                    NavigationBar(containerColor = YunoSurface) {
-                        val items = listOf(
-                            YunoDestination.HOME to Icons.Filled.Home,
-                            YunoDestination.SHORTS to Icons.Filled.PlayArrow,
-                            YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
-                            YunoDestination.PROFILE to Icons.Filled.AccountCircle
-                        )
-                        items.forEach { (item, icon) ->
-                            NavigationBarItem(
-                                selected = destination == item,
-                                onClick = { destination = item },
-                                icon = { Icon(icon, contentDescription = item.label) },
-                                label = { Text(item.label) }
+        if (selectedVideo != null) {
+            YunoWatchScreen(video = selectedVideo!!, onBack = { selectedVideo = null })
+        } else {
+            Scaffold(
+                containerColor = YunoBackground,
+                bottomBar = {
+                    if (destination != YunoDestination.SEARCH) {
+                        NavigationBar(containerColor = YunoSurface) {
+                            val items = listOf(
+                                YunoDestination.HOME to Icons.Filled.Home,
+                                YunoDestination.SHORTS to Icons.Filled.PlayArrow,
+                                YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
+                                YunoDestination.PROFILE to Icons.Filled.AccountCircle
                             )
+                            items.forEach { (item, icon) ->
+                                NavigationBarItem(
+                                    selected = destination == item,
+                                    onClick = { destination = item },
+                                    icon = { Icon(icon, contentDescription = item.label) },
+                                    label = { Text(item.label) }
+                                )
+                            }
                         }
                     }
                 }
-            }
-        ) { innerPadding ->
-            Column(
-                Modifier.fillMaxSize().padding(innerPadding)
-            ) {
-                if (destination != YunoDestination.SEARCH) {
-                    YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
-                }
-                when (destination) {
-                    YunoDestination.HOME -> YunoHomeScreen(Modifier.weight(1f))
-                    YunoDestination.SEARCH -> YunoSearchScreen(
-                        query = searchQuery,
-                        onQueryChange = { searchQuery = it },
-                        modifier = Modifier.weight(1f)
-                    )
-                    YunoDestination.SHORTS -> YunoEmptyScreen(
-                        title = "Shorts",
-                        description = "Короткие видео появятся после подключения источника",
-                        modifier = Modifier.weight(1f)
-                    )
-                    YunoDestination.SUBSCRIPTIONS -> YunoEmptyScreen(
-                        title = "Подписки",
-                        description = "Здесь будут новые видео с выбранных каналов",
-                        modifier = Modifier.weight(1f)
-                    )
-                    YunoDestination.PROFILE -> YunoEmptyScreen(
-                        title = "Твоя библиотека",
-                        description = "История, сохранённое и настройки аккаунта",
-                        modifier = Modifier.weight(1f)
-                    )
+            ) { innerPadding ->
+                Column(Modifier.fillMaxSize().padding(innerPadding)) {
+                    if (destination != YunoDestination.SEARCH) {
+                        YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
+                    }
+                    when (destination) {
+                        YunoDestination.HOME -> YunoHomeScreen(Modifier.weight(1f))
+                        YunoDestination.SEARCH -> YunoSearchScreen(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            modifier = Modifier.weight(1f),
+                            onVideoClick = { selectedVideo = it }
+                        )
+                        YunoDestination.SHORTS -> YunoEmptyScreen(
+                            title = "Shorts",
+                            description = "Короткие видео подключим отдельным разделом.",
+                            modifier = Modifier.weight(1f)
+                        )
+                        YunoDestination.SUBSCRIPTIONS -> YunoEmptyScreen(
+                            title = "Подписки",
+                            description = "Здесь появятся новые видео выбранных каналов.",
+                            modifier = Modifier.weight(1f)
+                        )
+                        YunoDestination.PROFILE -> YunoEmptyScreen(
+                            title = "Твоя библиотека",
+                            description = "История, сохранённое и настройки аккаунта.",
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
@@ -141,29 +147,20 @@ private fun YunoApp() {
 @androidx.compose.runtime.Composable
 private fun YunoTopBar(onSearchClick: () -> Unit) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier
-                    .size(36.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
                     .background(Brush.linearGradient(listOf(YunoPink, YunoRed))),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
             }
             Spacer(Modifier.width(10.dp))
-            Text(
-                "YUNO",
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 1.5.sp
-            )
+            Text("YUNO", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
         }
         IconButton(onClick = onSearchClick) {
             Icon(Icons.Filled.Search, contentDescription = "Поиск")
