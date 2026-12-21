@@ -3,6 +3,8 @@
 
 package app.yuno
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -140,6 +142,24 @@ private fun YunoApp() {
                 resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
                 onPlaybackProgress = { positionMs, durationMs ->
                     libraryStore.saveWatchProgress(selectedVideo!!.id, positionMs, durationMs)
+                },
+                onShareVideo = { video ->
+                    val shareUrl = if (
+                        video.id.startsWith("https://", ignoreCase = true) ||
+                        video.id.startsWith("http://", ignoreCase = true)
+                    ) {
+                        video.id
+                    } else {
+                        "https://www.youtube.com/watch?v=${Uri.encode(video.id)}"
+                    }
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_SUBJECT, video.title)
+                        putExtra(Intent.EXTRA_TEXT, "${video.title}\n$shareUrl")
+                    }
+                    context.startActivity(
+                        Intent.createChooser(shareIntent, "Поделиться видео")
+                    )
                 }
             )
         } else if (selectedChannel != null) {

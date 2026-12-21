@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material3.Button
@@ -351,7 +352,8 @@ fun YunoWatchScreen(
     video: Video,
     onBack: () -> Unit,
     resumePositionMs: Long = 0L,
-    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> }
+    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> },
+    onShareVideo: (Video) -> Unit = {}
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -379,7 +381,10 @@ fun YunoWatchScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
                 }
-                Text("Просмотр", fontWeight = FontWeight.Bold)
+                Text("Просмотр", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { onShareVideo(video) }) {
+                    Icon(Icons.Filled.Share, contentDescription = "Поделиться видео")
+                }
             }
             if (resumePositionMs >= 10_000L) {
                 Text(
