@@ -59,7 +59,9 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.yuno.data.model.Video
-import app.yuno.data.model.VideoSearchPage
+import app.yuno.data.model.PlaylistDetails
+ import app.yuno.data.model.PlaylistPageCursor
+ import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 import app.yuno.player.YunoPlayer
@@ -193,6 +195,10 @@ fun YunoSearchScreen(
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    var playlistDetails by remember { mutableStateOf<PlaylistDetails?>(null) }
+    var playlistNextPage by remember { mutableStateOf<PlaylistPageCursor?>(null) }
+    var playlistLoadingMore by remember { mutableStateOf(false) }
+    var playlistMoreError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(query) {
@@ -207,7 +213,24 @@ fun YunoSearchScreen(
             error = null
             videos = emptyList()
             nextPageToken = null
-            when (val result = YunoVideoSource.search(query)) {
+            playlistDetails = null
+            playlistNextPage = null
+            playlistMoreError = null
+            if (isYouTubePlaylistUrl(query)) {
+                when (val result = YunoVideoSource.getPlaylist(query.trim())) {
+                    is VideoSourceResult.Success -> {
+                        playlistDetails = result.value.details
+                        videos = result.value.videos
+                        playlistNextPage = result.value.nextPage
+                        error = if (videos.isEmpty()) "В этом плейлисте пока нет доступных видео." else null
+                        if (videos.isNotEmpty()) onSearchSucceeded(query.trim())
+                    }
+                    is VideoSourceResult.Failure -> {
+                        videos = emptyList()
+                        error = result.message
+                    }
+                }
+            } else when (val result = YunoVideoSource.search(query)) {
                 is VideoSourceResult.Success -> {
                     videos = result.value.videos
                     nextPageToken = result.value.nextPageToken
@@ -271,6 +294,92 @@ fun YunoSearchScreen(
                 CircularProgressIndicator(color = YunoAccent)
             }
             error != null -> Text(error.orEmpty(), color = MutedText)
+            playlistDetails != null -> LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(18.dp)).padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        playlistDetails?.thumbnailUrl?.let { imageUrl ->
+                            AsyncImage(
+                                model = imageUrl,
+                                contentDescription = playlistDetails?.title,
+                                modifier = Modifier.fillMaxWidth().height(170.dp).clip(RoundedCornerShape(13.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                        Text(
+                            playlistDetails?.title.orEmpty(),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        playlistDetails?.let { details ->
+                            val subtitle = listOfNotNull(
+                                details.uploaderName,
+                                details.videoCount?.let { "${it} видео" }
+                            ).joinToString(" · ")
+                            if (subtitle.isNotBlank()) {
+                                Text(subtitle, color = MutedText, style = MaterialTheme.typography.labelMedium)
+                            }
+                            details.description?.takeIf { it.isNotBlank() }?.let { description ->
+                                Text(description, color = MutedText, maxLines = 5, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+                items(videos, key = { "playlist:${it.id}" }) { video ->
+                    VideoResultCard(
+                        video = video,
+                        onClick = { onVideoClick(video) },
+                        saved = isSaved(video),
+                        onToggleSaved = { onToggleSaved(video) },
+                        subscribed = isSubscribed(video),
+                        onSubscribe = { onSubscribe(video) },
+                        onChannelClick = { onChannelClick(video) }
+                    )
+                }
+                if (playlistNextPage != null) {
+                    item {
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !playlistLoadingMore,
+                            onClick = {
+                                val cursor = playlistNextPage ?: return@Button
+                                val requestedUrl = query.trim()
+                                scope.launch {
+                                    playlistLoadingMore = true
+                                    playlistMoreError = null
+                                    when (val result = YunoVideoSource.getPlaylist(requestedUrl, cursor)) {
+                                        is VideoSourceResult.Success -> {
+                                            if (query.trim() == requestedUrl) {
+                                                val known = videos.mapTo(mutableSetOf()) { it.id }
+                                                videos = videos + result.value.videos.filter { known.add(it.id) }
+                                                playlistNextPage = result.value.nextPage
+                                            }
+                                        }
+                                        is VideoSourceResult.Failure -> {
+                                            if (query.trim() == requestedUrl) playlistMoreError = result.message
+                                        }
+                                    }
+                                    playlistLoadingMore = false
+                                }
+                            }
+                        ) {
+                            if (playlistLoadingMore) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text("Загрузить ещё из плейлиста")
+                            }
+                        }
+                        if (playlistMoreError != null) {
+                            Text(playlistMoreError.orEmpty(), color = MutedText)
+                        }
+                    }
+                }
+            }
             else -> LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
@@ -533,6 +642,14 @@ fun YunoEmptyScreen(
         Spacer(Modifier.height(8.dp))
         Text(description, color = MutedText, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+private fun isYouTubePlaylistUrl(value: String): Boolean {
+    val uri = runCatching { android.net.Uri.parse(value.trim()) }.getOrNull() ?: return false
+    val host = uri.host?.lowercase() ?: return false
+    val validHost = host == "youtube.com" || host == "www.youtube.com" ||
+        host == "m.youtube.com" || host == "music.youtube.com"
+    return validHost && !uri.getQueryParameter("list").isNullOrBlank()
 }
 
 private fun formatPlaybackPosition(positionMs: Long): String {

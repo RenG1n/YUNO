@@ -4,6 +4,7 @@ package app.yuno.data.source
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import android.util.Base64
 import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
@@ -12,12 +13,16 @@ import org.schabi.newpipe.extractor.comments.CommentsInfo
 import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
+import org.schabi.newpipe.extractor.playlist.PlaylistInfo
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.ChannelDetails
 import app.yuno.data.model.ChannelVideoPage
 import app.yuno.data.model.VideoComment
 import app.yuno.data.model.VideoCommentsPage
+import app.yuno.data.model.PlaylistPageCursor
+import app.yuno.data.model.PlaylistDetails
+import app.yuno.data.model.PlaylistVideoPage
 import app.yuno.data.model.VideoSourceResult
 
 object YunoVideoSource : VideoSource {
@@ -113,6 +118,81 @@ object YunoVideoSource : VideoSource {
             onSuccess = { VideoSourceResult.Success(it) },
             onFailure = { VideoSourceResult.Failure(it.message ?: "Не удалось загрузить видео канала", it) }
         )
+    }
+
+    suspend fun getPlaylist(
+        playlistUrl: String,
+        cursor: PlaylistPageCursor? = null
+    ): VideoSourceResult<PlaylistVideoPage> = withContext(Dispatchers.IO) {
+        runCatching {
+            initialize()
+            require(isYouTubePlaylistUrl(playlistUrl)) {
+                "Вставь ссылку YouTube-плейлиста с параметром list=."
+            }
+            if (cursor == null) {
+                val info = PlaylistInfo.getInfo(ServiceList.YouTube, playlistUrl)
+                PlaylistVideoPage(
+                    details = PlaylistDetails(
+                        title = info.name.ifBlank { "Плейлист YouTube" },
+                        thumbnailUrl = info.thumbnails.firstOrNull()?.url,
+                        description = info.description?.content?.takeIf { it.isNotBlank() },
+                        uploaderName = info.uploaderName?.takeIf { it.isNotBlank() },
+                        uploaderUrl = info.uploaderUrl?.takeIf { it.isNotBlank() },
+                        uploaderAvatarUrl = info.uploaderAvatars.firstOrNull()?.url,
+                        videoCount = info.streamCount.takeIf { it >= 0L }
+                    ),
+                    videos = info.relatedItems.orEmpty().map(::toVideo),
+                    nextPage = toPlaylistCursor(info.nextPage)
+                )
+            } else {
+                val nextPage = PlaylistInfo.getMoreItems(
+                    ServiceList.YouTube,
+                    playlistUrl,
+                    cursor.toNewPipePage()
+                )
+                PlaylistVideoPage(
+                    details = null,
+                    videos = nextPage.items.map(::toVideo),
+                    nextPage = toPlaylistCursor(nextPage.nextPage)
+                )
+            }
+        }.fold(
+            onSuccess = { VideoSourceResult.Success(it) },
+            onFailure = {
+                VideoSourceResult.Failure(
+                    it.message ?: "Не удалось загрузить плейлист YouTube",
+                    it
+                )
+            }
+        )
+    }
+
+    private fun isYouTubePlaylistUrl(value: String): Boolean {
+        val uri = runCatching { android.net.Uri.parse(value.trim()) }.getOrNull()
+            ?: return false
+        val host = uri.host?.lowercase() ?: return false
+        val isYouTubeHost = host == "youtube.com" ||
+            host == "www.youtube.com" ||
+            host == "m.youtube.com" ||
+            host == "music.youtube.com"
+        return isYouTubeHost &&
+            (uri.getQueryParameter("list")?.isNotBlank() == true)
+    }
+
+    private fun toPlaylistCursor(page: Page?): PlaylistPageCursor? {
+        val pageUrl = page?.url?.takeIf { it.isNotBlank() } ?: return null
+        return PlaylistPageCursor(
+            url = pageUrl,
+            id = page.id,
+            ids = page.ids,
+            cookies = page.cookies,
+            bodyBase64 = page.body?.let { Base64.encodeToString(it, Base64.NO_WRAP) }
+        )
+    }
+
+    private fun PlaylistPageCursor.toNewPipePage(): Page {
+        val body = bodyBase64?.let { Base64.decode(it, Base64.NO_WRAP) }
+        return Page(url, id, ids, cookies, body)
     }
 
     suspend fun getComments(

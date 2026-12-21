@@ -76,3 +76,29 @@ data class VideoCommentsPage(
     val totalCount: Int? = null,
     val commentsDisabled: Boolean = false
 )
+
+
+/** Serializable value representation of every NewPipe playlist continuation field. */
+data class PlaylistPageCursor(
+    val url: String,
+    val id: String?,
+    val ids: List<String>?,
+    val cookies: Map<String, String>?,
+    val bodyBase64: String?
+)
+
+data class PlaylistDetails(
+    val title: String,
+    val thumbnailUrl: String?,
+    val description: String?,
+    val uploaderName: String?,
+    val uploaderUrl: String?,
+    val uploaderAvatarUrl: String?,
+    val videoCount: Long?
+)
+
+data class PlaylistVideoPage(
+    val details: PlaylistDetails?,
+    val videos: List<Video>,
+    val nextPage: PlaylistPageCursor?
+)
