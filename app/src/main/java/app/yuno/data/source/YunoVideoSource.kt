@@ -12,6 +12,8 @@ import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSearchPage
+import app.yuno.data.model.ChannelDetails
+import app.yuno.data.model.ChannelVideoPage
 import app.yuno.data.model.VideoSourceResult
 
 object YunoVideoSource : VideoSource {
@@ -67,7 +69,7 @@ object YunoVideoSource : VideoSource {
     suspend fun getChannelVideoPage(
         channelUrl: String,
         pageToken: String?
-    ): VideoSourceResult<VideoSearchPage> = withContext(Dispatchers.IO) {
+    ): VideoSourceResult<ChannelVideoPage> = withContext(Dispatchers.IO) {
         runCatching {
             initialize()
             val channelExtractor: ChannelExtractor = ServiceList.YouTube.getChannelExtractor(channelUrl)
@@ -85,7 +87,16 @@ object YunoVideoSource : VideoSource {
                 tabExtractor.getPage(Page(pageToken))
             }
             val avatar = channelExtractor.avatars.firstOrNull()?.url
-            VideoSearchPage(
+            val details = ChannelDetails(
+                name = channelExtractor.name.ifBlank { "Канал YouTube" },
+                description = channelExtractor.description.orEmpty(),
+                subscriberCount = channelExtractor.subscriberCount.takeIf { it >= 0 },
+                avatarUrl = avatar,
+                bannerUrl = channelExtractor.banners.firstOrNull()?.url,
+                verified = channelExtractor.isVerified
+            )
+            ChannelVideoPage(
+                details = details,
                 videos = page.items.mapNotNull { it as? StreamInfoItem }.map { item ->
                     toVideo(item).copy(
                         channelUrl = channelUrl,
