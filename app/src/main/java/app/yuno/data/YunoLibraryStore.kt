@@ -94,6 +94,15 @@ class YunoLibraryStore(context: Context) {
     }
 
     @Synchronized
+    fun updateVideoMetadata(video: Video) {
+        if (video.id.isBlank()) return
+        val updatedHistory = history().map { existing -> if (existing.id == video.id) video else existing }
+        val updatedSaved = saved().map { existing -> if (existing.id == video.id) video else existing }
+        writeVideos(KEY_HISTORY, updatedHistory)
+        writeVideos(KEY_SAVED, updatedSaved)
+    }
+
+    @Synchronized
     fun removeHistory(videoId: String) {
         writeVideos(KEY_HISTORY, history().filterNot { it.id == videoId })
     }
@@ -125,7 +134,11 @@ class YunoLibraryStore(context: Context) {
                             channelAvatarUrl = item.optString("channelAvatar").takeIf { it.isNotBlank() },
                             uploadTimestampMs = item.takeLongOrNull("uploadTimestampMs"),
                             uploadDateText = item.optString("uploadDateText").takeIf { it.isNotBlank() },
-                            isShortForm = item.optBoolean("isShortForm", false)
+                            isShortForm = item.optBoolean("isShortForm", false),
+                            description = item.optString("description").takeIf { it.isNotBlank() },
+                            likeCount = item.takeLongOrNull("likeCount"),
+                            uploaderSubscriberCount = item.takeLongOrNull("uploaderSubscriberCount"),
+                            uploaderVerified = item.optBoolean("uploaderVerified", false)
                         )
                     )
                 }
@@ -149,6 +162,10 @@ class YunoLibraryStore(context: Context) {
                     .put("uploadTimestampMs", video.uploadTimestampMs ?: JSONObject.NULL)
                     .put("uploadDateText", video.uploadDateText.orEmpty())
                     .put("isShortForm", video.isShortForm)
+                    .put("description", video.description.orEmpty())
+                    .put("likeCount", video.likeCount ?: JSONObject.NULL)
+                    .put("uploaderSubscriberCount", video.uploaderSubscriberCount ?: JSONObject.NULL)
+                    .put("uploaderVerified", video.uploaderVerified)
             )
         }
         preferences.edit().putString(key, array.toString()).apply()

@@ -196,7 +196,12 @@ object YunoVideoSource : VideoSource {
                     channelUrl = info.uploaderUrl,
                     uploadTimestampMs = info.uploadDate?.instant?.toEpochMilli(),
                     uploadDateText = info.textualUploadDate,
-                    isShortForm = info.isShortFormContent
+                    isShortForm = info.isShortFormContent,
+                    description = info.description.content.takeIf { it.isNotBlank() },
+                    likeCount = info.likeCount.takeIf { it >= 0L },
+                    uploaderSubscriberCount = info.uploaderSubscriberCount.takeIf { it >= 0L },
+                    uploaderVerified = info.isUploaderVerified,
+                    channelAvatarUrl = info.uploaderAvatars.firstOrNull()?.url
                 )
             }.fold(
                 onSuccess = { VideoSourceResult.Success(it) },

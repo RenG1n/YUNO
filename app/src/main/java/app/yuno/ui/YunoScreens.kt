@@ -384,7 +384,8 @@ fun YunoWatchScreen(
     video: Video,
     onBack: () -> Unit,
     resumePositionMs: Long = 0L,
-    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> }
+    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> },
+    onVideoResolved: (Video) -> Unit = {}
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -398,7 +399,10 @@ fun YunoWatchScreen(
         error = null
         resolvedVideo = null
         when (val result = YunoVideoSource.resolveStream(video.id)) {
-            is VideoSourceResult.Success -> resolvedVideo = result.value
+            is VideoSourceResult.Success -> {
+                resolvedVideo = result.value
+                onVideoResolved(result.value)
+            }
             is VideoSourceResult.Failure -> error = result.message
         }
         loading = false
@@ -450,7 +454,7 @@ fun YunoWatchScreen(
                 YunoPlayer(
                     streamUrl = resolvedVideo?.streamUrl,
                     title = resolvedVideo?.title ?: video.title,
-                    modifier = Modifier.weight(if (commentsVisible && !playerFullscreen) 0.62f else 1f),
+                    modifier = Modifier.weight(if (playerFullscreen) 1f else 0.62f),
                     initialPositionMs = resumePositionMs,
                     onProgress = onPlaybackProgress,
                     onPlaybackError = { error = it },
@@ -459,11 +463,18 @@ fun YunoWatchScreen(
                         if (it) commentsVisible = false
                     }
                 )
-                if (commentsVisible && !playerFullscreen) {
-                    YunoCommentsPanel(
-                        videoId = video.id,
-                        modifier = Modifier.weight(0.38f)
-                    )
+                if (!playerFullscreen) {
+                    if (commentsVisible) {
+                        YunoCommentsPanel(
+                            videoId = video.id,
+                            modifier = Modifier.weight(0.38f)
+                        )
+                    } else {
+                        YunoVideoInfoPanel(
+                            video = resolvedVideo ?: video,
+                            modifier = Modifier.weight(0.38f)
+                        )
+                    }
                 }
             }
         }
