@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -48,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
 import app.yuno.data.YunoSubscriptionStore
+import app.yuno.vpn.ProxyConfigStore
 import app.yuno.data.model.Video
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.ui.YunoEmptyScreen
@@ -58,6 +60,7 @@ import app.yuno.ui.YunoSearchScreen
 import app.yuno.ui.YunoShortsScreen
 import app.yuno.ui.YunoSubscriptionsScreen
 import app.yuno.ui.YunoWatchScreen
+import app.yuno.ui.YunoVpnScreen
 import app.yuno.ui.YunoVisual
 import app.yuno.ui.yunoGlass
 
@@ -71,7 +74,8 @@ private enum class YunoDestination(val label: String) {
     SHORTS("Shorts"),
     SUBSCRIPTIONS("Подписки"),
     PROFILE("Вы"),
-    SEARCH("Поиск")
+    SEARCH("Поиск"),
+    VPN("VPN")
 }
 
 class MainActivity : ComponentActivity() {
@@ -86,6 +90,7 @@ private fun YunoApp() {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
+    val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
     var subscriptions by remember(subscriptionStore) { mutableStateOf(subscriptionStore.all()) }
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
@@ -155,7 +160,8 @@ private fun YunoApp() {
                                 YunoDestination.HOME to Icons.Filled.Home,
                                 YunoDestination.SHORTS to Icons.Filled.PlayArrow,
                                 YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
-                                YunoDestination.PROFILE to Icons.Filled.AccountCircle
+                                YunoDestination.PROFILE to Icons.Filled.AccountCircle,
+                                YunoDestination.VPN to Icons.Filled.Shield
                             )
                             items.forEach { (item, icon) ->
                                 NavigationBarItem(
@@ -223,6 +229,10 @@ private fun YunoApp() {
                             },
                             onVideoClick = ::openVideo,
                             onChannelClick = { selectedChannel = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        YunoDestination.VPN -> YunoVpnScreen(
+                            store = proxyConfigStore,
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.PROFILE -> YunoLibraryScreen(
