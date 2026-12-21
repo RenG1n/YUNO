@@ -43,7 +43,7 @@ object YunoVideoSource : VideoSource {
                 val extractor = ServiceList.YouTube.getSearchExtractor(
                     ServiceList.YouTube.searchQHFactory.fromQuery(query)
                 )
-                val page = if (pageToken.isNullOrBlank()) {
+                val page = if (pageToken == null) {
                     extractor.fetchPage()
                     extractor.initialPage
                 } else extractor.getPage(pageToken.toNewPipePage())
@@ -92,7 +92,7 @@ object YunoVideoSource : VideoSource {
             } ?: tabs.firstOrNull()
                 ?: throw IllegalStateException("У этого канала не найдена вкладка с видео")
             val tabExtractor = ServiceList.YouTube.getChannelTabExtractor(videosTab)
-            val page = if (pageToken.isNullOrBlank()) {
+            val page = if (pageToken == null) {
                 tabExtractor.fetchPage()
                 tabExtractor.initialPage
             } else {

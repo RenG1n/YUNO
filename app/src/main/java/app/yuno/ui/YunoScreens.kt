@@ -263,7 +263,7 @@ fun YunoSearchScreen(
                     when (result) {
                         is VideoSourceResult.Success -> {
                             videos = result.value.videos
-                            nextPageCursor = result.value.nextPageCursorCursor
+                            nextPageCursor = result.value.nextPageCursor
                             error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
                             if (videos.isNotEmpty()) onSearchSucceeded(requestedQuery)
                         }
@@ -432,7 +432,7 @@ fun YunoSearchScreen(
                                             if (query == requestedQuery) {
                                                 val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                                                 videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                                                nextPageCursor = result.value.nextPageCursorCursor
+                                                nextPageCursor = result.value.nextPageCursor
                                             }
                                         }
                                         is VideoSourceResult.Failure -> {
