@@ -26,7 +26,7 @@ data class Video(
     }
 }
 
-data class VideoSearchPage(val videos: List<Video>, val nextPageToken: String? = null)
+data class VideoSearchPage(val videos: List<Video>, val nextPageCursor: ExtractorPageCursor? = null)
 
 data class ChannelSubscription(val url: String, val name: String, val avatarUrl: String? = null) {
     init {
@@ -79,7 +79,7 @@ data class VideoCommentsPage(
 
 
 /** Serializable value representation of every NewPipe playlist continuation field. */
-data class PlaylistPageCursor(
+data class ExtractorPageCursor(
     val url: String,
     val id: String?,
     val ids: List<String>?,
@@ -100,5 +100,5 @@ data class PlaylistDetails(
 data class PlaylistVideoPage(
     val details: PlaylistDetails?,
     val videos: List<Video>,
-    val nextPage: PlaylistPageCursor?
+    val nextPageCursor: ExtractorPageCursor?
 )

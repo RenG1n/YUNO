@@ -20,7 +20,7 @@ import app.yuno.data.model.ChannelDetails
 import app.yuno.data.model.ChannelVideoPage
 import app.yuno.data.model.VideoComment
 import app.yuno.data.model.VideoCommentsPage
-import app.yuno.data.model.PlaylistPageCursor
+import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.PlaylistDetails
 import app.yuno.data.model.PlaylistVideoPage
 import app.yuno.data.model.VideoSourceResult
@@ -35,7 +35,7 @@ object YunoVideoSource : VideoSource {
         initialized = true
     }
 
-    override suspend fun search(query: String, pageToken: String?): VideoSourceResult<VideoSearchPage> =
+    override suspend fun search(query: String, pageToken: ExtractorPageCursor?): VideoSourceResult<VideoSearchPage> =
         withContext(Dispatchers.IO) {
             if (query.isBlank()) return@withContext VideoSourceResult.Success(VideoSearchPage(emptyList()))
             runCatching {
@@ -46,8 +46,11 @@ object YunoVideoSource : VideoSource {
                 val page = if (pageToken.isNullOrBlank()) {
                     extractor.fetchPage()
                     extractor.initialPage
-                } else extractor.getPage(Page(pageToken))
-                VideoSearchPage(page.items.mapNotNull { it as? StreamInfoItem }.map(::toVideo), page.nextPage?.url)
+                } else extractor.getPage(pageToken.toNewPipePage())
+                VideoSearchPage(
+                    videos = page.items.mapNotNull { it as? StreamInfoItem }.map(::toVideo),
+                    nextPageCursor = toExtractorCursor(page.nextPage)
+                )
             }.fold(
                 onSuccess = { VideoSourceResult.Success(it) },
                 onFailure = { VideoSourceResult.Failure(it.message ?: "Не удалось получить результаты YouTube", it) }
@@ -77,7 +80,7 @@ object YunoVideoSource : VideoSource {
 
     suspend fun getChannelVideoPage(
         channelUrl: String,
-        pageToken: String?
+        pageToken: ExtractorPageCursor?
     ): VideoSourceResult<ChannelVideoPage> = withContext(Dispatchers.IO) {
         runCatching {
             initialize()
@@ -93,7 +96,7 @@ object YunoVideoSource : VideoSource {
                 tabExtractor.fetchPage()
                 tabExtractor.initialPage
             } else {
-                tabExtractor.getPage(Page(pageToken))
+                tabExtractor.getPage(pageToken.toNewPipePage())
             }
             val avatar = channelExtractor.avatars.firstOrNull()?.url
             val details = ChannelDetails(
@@ -112,7 +115,7 @@ object YunoVideoSource : VideoSource {
                         channelAvatarUrl = avatar ?: item.uploaderAvatars.firstOrNull()?.url
                     )
                 },
-                nextPageToken = page.nextPage?.url
+                nextPageCursor = toExtractorCursor(page.nextPage)
             )
         }.fold(
             onSuccess = { VideoSourceResult.Success(it) },
@@ -122,7 +125,7 @@ object YunoVideoSource : VideoSource {
 
     suspend fun getPlaylist(
         playlistUrl: String,
-        cursor: PlaylistPageCursor? = null
+        cursor: ExtractorPageCursor? = null
     ): VideoSourceResult<PlaylistVideoPage> = withContext(Dispatchers.IO) {
         runCatching {
             initialize()
@@ -143,7 +146,7 @@ object YunoVideoSource : VideoSource {
                         videoCount = info.streamCount.takeIf { it >= 0L }
                     ),
                     videos = info.relatedItems.orEmpty().map(::toVideo),
-                    nextPage = toPlaylistCursor(info.nextPage)
+                    nextPageCursor = toExtractorCursor(info.nextPage)
                 )
             } else {
                 val nextPage = PlaylistInfo.getMoreItems(
@@ -154,7 +157,7 @@ object YunoVideoSource : VideoSource {
                 PlaylistVideoPage(
                     details = null,
                     videos = nextPage.items.map(::toVideo),
-                    nextPage = toPlaylistCursor(nextPage.nextPage)
+                    nextPageCursor = toExtractorCursor(nextPage.nextPage)
                 )
             }
         }.fold(
@@ -190,9 +193,9 @@ object YunoVideoSource : VideoSource {
             (uri.getQueryParameter("list")?.isNotBlank() == true)
     }
 
-    private fun toPlaylistCursor(page: Page?): PlaylistPageCursor? {
+    private fun toExtractorCursor(page: Page?): ExtractorPageCursor? {
         val pageUrl = page?.url?.takeIf { it.isNotBlank() } ?: return null
-        return PlaylistPageCursor(
+        return ExtractorPageCursor(
             url = pageUrl,
             id = page.id,
             ids = page.ids,
@@ -201,7 +204,7 @@ object YunoVideoSource : VideoSource {
         )
     }
 
-    private fun PlaylistPageCursor.toNewPipePage(): Page {
+    private fun ExtractorPageCursor.toNewPipePage(): Page {
         val body = bodyBase64?.let { Base64.decode(it, Base64.NO_WRAP) }
         return Page(url, id, ids, cookies, body)
     }

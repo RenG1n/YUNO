@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import app.yuno.data.model.ChannelDetails
 import app.yuno.data.model.ChannelSubscription
+import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import kotlinx.coroutines.launch
@@ -65,7 +66,7 @@ fun YunoChannelScreen(
     var loading by remember(channel.url) { mutableStateOf(true) }
     var error by remember(channel.url) { mutableStateOf<String?>(null) }
     var refreshVersion by remember(channel.url) { mutableStateOf(0) }
-    var nextPageToken by remember(channel.url) { mutableStateOf<String?>(null) }
+    var nextPageCursor by remember(channel.url) { mutableStateOf<ExtractorPageCursor?>(null) }
     var loadingMore by remember(channel.url) { mutableStateOf(false) }
     var moreError by remember(channel.url) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -75,9 +76,9 @@ fun YunoChannelScreen(
         error = null
         videos = emptyList()
         details = null
-        nextPageToken = null
+        nextPageCursor = null
         when (val result = YunoVideoSource.getChannelVideoPage(channel.url, null)) {
-            is VideoSourceResult.Success -> { details = result.value.details; videos = result.value.videos; nextPageToken = result.value.nextPageToken }
+            is VideoSourceResult.Success -> { details = result.value.details; videos = result.value.videos; nextPageCursor = result.value.nextPageCursor }
             is VideoSourceResult.Failure -> error = result.message
         }
         loading = false
@@ -182,11 +183,11 @@ fun YunoChannelScreen(
                     }
                 }
             }
-            if (nextPageToken != null) {
+            if (nextPageCursor != null) {
                 item {
                     Button(
                         onClick = {
-                            val token = nextPageToken ?: return@Button
+                            val token = nextPageCursor ?: return@Button
                             scope.launch {
                                 loadingMore = true
                                 moreError = null
@@ -194,7 +195,7 @@ fun YunoChannelScreen(
                                     is VideoSourceResult.Success -> {
                                         val known = videos.mapTo(mutableSetOf()) { it.id }
                                         videos = videos + result.value.videos.filter { known.add(it.id) }
-                                        nextPageToken = result.value.nextPageToken
+                                        nextPageCursor = result.value.nextPageCursor
                                     }
                                     is VideoSourceResult.Failure -> moreError = result.message
                                 }

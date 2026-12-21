@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.yuno.data.model.Video
 import app.yuno.data.model.PlaylistDetails
-import app.yuno.data.model.PlaylistPageCursor
+import app.yuno.data.model.ExtractorPageCursor
  import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
@@ -193,12 +193,12 @@ fun YunoSearchScreen(
     onSearchSucceeded: (String) -> Unit = {}
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
-    var nextPageToken by remember { mutableStateOf<String?>(null) }
+    var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var playlistDetails by remember { mutableStateOf<PlaylistDetails?>(null) }
-    var playlistNextPage by remember { mutableStateOf<PlaylistPageCursor?>(null) }
+    var playlistNextPage by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var playlistLoadingMore by remember { mutableStateOf(false) }
     var playlistMoreError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -206,7 +206,7 @@ fun YunoSearchScreen(
     LaunchedEffect(query) {
         if (query.isBlank()) {
             videos = emptyList()
-            nextPageToken = null
+            nextPageCursor = null
             playlistDetails = null
             playlistNextPage = null
             playlistMoreError = null
@@ -218,7 +218,7 @@ fun YunoSearchScreen(
             loading = true
             error = null
             videos = emptyList()
-            nextPageToken = null
+            nextPageCursor = null
             playlistDetails = null
             playlistNextPage = null
             playlistMoreError = null
@@ -263,7 +263,7 @@ fun YunoSearchScreen(
                     when (result) {
                         is VideoSourceResult.Success -> {
                             videos = result.value.videos
-                            nextPageToken = result.value.nextPageToken
+                            nextPageCursor = result.value.nextPageCursor
                             error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
                             if (videos.isNotEmpty()) onSearchSucceeded(requestedQuery)
                         }
@@ -419,12 +419,12 @@ fun YunoSearchScreen(
                 items(videos, key = { it.id }) { video ->
                     VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) }, subscribed = isSubscribed(video), onSubscribe = { onSubscribe(video) }, onChannelClick = { onChannelClick(video) })
                 }
-                if (nextPageToken != null) {
+                if (nextPageCursor != null) {
                     item {
                         Button(
                             onClick = {
                                 val requestedQuery = query
-                                val token = nextPageToken ?: return@Button
+                                val token = nextPageCursor ?: return@Button
                                 scope.launch {
                                     loadingMore = true
                                     when (val result = YunoVideoSource.search(requestedQuery, token)) {
@@ -432,7 +432,7 @@ fun YunoSearchScreen(
                                             if (query == requestedQuery) {
                                                 val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                                                 videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                                                nextPageToken = result.value.nextPageToken
+                                                nextPageCursor = result.value.nextPageCursor
                                             }
                                         }
                                         is VideoSourceResult.Failure -> {
