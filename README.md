@@ -1,49 +1,50 @@
 # YUNO
 
-YUNO is an independent Android YouTube client project built with Kotlin and Jetpack Compose. It uses NewPipe Extractor for public YouTube content discovery and AndroidX Media3 for playback.
+YUNO is an independent Android YouTube client built with Kotlin, Jetpack Compose and AndroidX Media3. NewPipe Extractor provides public YouTube content metadata and stream extraction. Xray-core is integrated as a separate Go module and packaged as an Android AAR by GitHub Actions.
 
-The project is under active development. A successful CI build confirms compilation, not full runtime compatibility. YouTube extraction and playback must still be tested on physical devices and may be affected by upstream YouTube changes or anti-bot requirements.
+The project is under active development. A successful CI build confirms compilation, not full runtime compatibility. YouTube extraction, media playback and real VPN traffic still require physical-device testing and may be affected by upstream service or Android platform changes.
 
 ## Implemented
 
 - [x] Android app foundation and GitHub Actions debug APK build
 - [x] YouTube search with paginated results
-- [x] Video metadata, thumbnails and channel links
-- [x] Video stream resolution and Media3 playback
-- [x] Playback speed controls (0.5x–2x)
-- [x] Playback quality ceiling selection (Auto, up to 2160p, subject to source availability)
-- [x] Subtitle enable/disable and available audio/subtitle track selection
-- [x] Local watch history and saved videos
+- [x] Video metadata, thumbnails, channel links and stream resolution
+- [x] Media3 playback with speed, quality ceiling and available audio/subtitle track selection
+- [x] Local watch history, saved videos and watch-position resume
+- [x] Local video playlists: create, add current video, open, reorder and remove individual items
 - [x] Local channel subscriptions (device-local, not Google account sync)
-- [x] Channel pages with avatar, banner, description, subscriber count when exposed by the extractor, verification state, and paginated video list
-- [x] Subscription feed with bounded concurrent channel loading and manual refresh
-- [x] Related-video recommendations based on the most recently watched video
-- [x] Category-based discovery screen backed by real YouTube searches
-- [x] Vertical Shorts-like feed with paging, active-item playback and watch-history recording
+- [x] Channel pages and paginated channel video lists
+- [x] Category-based discovery backed by real YouTube searches
+- [x] Shorts-like vertical feed with active-item playback and paging
 - [x] Shared dark/glass-inspired visual system
-- [x] Parser for public Happ-compatible proxy links: VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2/Hy2
-- [x] VPN configuration screen with clipboard paste, HTTPS subscription import, server list and deletion
-- [x] AES-GCM encrypted local storage for proxy credentials using Android Keystore
-- [x] Saved per-app VPN routing policy (YUNO-only or selected launchable apps; applied when the VPN service is completed)
+- [x] Public proxy URI parsing for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2/Hy2
+- [x] Xray JSON outbound import and encrypted local proxy-profile storage
+- [x] HTTPS subscription import and clipboard paste
+- [x] Android VpnService with Xray Go engine and per-app routing for selected external apps
+- [x] Physical-network change detection and VPN reconnect handling
 
 ## Current limitations
 
-- The discovery screen is category-based search, not YouTube's personalized home/recommendation algorithm or official trending feed.
-- The Shorts screen uses search results filtered for short videos. It is not the official Shorts API, feed ranking, or recommendation system.
-- Local subscriptions are stored on this device only. Google/YouTube account sign-in and cloud synchronization are not implemented.
-- Stream extraction can fail if YouTube changes its website/API behavior or requires additional anti-bot verification.
-- Android VpnService and live proxy connections are not implemented yet. Per-app routing choices are stored locally but are not applied until the service is wired to Xray. The Xray Go bridge is built as an Android AAR in CI. Standard HTTPS subscriptions and public URI links can be imported and stored, but Happ encrypted subscriptions (`happ://crypto` / `happ://crypt`) and advanced Xray JSON arrays are not yet decrypted or imported.
-- Runtime compatibility and playback quality need testing across Android versions and devices.
+- Local playlists, history, saved videos and channel subscriptions are stored on this device. They do not synchronize with a Google/YouTube account.
+- The discovery screen is category-based search, not YouTube's personalized home feed or official trending feed.
+- The Shorts screen uses public search results filtered for short-form content. It is not the official Shorts API, ranking or recommendation feed.
+- NewPipe Extractor may stop working temporarily if YouTube changes its website/API or requires additional anti-bot verification.
+- Encrypted Happ containers (happ://crypto, happ://crypt and happ://crypt5) are deliberately unsupported; YUNO does not have Happ's private decryption keys. Standard public links and supported Xray JSON formats can be imported.
+- YUNO-only VPN routing is deliberately blocked pending a separate local-proxy design. Per-app routing currently targets explicitly selected external apps.
+- VPN CONNECTED means the Xray start call returned successfully; it does not prove that proxy authentication or end-to-end Internet traffic worked.
+- The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or validate UDP/Hysteria2 traffic.
+- IPv4/IPv6 routing, DNS leak resistance, network handover, battery use and proxy traffic need testing on physical Android devices.
+- The current build is a debug APK. Release signing and device-specific QA remain future work.
+
+## Local playlists
+
+YUNO supports up to 20 local playlists with up to 100 videos per playlist. Playlists are stored in app-private SharedPreferences on this device. Temporary stream URLs are not persisted; the stream is resolved again when a user starts playback.
 
 ## Build
 
-Open the project in Android Studio or run:
+Open the project in Android Studio or run the Gradle task `:app:assembleDebug`.
 
-```bash
-gradle :app:assembleDebug
-```
-
-The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions also publishes the debug APK as a workflow artifact.
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions publishes the APK as a `YUNO-debug` workflow artifact.
 
 ## License
 

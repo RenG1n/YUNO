@@ -27,9 +27,12 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PlaylistAdd
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -58,6 +61,7 @@ import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.yuno.data.model.Video
+import app.yuno.data.model.LocalVideoPlaylist
 import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
@@ -351,13 +355,19 @@ fun YunoWatchScreen(
     video: Video,
     onBack: () -> Unit,
     resumePositionMs: Long = 0L,
-    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> }
+    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> },
+    playlists: List<LocalVideoPlaylist> = emptyList(),
+    onAddVideoToPlaylist: (String, Video) -> Boolean = { _, _ -> false },
+    onCreatePlaylistAndAdd: (String, Video) -> Boolean = { _, _ -> false }
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
     var loading by remember(video.id) { mutableStateOf(true) }
     var retryCount by remember(video.id) { mutableStateOf(0) }
     var playerFullscreen by remember(video.id) { mutableStateOf(false) }
+    var showPlaylistDialog by remember(video.id) { mutableStateOf(false) }
+    var newPlaylistName by remember(video.id) { mutableStateOf("") }
+    var playlistDialogMessage by remember(video.id) { mutableStateOf<String?>(null) }
 
     LaunchedEffect(video.id, retryCount) {
         loading = true
@@ -379,7 +389,17 @@ fun YunoWatchScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
                 }
-                Text("Просмотр", fontWeight = FontWeight.Bold)
+                Text("Просмотр", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = {
+                        newPlaylistName = ""
+                        playlistDialogMessage = null
+                        showPlaylistDialog = true
+                    },
+                    enabled = resolvedVideo != null
+                ) {
+                    Icon(Icons.Filled.PlaylistAdd, contentDescription = "Добавить в плейлист")
+                }
             }
             if (resumePositionMs >= 10_000L) {
                 Text(
@@ -412,6 +432,68 @@ fun YunoWatchScreen(
                 onFullscreenChanged = { playerFullscreen = it }
             )
         }
+    }
+
+    if (showPlaylistDialog) {
+        val activeVideo = resolvedVideo ?: video
+        AlertDialog(
+            onDismissRequest = { showPlaylistDialog = false },
+            title = { Text("Добавить в плейлист") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (playlists.isEmpty()) {
+                        Text("Личных плейлистов пока нет. Создай первый ниже.", color = MutedText)
+                    } else {
+                        Text("Выбери существующий плейлист", fontWeight = FontWeight.SemiBold)
+                        LazyColumn(
+                            modifier = Modifier.height(180.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            items(playlists, key = { "add-to:${it.id}" }) { playlist ->
+                                TextButton(
+                                    onClick = {
+                                        val added = onAddVideoToPlaylist(playlist.id, activeVideo)
+                                        playlistDialogMessage = if (added) {
+                                            "Добавлено в «${playlist.name}»."
+                                        } else {
+                                            "Видео уже есть в плейлисте или достигнут лимит."
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(Modifier.fillMaxWidth()) {
+                                        Text(playlist.name, maxLines = 1, fontWeight = FontWeight.SemiBold)
+                                        Text("${playlist.videos.size} видео", color = MutedText, style = MaterialTheme.typography.labelSmall)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it.take(60); playlistDialogMessage = null },
+                        singleLine = true,
+                        label = { Text("Новая подборка") },
+                        placeholder = { Text("Например, Музыка") }
+                    )
+                    playlistDialogMessage?.let { Text(it, color = YunoVisual.Accent, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newPlaylistName.isNotBlank(),
+                    onClick = {
+                        if (onCreatePlaylistAndAdd(newPlaylistName, activeVideo)) {
+                            newPlaylistName = ""
+                            playlistDialogMessage = "Плейлист создан, видео добавлено."
+                        } else {
+                            playlistDialogMessage = "Не удалось создать плейлист или добавить видео."
+                        }
+                    }
+                ) { Text("Создать и добавить") }
+            },
+            dismissButton = { TextButton(onClick = { showPlaylistDialog = false }) { Text("Готово") } }
+        )
     }
 }
 
