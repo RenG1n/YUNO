@@ -49,9 +49,11 @@ import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.data.model.Video
+import app.yuno.data.model.ChannelSubscription
 import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoDiscoverScreen
 import app.yuno.ui.YunoLibraryScreen
+import app.yuno.ui.YunoChannelScreen
 import app.yuno.ui.YunoSearchScreen
 import app.yuno.ui.YunoShortsScreen
 import app.yuno.ui.YunoSubscriptionsScreen
@@ -90,6 +92,7 @@ private fun YunoApp() {
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
+    var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
 
     fun recordVideo(video: Video) {
         libraryStore.addToHistory(video)
@@ -125,6 +128,23 @@ private fun YunoApp() {
     ) {
         if (selectedVideo != null) {
             YunoWatchScreen(video = selectedVideo!!, onBack = { selectedVideo = null })
+        } else if (selectedChannel != null) {
+            val channel = selectedChannel!!
+            YunoChannelScreen(
+                channel = channel,
+                subscribed = subscriptionStore.contains(channel.url),
+                onBack = { selectedChannel = null },
+                onToggleSubscription = {
+                    if (subscriptionStore.contains(channel.url)) subscriptionStore.unsubscribe(channel.url)
+                    else subscriptionStore.subscribe(Video(
+                        id = "channel:\${channel.url}", title = channel.name, channelName = channel.name,
+                        thumbnailUrl = null, durationSeconds = null, viewCount = null,
+                        channelUrl = channel.url, channelAvatarUrl = channel.avatarUrl
+                    ))
+                    subscriptions = subscriptionStore.all()
+                },
+                onVideoClick = ::openVideo
+            )
         } else {
             Scaffold(
                 containerColor = YunoBackground,
@@ -188,6 +208,7 @@ private fun YunoApp() {
                                 subscriptions = subscriptionStore.all()
                             },
                             onVideoClick = ::openVideo,
+                            onChannelClick = { selectedChannel = it },
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.PROFILE -> YunoLibraryScreen(
