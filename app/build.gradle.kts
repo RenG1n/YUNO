@@ -44,6 +44,7 @@ dependencies {
 
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
+    implementation(files("libs/xray.aar"))
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
