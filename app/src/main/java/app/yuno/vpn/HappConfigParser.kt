@@ -49,7 +49,7 @@ object HappConfigParser {
         val text = input.trim()
         if (text.isEmpty()) return ConfigImportResult.Failure("Пустая конфигурация")
 
-        if (text.startsWith("happ://crypto", ignoreCase = true)) {
+        if (text.startsWith("happ://crypto", ignoreCase = true) || text.startsWith("happ://crypt", ignoreCase = true)) {
             return ConfigImportResult.Failure(
                 "Зашифрованные подписки Happ пока нельзя импортировать: формат требует отдельной совместимой реализации."
             )
