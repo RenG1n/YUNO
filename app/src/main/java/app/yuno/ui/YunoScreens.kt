@@ -75,7 +75,8 @@ fun YunoHomeScreen(
     isSaved: (Video) -> Boolean,
     onToggleSaved: (Video) -> Unit,
     isSubscribed: (Video) -> Boolean = { false },
-    onSubscribe: (Video) -> Unit = {}
+    onSubscribe: (Video) -> Unit = {},
+    onChannelClick: (Video) -> Unit = {}
 ) {
     var related by remember { mutableStateOf<List<Video>>(emptyList()) }
     var relatedError by remember { mutableStateOf<String?>(null) }
@@ -179,7 +180,8 @@ fun YunoSearchScreen(
     isSaved: (Video) -> Boolean,
     onToggleSaved: (Video) -> Unit,
     isSubscribed: (Video) -> Boolean = { false },
-    onSubscribe: (Video) -> Unit = {}
+    onSubscribe: (Video) -> Unit = {},
+    onChannelClick: (Video) -> Unit = {}
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
@@ -287,7 +289,7 @@ fun YunoSearchScreen(
 }
 
 @Composable
-fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit) {
+fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit, onChannelClick: (() -> Unit)? = null) {
     Row(
         Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick).padding(10.dp),
@@ -313,7 +315,7 @@ fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleS
         Column(Modifier.weight(1f)) {
             Text(video.title, fontWeight = FontWeight.SemiBold, maxLines = 2)
             Spacer(Modifier.height(5.dp))
-            Text(video.channelName.ifBlank { "YouTube" }, color = MutedText, maxLines = 1)
+            Text(video.channelName.ifBlank { "YouTube" }, color = MutedText, maxLines = 1, modifier = if (onChannelClick != null && !video.channelUrl.isNullOrBlank()) Modifier.clickable { onChannelClick() } else Modifier)
             val details = listOfNotNull(
                 video.durationSeconds?.let(::formatDuration),
                 video.viewCount?.let(::formatViews)
