@@ -59,31 +59,46 @@ object YunoVideoSource : VideoSource {
         }
 
     suspend fun getChannelVideos(channelUrl: String): VideoSourceResult<List<Video>> =
-        withContext(Dispatchers.IO) {
-            runCatching {
-                initialize()
-                val channelExtractor: ChannelExtractor = ServiceList.YouTube.getChannelExtractor(channelUrl)
-                channelExtractor.fetchPage()
-                val tabs = channelExtractor.tabs
-                val videosTab = tabs.firstOrNull { tab ->
-                    tab.contentFilters.any { filter -> filter.equals("videos", ignoreCase = true) }
-                } ?: tabs.firstOrNull()
-                    ?: throw IllegalStateException("У этого канала не найдена вкладка с видео")
-                val tabExtractor = ServiceList.YouTube.getChannelTabExtractor(videosTab)
+        when (val result = getChannelVideoPage(channelUrl, null)) {
+            is VideoSourceResult.Success -> VideoSourceResult.Success(result.value.videos)
+            is VideoSourceResult.Failure -> result
+        }
+
+    suspend fun getChannelVideoPage(
+        channelUrl: String,
+        pageToken: String?
+    ): VideoSourceResult<VideoSearchPage> = withContext(Dispatchers.IO) {
+        runCatching {
+            initialize()
+            val channelExtractor: ChannelExtractor = ServiceList.YouTube.getChannelExtractor(channelUrl)
+            channelExtractor.fetchPage()
+            val tabs = channelExtractor.tabs
+            val videosTab = tabs.firstOrNull { tab ->
+                tab.contentFilters.any { filter -> filter.equals("videos", ignoreCase = true) }
+            } ?: tabs.firstOrNull()
+                ?: throw IllegalStateException("У этого канала не найдена вкладка с видео")
+            val tabExtractor = ServiceList.YouTube.getChannelTabExtractor(videosTab)
+            val page = if (pageToken.isNullOrBlank()) {
                 tabExtractor.fetchPage()
-                val page = tabExtractor.initialPage
-                val avatar = channelExtractor.avatars.firstOrNull()?.url
-                page.items.mapNotNull { it as? StreamInfoItem }.map { item ->
+                tabExtractor.initialPage
+            } else {
+                tabExtractor.getPage(Page(pageToken))
+            }
+            val avatar = channelExtractor.avatars.firstOrNull()?.url
+            VideoSearchPage(
+                videos = page.items.mapNotNull { it as? StreamInfoItem }.map { item ->
                     toVideo(item).copy(
                         channelUrl = channelUrl,
                         channelAvatarUrl = avatar ?: item.uploaderAvatars.firstOrNull()?.url
                     )
-                }
-            }.fold(
-                onSuccess = { VideoSourceResult.Success(it) },
-                onFailure = { VideoSourceResult.Failure(it.message ?: "Не удалось загрузить видео канала", it) }
+                },
+                nextPageToken = page.nextPage?.url
             )
-        }
+        }.fold(
+            onSuccess = { VideoSourceResult.Success(it) },
+            onFailure = { VideoSourceResult.Failure(it.message ?: "Не удалось загрузить видео канала", it) }
+        )
+    }
 
     override suspend fun resolveStream(videoId: String): VideoSourceResult<Video> =
         withContext(Dispatchers.IO) {
