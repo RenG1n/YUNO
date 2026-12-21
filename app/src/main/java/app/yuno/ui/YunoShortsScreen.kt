@@ -94,7 +94,7 @@ fun YunoShortsScreen(modifier: Modifier = Modifier) {
             }
             else -> {
                 val pagerState = rememberPagerState(pageCount = { videos.size })
-                LaunchedEffect(pagerState.currentPage, videos.size, nextPageToken, loadingMore) {
+                LaunchedEffect(pagerState.currentPage, videos.size, nextPageToken) {
                     if (!loadingMore && nextPageToken != null && pagerState.currentPage >= videos.size - 3) {
                         val token = nextPageToken ?: return@LaunchedEffect
                         loadingMore = true
@@ -146,7 +146,8 @@ private fun YunoShortClip(video: Video, active: Boolean) {
     var paused by remember(video.id) { mutableStateOf(false) }
     var muted by remember(video.id) { mutableStateOf(false) }
 
-    LaunchedEffect(video.id, retry) {
+    LaunchedEffect(video.id, retry, active) {
+        if (!active) return@LaunchedEffect
         loading = true
         error = null
         streamUrl = null
