@@ -1,0 +1,97 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 YUNO contributors
+
+package app.yuno.player
+
+import android.net.Uri
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
+
+@Composable
+fun YunoPlayer(
+    streamUrl: String?,
+    title: String,
+    modifier: Modifier = Modifier,
+    onPlaybackError: (String) -> Unit = {}
+) {
+    val context = LocalContext.current
+    val player = remember(context, streamUrl) {
+        ExoPlayer.Builder(context).build().apply {
+            repeatMode = Player.REPEAT_MODE_OFF
+            playWhenReady = true
+            if (!streamUrl.isNullOrBlank()) {
+                setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
+                prepare()
+            }
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    onPlaybackError(error.localizedMessage ?: "Не удалось воспроизвести видео")
+                }
+            })
+        }
+    }
+
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+
+    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Top) {
+        if (streamUrl.isNullOrBlank()) {
+            Box(
+                Modifier.fillMaxWidth().height(230.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "Для воспроизведения нужен адрес видеопотока",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        } else {
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().height(230.dp),
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        this.player = player
+                        useController = true
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    }
+                },
+                update = { it.player = player }
+            )
+        }
+        Text(
+            text = title,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            style = MaterialTheme.typography.titleLarge
+        )
+    }
+}
