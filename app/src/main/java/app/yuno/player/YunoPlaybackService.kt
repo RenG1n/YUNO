@@ -51,7 +51,7 @@ class YunoPlaybackService : MediaSessionService() {
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = playbackPlayer
-        if (player == null || !player.isPlaying) {
+        if (player == null || !player.playWhenReady || player.mediaItemCount == 0) {
             savePlaybackProgress()
             stopSelf()
         }

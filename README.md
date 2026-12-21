@@ -15,6 +15,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Open YouTube playlist links with real playlist metadata and paginated contents
 - [x] Video metadata, thumbnails, channel links and upload-date labels
 - [x] Video stream resolution and Media3 playback
+- [x] Background playback through MediaSessionService with Android media notification and system controls
 - [x] Save watch position periodically and resume playback from the previous position
 - [x] Picture-in-Picture playback on Android 8+ with a player-only PiP layout
 - [x] Optional auto-enter PiP on Android 12+ after PiP has been enabled once
@@ -52,6 +53,7 @@ The project is under active development. A successful CI build confirms compilat
 - VPN CONNECTED indicates that the Xray start call returned successfully; it does not yet prove that the configured server authenticated or that Internet traffic successfully passed through the tunnel.
 - The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or prove end-to-end tunnel traffic. Hysteria2 uses UDP and therefore cannot be assessed by this TCP diagnostic.
 - IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
+- Background playback compiles into the app but still needs physical-device checks for media notification, lock-screen controls, audio focus, headphone disconnect and task removal.
 - Picture-in-Picture compiles into the app but still needs testing with actual devices and Android launchers.
 - Android Share-sheet and protocol deep-link intake handle YouTube links and supported VPN configuration text/JSON/URIs. They still need testing against different source apps, URL handlers and their share payload formats.
 - The current build is a debug APK. Release signing, Play distribution and device-specific QA remain future work.
