@@ -27,6 +27,8 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PersonAddAlt1
+import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -71,7 +73,9 @@ fun YunoHomeScreen(
     modifier: Modifier = Modifier,
     onVideoClick: (Video) -> Unit,
     isSaved: (Video) -> Boolean,
-    onToggleSaved: (Video) -> Unit
+    onToggleSaved: (Video) -> Unit,
+    isSubscribed: (Video) -> Boolean = { false },
+    onSubscribe: (Video) -> Unit = {}
 ) {
     var related by remember { mutableStateOf<List<Video>>(emptyList()) }
     var relatedError by remember { mutableStateOf<String?>(null) }
@@ -115,7 +119,9 @@ fun YunoHomeScreen(
                         video = latestVideo,
                         onClick = { onVideoClick(latestVideo) },
                         saved = isSaved(latestVideo),
-                        onToggleSaved = { onToggleSaved(latestVideo) }
+                        onToggleSaved = { onToggleSaved(latestVideo) },
+                        subscribed = isSubscribed(latestVideo),
+                        onSubscribe = { onSubscribe(latestVideo) }
                     )
                 }
             }
@@ -232,7 +238,7 @@ fun YunoSearchScreen(
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(videos, key = { it.id }) { video ->
-                    VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) })
+                    VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) }, subscribed = isSubscribed(video), onSubscribe = { onSubscribe(video) })
                 }
                 if (nextPageToken != null) {
                     item {
@@ -277,7 +283,7 @@ fun YunoSearchScreen(
 }
 
 @Composable
-private fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit) {
+private fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick).padding(10.dp),
@@ -313,12 +319,23 @@ private fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, o
                 Text(details, color = MutedText, style = MaterialTheme.typography.labelSmall)
             }
         }
-        IconButton(onClick = onToggleSaved) {
-            Icon(
-                if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео",
-                tint = if (saved) YunoAccent else MutedText
-            )
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = onToggleSaved) {
+                Icon(
+                    if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео",
+                    tint = if (saved) YunoAccent else MutedText
+                )
+            }
+            if (!video.channelUrl.isNullOrBlank()) {
+                IconButton(onClick = onSubscribe) {
+                    Icon(
+                        if (subscribed) Icons.Filled.PersonRemove else Icons.Filled.PersonAddAlt1,
+                        contentDescription = if (subscribed) "Канал уже в подписках" else "Подписаться на канал",
+                        tint = if (subscribed) YunoAccent else MutedText
+                    )
+                }
+            }
         }
     }
 }
