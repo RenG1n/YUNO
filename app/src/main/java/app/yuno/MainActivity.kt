@@ -1,0 +1,282 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 YUNO contributors
+
+package app.yuno
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import app.yuno.data.YunoLibraryStore
+import app.yuno.data.YunoSubscriptionStore
+import app.yuno.vpn.ProxyConfigStore
+import app.yuno.data.model.Video
+import app.yuno.data.model.ChannelSubscription
+import app.yuno.ui.YunoEmptyScreen
+import app.yuno.ui.YunoDiscoverScreen
+import app.yuno.ui.YunoLibraryScreen
+import app.yuno.ui.YunoChannelScreen
+import app.yuno.ui.YunoSearchScreen
+import app.yuno.ui.YunoShortsScreen
+import app.yuno.ui.YunoSubscriptionsScreen
+import app.yuno.ui.YunoWatchScreen
+import app.yuno.ui.YunoVpnScreen
+import app.yuno.ui.YunoVisual
+import app.yuno.ui.yunoGlass
+
+private val YunoRed = YunoVisual.AccentDeep
+private val YunoPink = YunoVisual.Accent
+private val YunoBackground = YunoVisual.Background
+private val YunoSurface = YunoVisual.Surface
+
+private enum class YunoDestination(val label: String) {
+    HOME("Главная"),
+    SHORTS("Shorts"),
+    SUBSCRIPTIONS("Подписки"),
+    PROFILE("Вы"),
+    SEARCH("Поиск"),
+    VPN("VPN")
+}
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { YunoApp() }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun YunoApp() {
+    val context = LocalContext.current
+    val libraryStore = remember(context) { YunoLibraryStore(context) }
+    val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
+    val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
+    var subscriptions by remember(subscriptionStore) { mutableStateOf(subscriptionStore.all()) }
+    var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
+    var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
+    var destination by remember { mutableStateOf(YunoDestination.HOME) }
+    var searchQuery by remember { mutableStateOf("") }
+    var selectedVideo by remember { mutableStateOf<Video?>(null) }
+    var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
+
+    fun recordVideo(video: Video) {
+        libraryStore.addToHistory(video)
+        history = libraryStore.history()
+    }
+
+    fun openVideo(video: Video) {
+        recordVideo(video)
+        selectedVideo = video
+    }
+
+    fun toggleSaved(video: Video) {
+        libraryStore.toggleSaved(video)
+        saved = libraryStore.saved()
+    }
+
+    fun toggleSubscription(video: Video) {
+        if (subscriptionStore.contains(video.channelUrl)) {
+            video.channelUrl?.let(subscriptionStore::unsubscribe)
+        } else {
+            subscriptionStore.subscribe(video)
+        }
+        subscriptions = subscriptionStore.all()
+    }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = YunoRed,
+            secondary = YunoPink,
+            background = YunoBackground,
+            surface = YunoSurface
+        )
+    ) {
+        if (selectedVideo != null) {
+            YunoWatchScreen(video = selectedVideo!!, onBack = { selectedVideo = null })
+        } else if (selectedChannel != null) {
+            val channel = selectedChannel!!
+            YunoChannelScreen(
+                channel = channel,
+                subscribed = subscriptionStore.contains(channel.url),
+                onBack = { selectedChannel = null },
+                onToggleSubscription = {
+                    if (subscriptionStore.contains(channel.url)) subscriptionStore.unsubscribe(channel.url)
+                    else subscriptionStore.subscribe(Video(
+                        id = "channel:${channel.url}", title = channel.name, channelName = channel.name,
+                        thumbnailUrl = null, durationSeconds = null, viewCount = null,
+                        channelUrl = channel.url, channelAvatarUrl = channel.avatarUrl
+                    ))
+                    subscriptions = subscriptionStore.all()
+                },
+                onVideoClick = ::openVideo
+            )
+        } else {
+            Scaffold(
+                containerColor = YunoBackground,
+                bottomBar = {
+                    if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
+                        NavigationBar(containerColor = YunoSurface) {
+                            val items = listOf(
+                                YunoDestination.HOME to Icons.Filled.Home,
+                                YunoDestination.SHORTS to Icons.Filled.PlayArrow,
+                                YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
+                                YunoDestination.PROFILE to Icons.Filled.AccountCircle,
+                                YunoDestination.VPN to Icons.Filled.Shield
+                            )
+                            items.forEach { (item, icon) ->
+                                NavigationBarItem(
+                                    selected = destination == item,
+                                    onClick = { destination = item },
+                                    icon = { Icon(icon, contentDescription = item.label) },
+                                    label = { Text(item.label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = YunoVisual.Accent,
+                                        selectedTextColor = YunoVisual.Text,
+                                        indicatorColor = Color(0x33FF557D),
+                                        unselectedIconColor = YunoVisual.Muted,
+                                        unselectedTextColor = YunoVisual.Muted
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            ) { innerPadding ->
+                Column(Modifier.fillMaxSize().padding(innerPadding)) {
+                    if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
+                        YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
+                    }
+                    when (destination) {
+                        YunoDestination.HOME -> YunoDiscoverScreen(
+                            history = history,
+                            modifier = Modifier.weight(1f),
+                            onVideoClick = ::openVideo,
+                            isSaved = { video -> saved.any { it.id == video.id } },
+                            onToggleSaved = ::toggleSaved,
+                            isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
+                            onSubscribe = ::toggleSubscription,
+                            onChannelClick = { video ->
+                                video.channelUrl?.let { url ->
+                                    selectedChannel = ChannelSubscription(
+                                        url, video.channelName.ifBlank { "Канал YouTube" }, video.channelAvatarUrl
+                                    )
+                                }
+                            }
+                        )
+                        YunoDestination.SEARCH -> YunoSearchScreen(
+                            query = searchQuery,
+                            onQueryChange = { searchQuery = it },
+                            modifier = Modifier.weight(1f),
+                            onVideoClick = ::openVideo,
+                            isSaved = { video -> saved.any { it.id == video.id } },
+                            onToggleSaved = ::toggleSaved,
+                            isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
+                            onSubscribe = ::toggleSubscription,
+                            onChannelClick = { video ->
+                                video.channelUrl?.let { url ->
+                                    selectedChannel = ChannelSubscription(
+                                        url, video.channelName.ifBlank { "Канал YouTube" }, video.channelAvatarUrl
+                                    )
+                                }
+                            }
+                        )
+                        YunoDestination.SHORTS -> YunoShortsScreen(modifier = Modifier.weight(1f), onVideoSeen = ::recordVideo)
+                        YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
+                            subscriptions = subscriptions,
+                            onUnsubscribe = { channel ->
+                                subscriptionStore.unsubscribe(channel.url)
+                                subscriptions = subscriptionStore.all()
+                            },
+                            onVideoClick = ::openVideo,
+                            onChannelClick = { selectedChannel = it },
+                            modifier = Modifier.weight(1f)
+                        )
+                        YunoDestination.VPN -> YunoVpnScreen(
+                            store = proxyConfigStore,
+                            modifier = Modifier.weight(1f)
+                        )
+                        YunoDestination.PROFILE -> YunoLibraryScreen(
+                            history = history,
+                            saved = saved,
+                            onVideoClick = ::openVideo,
+                            onToggleSaved = ::toggleSaved,
+                            onRemoveHistory = { video ->
+                                libraryStore.removeHistory(video.id)
+                                history = libraryStore.history()
+                            },
+                            onClearHistory = {
+                                libraryStore.clearHistory()
+                                history = emptyList()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@androidx.compose.runtime.Composable
+private fun YunoTopBar(onSearchClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).yunoGlass(RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
+                    .background(YunoVisual.accentBrush),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
+            }
+            Spacer(Modifier.width(10.dp))
+            Text("YUNO", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+        }
+        IconButton(onClick = onSearchClick) {
+            Icon(Icons.Filled.Search, contentDescription = "Поиск")
+        }
+    }
+}

@@ -1,0 +1,439 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 YUNO contributors
+
+package app.yuno.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PersonAddAlt1
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import app.yuno.data.model.Video
+import app.yuno.data.model.VideoSearchPage
+import app.yuno.data.model.VideoSourceResult
+import app.yuno.data.source.YunoVideoSource
+import app.yuno.player.YunoPlayer
+
+private val YunoAccent = Color(0xFFFF557D)
+private val CardSurface = Color(0xFF202027)
+private val MutedText = Color(0xFF9B9BA6)
+
+@Composable
+fun YunoHomeScreen(
+    history: List<Video>,
+    modifier: Modifier = Modifier,
+    onVideoClick: (Video) -> Unit,
+    isSaved: (Video) -> Boolean,
+    onToggleSaved: (Video) -> Unit,
+    isSubscribed: (Video) -> Boolean = { false },
+    onSubscribe: (Video) -> Unit = {},
+    onChannelClick: (Video) -> Unit = {}
+) {
+    var related by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var relatedError by remember { mutableStateOf<String?>(null) }
+    var loadingRelated by remember { mutableStateOf(false) }
+    val latestVideo = history.firstOrNull()
+
+    LaunchedEffect(latestVideo?.id) {
+        related = emptyList()
+        relatedError = null
+        if (latestVideo != null) {
+            loadingRelated = true
+            when (val result = YunoVideoSource.getRelated(latestVideo.id)) {
+                is VideoSourceResult.Success -> related = result.value
+                is VideoSourceResult.Failure -> relatedError = result.message
+            }
+            loadingRelated = false
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text("Главная", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Text(
+                    "Продолжай смотреть и находи похожие видео.",
+                    color = MutedText,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
+        if (latestVideo != null) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Text("Продолжить просмотр", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    VideoResultCard(
+                        video = latestVideo,
+                        onClick = { onVideoClick(latestVideo) },
+                        saved = isSaved(latestVideo),
+                        onToggleSaved = { onToggleSaved(latestVideo) },
+                        subscribed = isSubscribed(latestVideo),
+                        onSubscribe = { onSubscribe(latestVideo) }
+                    )
+                }
+            }
+        } else {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        .yunoGlass(RoundedCornerShape(18.dp))
+                        .padding(18.dp)
+                ) {
+                    Text("Добро пожаловать в YUNO", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Найди первое видео через поиск. История и рекомендации появятся здесь.", color = MutedText)
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text("Похожие видео", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                when {
+                    latestVideo == null -> Text("Открой видео, чтобы получить рекомендации по теме.", color = MutedText)
+                    loadingRelated -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = YunoAccent)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Загружаем рекомендации…", color = MutedText)
+                    }
+                    related.isNotEmpty() -> Unit
+                    relatedError != null -> Text(relatedError.orEmpty(), color = MutedText)
+                    else -> Text("Пока нет доступных рекомендаций для этого видео.", color = MutedText)
+                }
+            }
+        }
+        items(related, key = { "related:${it.id}" }) { video ->
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                VideoResultCard(
+                    video = video,
+                    onClick = { onVideoClick(video) },
+                    saved = isSaved(video),
+                    onToggleSaved = { onToggleSaved(video) },
+                    subscribed = isSubscribed(video),
+                    onSubscribe = { onSubscribe(video) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun YunoSearchScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    onVideoClick: (Video) -> Unit,
+    isSaved: (Video) -> Boolean,
+    onToggleSaved: (Video) -> Unit,
+    isSubscribed: (Video) -> Boolean = { false },
+    onSubscribe: (Video) -> Unit = {},
+    onChannelClick: (Video) -> Unit = {}
+) {
+    var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var nextPageToken by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
+
+    LaunchedEffect(query) {
+        if (query.isBlank()) {
+            videos = emptyList()
+            nextPageToken = null
+            error = null
+            loading = false
+        } else {
+            delay(450)
+            loading = true
+            error = null
+            videos = emptyList()
+            nextPageToken = null
+            when (val result = YunoVideoSource.search(query)) {
+                is VideoSourceResult.Success -> {
+                    videos = result.value.videos
+                    nextPageToken = result.value.nextPageToken
+                    error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
+                }
+                is VideoSourceResult.Failure -> {
+                    videos = emptyList()
+                    error = result.message
+                }
+            }
+            loading = false
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(horizontal = 16.dp)) {
+        Text(
+            "Поиск",
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.padding(top = 12.dp, bottom = 16.dp)
+        )
+        OutlinedTextField(
+            value = query,
+            onValueChange = onQueryChange,
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(16.dp),
+            placeholder = { Text("Видео, каналы и темы") }
+        )
+        Spacer(Modifier.height(16.dp))
+        when {
+            query.isBlank() -> Text("Введи название видео, канала или тему.", color = MutedText)
+            loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = YunoAccent)
+            }
+            error != null -> Text(error.orEmpty(), color = MutedText)
+            else -> LazyColumn(
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+                contentPadding = PaddingValues(bottom = 24.dp)
+            ) {
+                items(videos, key = { it.id }) { video ->
+                    VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) }, subscribed = isSubscribed(video), onSubscribe = { onSubscribe(video) }, onChannelClick = { onChannelClick(video) })
+                }
+                if (nextPageToken != null) {
+                    item {
+                        Button(
+                            onClick = {
+                                val requestedQuery = query
+                                val token = nextPageToken ?: return@Button
+                                scope.launch {
+                                    loadingMore = true
+                                    when (val result = YunoVideoSource.search(requestedQuery, token)) {
+                                        is VideoSourceResult.Success -> {
+                                            if (query == requestedQuery) {
+                                                val knownIds = videos.mapTo(mutableSetOf()) { it.id }
+                                                videos = videos + result.value.videos.filter { knownIds.add(it.id) }
+                                                nextPageToken = result.value.nextPageToken
+                                            }
+                                        }
+                                        is VideoSourceResult.Failure -> {
+                                            if (query == requestedQuery) error = result.message
+                                        }
+                                    }
+                                    loadingMore = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loadingMore
+                        ) {
+                            if (loadingMore) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("Загрузить ещё")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit, onChannelClick: (() -> Unit)? = null) {
+    Row(
+        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier.width(132.dp).height(84.dp).clip(RoundedCornerShape(11.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF44313B), Color(0xFF25232B)))),
+            contentAlignment = Alignment.Center
+        ) {
+            if (!video.thumbnailUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = video.thumbnailUrl,
+                    contentDescription = video.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = YunoAccent)
+            }
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(video.title, fontWeight = FontWeight.SemiBold, maxLines = 2)
+            Spacer(Modifier.height(5.dp))
+            Text(video.channelName.ifBlank { "YouTube" }, color = MutedText, maxLines = 1, modifier = if (onChannelClick != null && !video.channelUrl.isNullOrBlank()) Modifier.clickable { onChannelClick() } else Modifier)
+            val details = listOfNotNull(
+                video.durationSeconds?.let(::formatDuration),
+                video.viewCount?.let(::formatViews)
+            ).joinToString(" • ")
+            if (details.isNotBlank()) {
+                Spacer(Modifier.height(3.dp))
+                Text(details, color = MutedText, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            IconButton(onClick = onToggleSaved) {
+                Icon(
+                    if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                    contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео",
+                    tint = if (saved) YunoAccent else MutedText
+                )
+            }
+            if (!video.channelUrl.isNullOrBlank()) {
+                IconButton(onClick = onSubscribe) {
+                    Icon(
+                        if (subscribed) Icons.Filled.PersonRemove else Icons.Filled.PersonAddAlt1,
+                        contentDescription = if (subscribed) "Канал уже в подписках" else "Подписаться на канал",
+                        tint = if (subscribed) YunoAccent else MutedText
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
+    var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
+    var error by remember(video.id) { mutableStateOf<String?>(null) }
+    var loading by remember(video.id) { mutableStateOf(true) }
+    var retryCount by remember(video.id) { mutableStateOf(0) }
+    var playerFullscreen by remember(video.id) { mutableStateOf(false) }
+
+    LaunchedEffect(video.id, retryCount) {
+        loading = true
+        error = null
+        resolvedVideo = null
+        when (val result = YunoVideoSource.resolveStream(video.id)) {
+            is VideoSourceResult.Success -> resolvedVideo = result.value
+            is VideoSourceResult.Failure -> error = result.message
+        }
+        loading = false
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        if (!playerFullscreen) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
+                }
+                Text("Просмотр", fontWeight = FontWeight.Bold)
+            }
+        }
+        when {
+            loading -> Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = YunoAccent)
+            }
+            error != null -> Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(error.orEmpty(), color = MutedText)
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = { retryCount++ }) { Text("Повторить") }
+            }
+            resolvedVideo?.streamUrl != null -> YunoPlayer(
+                streamUrl = resolvedVideo?.streamUrl,
+                title = resolvedVideo?.title ?: video.title,
+                modifier = Modifier.fillMaxSize(),
+                onPlaybackError = { error = it },
+                onFullscreenChanged = { playerFullscreen = it }
+            )
+        }
+    }
+}
+
+@Composable
+fun YunoEmptyScreen(
+    title: String,
+    description: String,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier.fillMaxSize().padding(28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Box(
+            Modifier.size(68.dp).clip(RoundedCornerShape(22.dp)).background(CardSurface),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = YunoAccent, modifier = Modifier.size(34.dp))
+        }
+        Spacer(Modifier.height(20.dp))
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        Text(description, color = MutedText, style = MaterialTheme.typography.bodyMedium)
+    }
+}
+
+private fun formatDuration(seconds: Long): String {
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    val remainingSeconds = seconds % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, remainingSeconds)
+    else "%d:%02d".format(minutes, remainingSeconds)
+}
+
+private fun formatViews(views: Long): String = when {
+    views >= 1_000_000 -> "%.1f млн просмотров".format(views / 1_000_000.0)
+    views >= 1_000 -> "%.1f тыс. просмотров".format(views / 1_000.0)
+    else -> "$views просмотров"
+}
