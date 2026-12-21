@@ -1,14 +1,31 @@
 # YUNO
 
-YUNO is an independent Android client project. The current repository contains an early Compose-based application scaffold; streaming, account integration, and VPN routing are not yet implemented.
+YUNO is an independent Android YouTube client project built with Kotlin and Jetpack Compose. It uses NewPipe Extractor for public YouTube content discovery and AndroidX Media3 for playback.
 
-## License
+The project is under active development. Some areas are working in the current implementation, while account integration, Shorts, the home feed, and VPN routing are not yet complete.
 
-This project is licensed under the **GNU General Public License v3.0 only**. See [LICENSE](LICENSE).
+## Implemented
 
-Unless a file says otherwise, source files contributed to this repository are intended to be distributed under GPL-3.0-only. When distributing modified versions, comply with the license's source-code, notice, and licensing requirements.
+- [x] Android app foundation and GitHub Actions debug APK build
+- [x] YouTube search with paginated results
+- [x] Video metadata and thumbnails
+- [x] Video stream resolution and Media3 playback
+- [x] Playback speed controls (0.5x–2x)
+- [x] Playback quality ceiling selection (Auto, up to 360p–2160p, subject to source availability)
+- [x] Subtitle track enable/disable control (only when subtitle tracks are provided by the source)
+- [x] Local watch history and saved videos
+- [x] Local channel subscriptions and channel video feed
+- [x] Related-video recommendations based on the most recently watched video
+- [x] Shared dark/glass-inspired visual system
 
-Third-party dependencies retain their own licenses. Any future third-party code or assets must be reviewed for license compatibility before inclusion. The project does not claim affiliation with or endorsement by YouTube or Google.
+## Not yet implemented
+
+- [ ] A real global home/recommendation feed
+- [ ] Shorts browsing and vertical short-form player
+- [ ] YouTube/Google account sign-in and cloud-synced subscriptions
+- [ ] VPN service, app-level routing, and Happ-compatible configuration import
+- [ ] Full player track selection UI (individual audio/subtitle language selection)
+- [ ] Complete runtime compatibility testing across Android versions and devices
 
 ## Build
 
@@ -18,14 +35,10 @@ Open the project in Android Studio or run:
 gradle :app:assembleDebug
 ```
 
-The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`.
+The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions also publishes the debug APK as a workflow artifact.
 
-## Current status
+## License
 
-- [x] Android project scaffold
-- [x] Jetpack Compose foundation
-- [x] GitHub Actions debug build workflow
-- [ ] Real video discovery and playback
-- [ ] Search and subscriptions backed by a supported data source
-- [ ] VPN service and configuration import
-- [ ] Optional account integration
+This project is licensed under **GNU General Public License v3.0 only**. See [LICENSE](LICENSE).
+
+Third-party dependencies retain their own licenses. YUNO is independent and is not affiliated with or endorsed by YouTube or Google.
