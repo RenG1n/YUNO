@@ -44,6 +44,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import app.yuno.data.model.ChannelDetails
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
@@ -60,6 +61,7 @@ fun YunoChannelScreen(
     modifier: Modifier = Modifier
 ) {
     var videos by remember(channel.url) { mutableStateOf<List<Video>>(emptyList()) }
+    var details by remember(channel.url) { mutableStateOf<ChannelDetails?>(null) }
     var loading by remember(channel.url) { mutableStateOf(true) }
     var error by remember(channel.url) { mutableStateOf<String?>(null) }
     var refreshVersion by remember(channel.url) { mutableStateOf(0) }
@@ -72,9 +74,10 @@ fun YunoChannelScreen(
         loading = true
         error = null
         videos = emptyList()
+        details = null
         nextPageToken = null
         when (val result = YunoVideoSource.getChannelVideoPage(channel.url, null)) {
-            is VideoSourceResult.Success -> { videos = result.value.videos; nextPageToken = result.value.nextPageToken }
+            is VideoSourceResult.Success -> { details = result.value.details; videos = result.value.videos; nextPageToken = result.value.nextPageToken }
             is VideoSourceResult.Failure -> error = result.message
         }
         loading = false
@@ -98,17 +101,38 @@ fun YunoChannelScreen(
         }
         item {
             Column(
-                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(20.dp)).padding(18.dp),
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(20.dp)).padding(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                details?.bannerUrl?.let { banner ->
+                    AsyncImage(
+                        model = banner,
+                        contentDescription = "Баннер канала",
+                        modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)),
+                        contentScale = ContentScale.Crop
+                    )
+                    Spacer(Modifier.height(14.dp))
+                }
                 AsyncImage(
-                    model = channel.avatarUrl,
+                    model = details?.avatarUrl ?: channel.avatarUrl,
                     contentDescription = channel.name,
-                    modifier = Modifier.padding(bottom = 12.dp).height(88.dp).fillMaxWidth(0.25f).clip(CircleShape),
+                    modifier = Modifier.height(88.dp).fillMaxWidth(0.25f).clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
-                Text(channel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                Text("Канал YouTube", color = YunoVisual.Muted)
+                Spacer(Modifier.height(10.dp))
+                Text(details?.name ?: channel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                if (details?.verified == true) {
+                    Text("✓ Подтверждённый канал", color = YunoVisual.Accent, style = MaterialTheme.typography.labelMedium)
+                }
+                Text(
+                    details?.subscriberCount?.let { "${String.format("%,d", it).replace(',', ' ')} подписчиков" }
+                        ?: "Канал YouTube",
+                    color = YunoVisual.Muted
+                )
+                details?.description?.takeIf { it.isNotBlank() }?.let { description ->
+                    Spacer(Modifier.height(10.dp))
+                    Text(description, color = YunoVisual.Muted, maxLines = 5)
+                }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = onToggleSubscription) {
                     Icon(
