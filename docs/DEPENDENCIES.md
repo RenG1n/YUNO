@@ -23,3 +23,6 @@ redistributions.
 The NewPipe Extractor GPL license is compatible with this project's
 GPL-3.0 licensing. The extractor is used as a library; YUNO does not copy its
 source files into this repository.
+
+
+| Media3 Session | 1.5.1 | MediaSessionService, system media notification and media controls | Apache-2.0 |
