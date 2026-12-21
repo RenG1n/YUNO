@@ -36,6 +36,9 @@ object HappConfigParser {
     fun parse(input: String): ConfigImportResult {
         val text = input.trim()
         if (text.isEmpty()) return ConfigImportResult.Failure("Пустая конфигурация")
+        if (text.startsWith("{") || text.startsWith("[")) {
+            return parseJsonProfiles(text)
+        }
         if (text.startsWith("happ://crypto", true) || text.startsWith("happ://crypt", true)) {
             return ConfigImportResult.Failure(
                 "Зашифрованные подписки Happ пока не поддерживаются: нужен отдельный совместимый механизм расшифровки."
@@ -61,6 +64,167 @@ object HappConfigParser {
         } else {
             ConfigImportResult.Failure(errors.firstOrNull() ?: "Не найдено поддерживаемых конфигураций.")
         }
+    }
+
+    /**
+     * Imports ordinary Xray JSON outbounds and arrays of outbounds. Encrypted
+     * Happ subscription containers are deliberately handled separately.
+     */
+    private fun parseJsonProfiles(text: String): ConfigImportResult = try {
+        val outbounds = if (text.trimStart().startsWith("[")) {
+            JSONArray(text)
+        } else {
+            val root = JSONObject(text)
+            root.optJSONArray("outbounds") ?: JSONArray().put(root)
+        }
+        val parsed = mutableListOf<ProxyConfig>()
+        val errors = mutableListOf<String>()
+        for (index in 0 until outbounds.length()) {
+            val outbound = outbounds.optJSONObject(index) ?: continue
+            runCatching { parseXrayOutbound(outbound, text) }
+                .onSuccess { parsed += it }
+                .onFailure { errors += it.message.orEmpty() }
+        }
+        if (parsed.isNotEmpty()) {
+            ConfigImportResult.Success(parsed.distinctBy { it.id })
+        } else {
+            ConfigImportResult.Failure(
+                errors.firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?: "В JSON не найдено поддерживаемых Xray outbound-конфигураций."
+            )
+        }
+    } catch (_: Exception) {
+        ConfigImportResult.Failure("Не удалось прочитать JSON-конфигурацию.")
+    }
+
+    private fun parseXrayOutbound(outbound: JSONObject, raw: String): ProxyConfig {
+        val protocol = when (outbound.optString("protocol").lowercase()) {
+            "vless" -> ProxyProtocol.VLESS
+            "vmess" -> ProxyProtocol.VMESS
+            "shadowsocks" -> ProxyProtocol.SHADOWSOCKS
+            "socks" -> ProxyProtocol.SOCKS5
+            "trojan" -> ProxyProtocol.TROJAN
+            "hysteria" -> ProxyProtocol.HYSTERIA2
+            else -> error("Неподдерживаемый JSON outbound.")
+        }
+        val settings = outbound.optJSONObject("settings") ?: error("В outbound отсутствует settings.")
+        val endpoint: JSONObject
+        val user: JSONObject?
+        when (protocol) {
+            ProxyProtocol.VLESS, ProxyProtocol.VMESS -> {
+                endpoint = settings.optJSONArray("vnext")?.optJSONObject(0)
+                    ?: error("В outbound отсутствует vnext.")
+                user = endpoint.optJSONArray("users")?.optJSONObject(0)
+                    ?: error("В outbound отсутствует пользователь.")
+            }
+            else -> {
+                endpoint = settings.optJSONArray("servers")?.optJSONObject(0)
+                    ?: settings
+                user = endpoint.optJSONArray("users")?.optJSONObject(0)
+            }
+        }
+        val server = endpoint.optString("address").ifBlank {
+            endpoint.optString("server")
+        }.takeIf { it.isNotBlank() } ?: error("В JSON не указан адрес сервера.")
+        val port = endpoint.optInt("port", -1).takeIf { it in 1..65535 }
+            ?: error("В JSON указан некорректный порт.")
+        val parameters = linkedMapOf<String, String>()
+        fun add(key: String, value: String?) {
+            if (!value.isNullOrBlank()) parameters[key] = value
+        }
+        when (protocol) {
+            ProxyProtocol.VLESS -> add("flow", user?.optString("flow"))
+            ProxyProtocol.VMESS -> {
+                add("aid", user?.optInt("alterId", 0)?.toString())
+                add("scy", user?.optString("security"))
+            }
+            else -> Unit
+        }
+
+        val stream = outbound.optJSONObject("streamSettings")
+        if (stream != null) {
+            add("net", stream.optString("network"))
+            add("security", stream.optString("security"))
+            val tls = stream.optJSONObject("tlsSettings")
+            val reality = stream.optJSONObject("realitySettings")
+            add("sni", tls?.optString("serverName") ?: reality?.optString("serverName"))
+            add("fp", tls?.optString("fingerprint") ?: reality?.optString("fingerprint"))
+            add("alpn", jsonStringList(tls?.optJSONArray("alpn") ?: reality?.optJSONArray("alpn")))
+            if (tls?.optBoolean("allowInsecure", false) == true) add("insecure", "1")
+            add("pbk", reality?.optString("publicKey"))
+            add("sid", reality?.optString("shortId"))
+            add("spx", reality?.optString("spiderX"))
+
+            stream.optJSONObject("wsSettings")?.let { ws ->
+                add("path", ws.optString("path"))
+                add("host", ws.optJSONObject("headers")?.optString("Host"))
+            }
+            stream.optJSONObject("grpcSettings")?.let { grpc ->
+                add("serviceName", grpc.optString("serviceName"))
+                if (grpc.optBoolean("multiMode", false)) add("mode", "multi")
+            }
+            stream.optJSONObject("httpupgradeSettings")?.let { upgrade ->
+                add("path", upgrade.optString("path"))
+                add("host", upgrade.optString("host"))
+            }
+            stream.optJSONObject("httpSettings")?.let { http ->
+                add("path", http.optString("path"))
+                add("host", jsonStringList(http.optJSONArray("host")))
+            }
+            stream.optJSONObject("tcpSettings")?.optJSONObject("header")?.let { header ->
+                add("headerType", header.optString("type"))
+                header.optJSONObject("request")?.let { request ->
+                    add("path", jsonStringList(request.optJSONArray("path")))
+                    add("host", jsonStringList(request.optJSONObject("headers")?.optJSONArray("Host")))
+                }
+            }
+        }
+
+        val username = when (protocol) {
+            ProxyProtocol.VLESS, ProxyProtocol.VMESS -> user?.optString("id")
+            ProxyProtocol.SOCKS5 -> user?.optString("user")
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+        val password = when (protocol) {
+            ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2 -> endpoint.optString("password")
+                .ifBlank { settings.optString("password") }
+            ProxyProtocol.SHADOWSOCKS -> endpoint.optString("password")
+            ProxyProtocol.SOCKS5 -> user?.optString("pass")
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+        val method = if (protocol == ProxyProtocol.SHADOWSOCKS) {
+            endpoint.optString("method").takeIf { it.isNotBlank() }
+        } else null
+
+        if (protocol in setOf(ProxyProtocol.VLESS, ProxyProtocol.VMESS) && username == null) {
+            error("В JSON отсутствует UUID пользователя.")
+        }
+        if (protocol in setOf(ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2, ProxyProtocol.SHADOWSOCKS) &&
+            password == null
+        ) error("В JSON отсутствует пароль.")
+        if (protocol == ProxyProtocol.SHADOWSOCKS && method == null) {
+            error("В JSON отсутствует метод Shadowsocks.")
+        }
+
+        return ProxyConfig(
+            id = stableId(raw + outbound.toString()),
+            name = outbound.optString("tag").ifBlank { "${protocol.name} • $server:$port" },
+            protocol = protocol,
+            server = server,
+            port = port,
+            username = username,
+            password = password,
+            method = method,
+            parameters = parameters,
+            rawConfig = outbound.toString()
+        )
+    }
+
+    private fun jsonStringList(array: JSONArray?): String? {
+        if (array == null) return null
+        return (0 until array.length()).mapNotNull { index ->
+            array.optString(index).takeIf { it.isNotBlank() }
+        }.joinToString(",").takeIf { it.isNotBlank() }
     }
 
     private sealed interface OneResult {
