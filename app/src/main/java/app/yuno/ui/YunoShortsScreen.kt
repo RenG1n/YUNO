@@ -99,7 +99,7 @@ fun YunoShortsScreen(
                     key = { index -> videos[index].id }
                 ) { page ->
                     val video = videos[page]
-                    YunoShortClip(video = video, active = pagerState.currentPage == page, onOpened = { onVideoOpened(video) })
+                    YunoShortClip(video = video, active = pagerState.currentPage == page)
                 }
                 Row(
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
@@ -117,7 +117,7 @@ fun YunoShortsScreen(
 }
 
 @Composable
-private fun YunoShortClip(video: Video, active: Boolean, onOpened: () -> Unit) {
+private fun YunoShortClip(video: Video, active: Boolean) {
     val context = LocalContext.current
     var streamUrl by remember(video.id) { mutableStateOf<String?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -187,7 +187,6 @@ private fun YunoShortClip(video: Video, active: Boolean, onOpened: () -> Unit) {
 
         Box(Modifier.fillMaxSize().clickable(enabled = player != null) {
             paused = !paused
-            onOpened()
         })
 
         Column(
@@ -206,7 +205,7 @@ private fun YunoShortClip(video: Video, active: Boolean, onOpened: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            IconButton(onClick = { paused = !paused; onOpened() }, modifier = Modifier.background(Color(0x66000000), CircleShape)) {
+            IconButton(onClick = { paused = !paused }, modifier = Modifier.background(Color(0x66000000), CircleShape)) {
                 Icon(if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause, contentDescription = if (paused) "Продолжить" else "Пауза", tint = Color.White)
             }
             IconButton(onClick = { muted = !muted }, modifier = Modifier.background(Color(0x66000000), CircleShape)) {
