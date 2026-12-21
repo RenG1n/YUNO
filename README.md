@@ -10,6 +10,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] YouTube search with paginated results and local recent-search history
 - [x] Open YouTube watch, Shorts, live, embed and youtu.be links directly from Search
 - [x] Receive shared YouTube URLs from the Android Share sheet (including while YUNO is already running)
+- [x] Receive proxy share links, raw subscriptions, HTTPS subscription URLs and Xray JSON through Android Share sheet
 - [x] Open YouTube playlist links with real playlist metadata and paginated contents
 - [x] Video metadata, thumbnails, channel links and upload-date labels
 - [x] Video stream resolution and Media3 playback
@@ -45,13 +46,13 @@ The project is under active development. A successful CI build confirms compilat
 - The Shorts feed uses public search results filtered by NewPipe's short-form metadata. It is not the official Shorts API, ranking system or recommendation feed.
 - Local subscriptions are stored on this device only. Google/YouTube sign-in, cloud synchronization and subscription management through the user's YouTube account are not implemented.
 - NewPipe Extractor may stop working temporarily if YouTube changes its website/API or requires additional anti-bot verification. Some videos may be unavailable because of age, region, account or DRM restrictions.
-- Happ encrypted subscription containers (happ://crypto / happ://crypt) are deliberately rejected because their decryption format has not been implemented. Import support is limited to the public URI and Xray JSON formats handled by the parser; not every advanced Happ/Xray feature has been verified.
+- Happ encrypted subscription containers (happ://crypto / happ://crypt / happ://crypt5) are deliberately rejected because their private decryption keys are not available to YUNO. Import support is limited to the public URI and Xray JSON formats handled by the parser; not every advanced Happ/Xray feature has been verified.
 - Per-app VPN selection is implemented. YUNO-only routing is deliberately blocked in the UI for now because routing the app's own traffic through its own Android VpnService requires a separate local-proxy design.
 - VPN CONNECTED indicates that the Xray start call returned successfully; it does not yet prove that the configured server authenticated or that Internet traffic successfully passed through the tunnel.
 - The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or prove end-to-end tunnel traffic. Hysteria2 uses UDP and therefore cannot be assessed by this TCP diagnostic.
 - IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
 - Picture-in-Picture compiles into the app but still needs testing with actual devices and Android launchers.
-- Android Share-sheet integration is implemented for text/plain YouTube links; it still needs testing against different source apps and their share-text formats.
+- Android Share-sheet intake handles YouTube links and supported VPN configuration text/JSON. It still needs testing against different source apps and their share payload formats.
 - The current build is a debug APK. Release signing, Play distribution and device-specific QA remain future work.
 
 ## Build

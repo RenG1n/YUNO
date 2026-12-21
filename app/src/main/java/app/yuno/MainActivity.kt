@@ -88,15 +88,20 @@ class MainActivity : ComponentActivity() {
         private set
     var pendingSharedUrl by mutableStateOf<String?>(null)
         private set
+    var pendingSharedConfig by mutableStateOf<String?>(null)
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         pendingSharedUrl = extractYouTubeUrl(intent)
+        pendingSharedConfig = if (pendingSharedUrl == null) extractVpnImportText(intent) else null
         setContent {
             YunoApp(
                 isInPictureInPictureMode = isInPipMode,
                 sharedUrl = pendingSharedUrl,
-                onSharedUrlConsumed = { pendingSharedUrl = null }
+                onSharedUrlConsumed = { pendingSharedUrl = null },
+                sharedImportText = pendingSharedConfig,
+                onSharedImportConsumed = { pendingSharedConfig = null }
             )
         }
     }
@@ -105,6 +110,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         pendingSharedUrl = extractYouTubeUrl(intent)
+        pendingSharedConfig = if (pendingSharedUrl == null) extractVpnImportText(intent) else null
     }
 
     override fun onPictureInPictureModeChanged(
@@ -120,7 +126,9 @@ class MainActivity : ComponentActivity() {
 private fun YunoApp(
     isInPictureInPictureMode: Boolean,
     sharedUrl: String?,
-    onSharedUrlConsumed: () -> Unit
+    onSharedUrlConsumed: () -> Unit,
+    sharedImportText: String?,
+    onSharedImportConsumed: () -> Unit
 ) {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
@@ -138,6 +146,17 @@ private fun YunoApp(
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
+    var pendingVpnImportText by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(sharedImportText) {
+        sharedImportText?.takeIf { it.isNotBlank() }?.let { importText ->
+            selectedVideo = null
+            selectedChannel = null
+            pendingVpnImportText = importText
+            destination = YunoDestination.VPN
+            onSharedImportConsumed()
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(sharedUrl) {
         sharedUrl?.takeIf { it.isNotBlank() }?.let { url ->
@@ -331,6 +350,8 @@ private fun YunoApp(
                         YunoDestination.VPN -> YunoVpnScreen(
                             store = proxyConfigStore,
                             routingStore = vpnRoutingStore,
+                            initialImportText = pendingVpnImportText,
+                            onInitialImportConsumed = { pendingVpnImportText = null },
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.PROFILE -> YunoLibraryScreen(
@@ -355,13 +376,34 @@ private fun YunoApp(
     }
 }
 
+private fun extractSharedText(intent: Intent?): String? = when (intent?.action) {
+    Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+    Intent.ACTION_VIEW -> intent.dataString
+    else -> null
+}
+
+private fun extractVpnImportText(intent: Intent?): String? {
+    val rawText = extractSharedText(intent)?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    if (extractYouTubeUrl(intent) != null) return null
+    val firstDataLine = rawText.lineSequence()
+        .map(String::trim)
+        .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+        ?: return null
+    val isShareLink = listOf(
+        "vless://", "vmess://", "ss://", "socks://", "socks5://",
+        "trojan://", "hysteria2://", "hy2://", "happ://"
+    ).any { firstDataLine.startsWith(it, ignoreCase = true) }
+    val isJson = rawText.startsWith("{") || rawText.startsWith("[")
+    val isHttpsSubscription = firstDataLine.startsWith("https://", ignoreCase = true)
+    val isBase64Subscription = !rawText.contains(Regex("\\s")) &&
+        rawText.length >= 40 &&
+        rawText.matches(Regex("[A-Za-z0-9+/_=-]+"))
+    return rawText.takeIf { isShareLink || isJson || isHttpsSubscription || isBase64Subscription }
+}
+
 private fun extractYouTubeUrl(intent: Intent?): String? {
     if (intent == null) return null
-    val rawText = when (intent.action) {
-        Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
-        Intent.ACTION_VIEW -> intent.dataString
-        else -> null
-    } ?: return null
+    val rawText = extractSharedText(intent) ?: return null
     val match = Regex(
         """(?i)(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/[^\s<>"']+"""
     ).find(rawText) ?: return null
