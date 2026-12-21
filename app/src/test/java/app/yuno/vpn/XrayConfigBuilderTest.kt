@@ -142,6 +142,75 @@ class XrayConfigBuilderTest {
     }
 
     @Test
+    fun importedCredentialsMustMatchTheSelectedProxyProfile() {
+        val raw = """
+            {
+              "tag": "original-vless",
+              "protocol": "vless",
+              "settings": {
+                "vnext": [{
+                  "address": "edge.example",
+                  "port": 443,
+                  "users": [{"id": "11111111-2222-3333-4444-555555555555", "encryption": "none"}]
+                }]
+              }
+            }
+        """.trimIndent()
+        val config = ProxyConfig(
+            id = "mismatched-user",
+            name = "Mismatched VLESS",
+            protocol = ProxyProtocol.VLESS,
+            server = "edge.example",
+            port = 443,
+            username = "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+            rawConfig = raw
+        )
+
+        val failure = runCatching { XrayConfigBuilder.build(config, "wlan0") }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertFalse(failure?.message.orEmpty().contains("11111111"))
+    }
+
+    @Test
+    fun multipleImportedVlessServersRemainInTheOutbound() {
+        val raw = """
+            {
+              "tag": "multi-server",
+              "protocol": "vless",
+              "settings": {
+                "vnext": [
+                  {
+                    "address": "edge.example",
+                    "port": 443,
+                    "users": [{"id": "11111111-2222-3333-4444-555555555555"}]
+                  },
+                  {
+                    "address": "backup.example",
+                    "port": 8443,
+                    "users": [{"id": "11111111-2222-3333-4444-555555555555"}]
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val config = ProxyConfig(
+            id = "multi-server",
+            name = "Multi server",
+            protocol = ProxyProtocol.VLESS,
+            server = "edge.example",
+            port = 443,
+            username = "11111111-2222-3333-4444-555555555555",
+            rawConfig = raw
+        )
+
+        val root = JSONObject(XrayConfigBuilder.build(config, "wlan0"))
+        val servers = root.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("settings").getJSONArray("vnext")
+        assertEquals(2, servers.length())
+        assertEquals("backup.example", servers.getJSONObject(1).getString("address"))
+    }
+
+    @Test
     fun shareLinksStillUseSupportedGeneratedOutboundBuilder() {
         val config = ProxyConfig(
             id = "share-link",

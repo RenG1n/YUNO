@@ -95,6 +95,45 @@ object XrayConfigBuilder {
             "Адрес Xray JSON не совпадает с импортированным профилем."
         }
 
+        val rawUser = endpoint.optJSONArray("users")?.optJSONObject(0)
+        val rawUsername = when (config.protocol) {
+            ProxyProtocol.VLESS, ProxyProtocol.VMESS -> rawUser?.optString("id")
+            ProxyProtocol.SOCKS5 -> rawUser?.optString("user")
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+        val rawPassword = when (config.protocol) {
+            ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2 ->
+                endpoint.optString("password").ifBlank { settings.optString("password") }
+            ProxyProtocol.SHADOWSOCKS -> endpoint.optString("password")
+            ProxyProtocol.SOCKS5 -> rawUser?.optString("pass")
+            else -> null
+        }?.takeIf { it.isNotBlank() }
+        val rawMethod = if (config.protocol == ProxyProtocol.SHADOWSOCKS) {
+            endpoint.optString("method").takeIf { it.isNotBlank() }
+        } else null
+
+        if (config.protocol in setOf(ProxyProtocol.VLESS, ProxyProtocol.VMESS, ProxyProtocol.SOCKS5)) {
+            require(rawUsername == config.username?.takeIf { it.isNotBlank() }) {
+                "Учётная запись Xray JSON не совпадает с импортированным профилем."
+            }
+        }
+        if (config.protocol in setOf(
+                ProxyProtocol.TROJAN,
+                ProxyProtocol.HYSTERIA2,
+                ProxyProtocol.SHADOWSOCKS,
+                ProxyProtocol.SOCKS5
+            )
+        ) {
+            require(rawPassword == config.password?.takeIf { it.isNotBlank() }) {
+                "Пароль Xray JSON не совпадает с импортированным профилем."
+            }
+        }
+        if (config.protocol == ProxyProtocol.SHADOWSOCKS) {
+            require(rawMethod == config.method?.takeIf { it.isNotBlank() }) {
+                "Метод шифрования Xray JSON не совпадает с импортированным профилем."
+            }
+        }
+
         return outbound
             .put("tag", PROXY_TAG)
             .put("protocol", protocolName(config.protocol))
