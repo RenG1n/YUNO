@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +51,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.VideoSourceResult
@@ -122,21 +125,28 @@ fun YunoSearchScreen(
     onVideoClick: (Video) -> Unit
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var nextPageToken by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
+    var loadingMore by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(query) {
         if (query.isBlank()) {
             videos = emptyList()
+            nextPageToken = null
             error = null
             loading = false
         } else {
             delay(450)
             loading = true
             error = null
+            videos = emptyList()
+            nextPageToken = null
             when (val result = YunoVideoSource.search(query)) {
                 is VideoSourceResult.Success -> {
                     videos = result.value.videos
+                    nextPageToken = result.value.nextPageToken
                     error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
                 }
                 is VideoSourceResult.Failure -> {
@@ -176,6 +186,43 @@ fun YunoSearchScreen(
             ) {
                 items(videos, key = { it.id }) { video ->
                     VideoResultCard(video = video, onClick = { onVideoClick(video) })
+                }
+                if (nextPageToken != null) {
+                    item {
+                        Button(
+                            onClick = {
+                                val requestedQuery = query
+                                val token = nextPageToken ?: return@Button
+                                scope.launch {
+                                    loadingMore = true
+                                    when (val result = YunoVideoSource.search(requestedQuery, token)) {
+                                        is VideoSourceResult.Success -> {
+                                            if (query == requestedQuery) {
+                                                val knownIds = videos.mapTo(mutableSetOf()) { it.id }
+                                                videos = videos + result.value.videos.filter { knownIds.add(it.id) }
+                                                nextPageToken = result.value.nextPageToken
+                                            }
+                                        }
+                                        is VideoSourceResult.Failure -> {
+                                            if (query == requestedQuery) error = result.message
+                                        }
+                                    }
+                                    loadingMore = false
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            enabled = !loadingMore
+                        ) {
+                            if (loadingMore) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else {
+                                Text("Загрузить ещё")
+                            }
+                        }
+                    }
                 }
             }
         }
