@@ -3,7 +3,13 @@
 
 package app.yuno.player
 
+import android.app.Activity
+import android.app.PictureInPictureParams
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
+import android.os.Build
+import android.util.Rational
 import androidx.activity.compose.BackHandler
 import java.util.Locale
 import androidx.compose.foundation.background
@@ -61,9 +67,11 @@ fun YunoPlayer(
     onProgress: (Long, Long) -> Unit = { _, _ -> },
     onPlaybackError: (String) -> Unit = {},
     onPlaybackEnded: () -> Unit = {},
-    onFullscreenChanged: (Boolean) -> Unit = {}
+    onFullscreenChanged: (Boolean) -> Unit = {},
+    isInPictureInPictureMode: Boolean = false
 ) {
     val context = LocalContext.current
+    val hostActivity = remember(context) { context.findActivity() }
     val trackSelector = remember(context) { DefaultTrackSelector(context) }
     val latestPlaybackError = rememberUpdatedState(onPlaybackError)
     val latestPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
@@ -142,6 +150,25 @@ fun YunoPlayer(
         }
     }
 
+    if (isInPictureInPictureMode && !streamUrl.isNullOrBlank()) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize().background(Color.Black),
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    this.player = player
+                    keepScreenOn = true
+                    useController = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    setControllerShowTimeoutMs(2_500)
+                    setControllerHideOnTouch(true)
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                }
+            },
+            update = { it.player = player }
+        )
+        return
+    }
+
     if (fullscreen && !streamUrl.isNullOrBlank()) {
         Box(Modifier.fillMaxSize().background(Color.Black)) {
             AndroidView(
@@ -209,10 +236,25 @@ fun YunoPlayer(
                     },
                     update = { it.player = player }
                 )
-                TextButton(
-                    onClick = { fullscreen = true },
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
-                ) { Text("⛶", color = Color.White) }
+                Row(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && hostActivity != null) {
+                        TextButton(
+                            onClick = {
+                                val builder = PictureInPictureParams.Builder()
+                                    .setAspectRatio(Rational(16, 9))
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                    builder.setAutoEnterEnabled(true)
+                                    builder.setSeamlessResizeEnabled(true)
+                                }
+                                hostActivity.enterPictureInPictureMode(builder.build())
+                            }
+                        ) { Text("PiP", color = Color.White) }
+                    }
+                    TextButton(onClick = { fullscreen = true }) { Text("⛶", color = Color.White) }
+                }
             }
         }
 
@@ -359,4 +401,13 @@ fun YunoPlayer(
             }
         }
     }
+}
+
+private fun Context.findActivity(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return current as? Activity
 }

@@ -3,6 +3,7 @@
 
 package app.yuno
 
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -35,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -82,14 +84,25 @@ private enum class YunoDestination(val label: String) {
 }
 
 class MainActivity : ComponentActivity() {
+    var isInPipMode by mutableStateOf(false)
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { YunoApp() }
+        setContent { YunoApp(isInPictureInPictureMode = isInPipMode) }
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInPipMode = isInPictureInPictureMode
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun YunoApp() {
+private fun YunoApp(isInPictureInPictureMode: Boolean) {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val searchHistoryStore = remember(context) { YunoSearchHistoryStore(context) }
@@ -181,7 +194,8 @@ private fun YunoApp() {
                 },
                 autoPlayNext = autoPlayNext,
                 onAutoPlayNextChange = ::setAutoPlayNext,
-                onRelatedVideoClick = ::openVideo
+                onRelatedVideoClick = ::openVideo,
+                inPictureInPictureMode = isInPictureInPictureMode
             )
         } else if (selectedChannel != null) {
             val channel = selectedChannel!!

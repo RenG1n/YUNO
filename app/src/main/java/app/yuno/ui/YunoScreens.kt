@@ -530,7 +530,8 @@ fun YunoWatchScreen(
     onChannelClick: (Video) -> Unit = {},
     autoPlayNext: Boolean = false,
     onAutoPlayNextChange: (Boolean) -> Unit = {},
-    onRelatedVideoClick: (Video) -> Unit = {}
+    onRelatedVideoClick: (Video) -> Unit = {},
+    inPictureInPictureMode: Boolean = false
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -568,7 +569,7 @@ fun YunoWatchScreen(
     }
 
     Column(Modifier.fillMaxSize()) {
-        if (!playerFullscreen) {
+        if (!playerFullscreen && !inPictureInPictureMode) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -598,6 +599,18 @@ fun YunoWatchScreen(
             }
         }
         when {
+            inPictureInPictureMode && resolvedVideo?.streamUrl != null -> YunoPlayer(
+                streamUrl = resolvedVideo?.streamUrl,
+                title = resolvedVideo?.title ?: video.title,
+                modifier = Modifier.fillMaxSize(),
+                initialPositionMs = resumePositionMs,
+                onProgress = onPlaybackProgress,
+                onPlaybackError = { error = it },
+                onPlaybackEnded = {
+                    if (autoPlayNext) relatedVideos.firstOrNull()?.let(onRelatedVideoClick)
+                },
+                isInPictureInPictureMode = true
+            )
             loading -> Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = YunoAccent)
             }
