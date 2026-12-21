@@ -51,7 +51,6 @@ import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.HappSubscriptionImporter
 import kotlinx.coroutines.launch
 
-@Composable
 private data class VpnAppChoice(val packageName: String, val label: String)
 
 @Composable
