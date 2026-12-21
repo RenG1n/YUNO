@@ -12,7 +12,7 @@ Gradle and must remain covered by their respective licenses.
 | Jetpack Compose | BOM 2024.12.01 | Native Android UI | Apache-2.0 |
 | Coil | 2.7.0 | Thumbnail loading | Apache-2.0 |
 | JUnit | 4.13.2 | JVM unit tests | EPL-1.0 |
-| org.json | 20240303 | JVM test JSON implementation | JSON license / public domain-style notice |
+| org.json | 20261213 | JVM test JSON implementation | Public Domain |
 
 NewPipe Extractor is an independent upstream project:
 https://github.com/TeamNewPipe/NewPipeExtractor
