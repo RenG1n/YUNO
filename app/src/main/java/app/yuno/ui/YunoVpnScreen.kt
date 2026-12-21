@@ -20,7 +20,6 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +41,8 @@ import app.yuno.vpn.ConfigImportResult
 import app.yuno.vpn.HappConfigParser
 import app.yuno.vpn.ProxyConfig
 import app.yuno.vpn.ProxyConfigStore
+import app.yuno.vpn.HappSubscriptionImporter
+import kotlinx.coroutines.launch
 
 @Composable
 fun YunoVpnScreen(
@@ -53,9 +55,11 @@ fun YunoVpnScreen(
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
     var selectedForDelete by remember { mutableStateOf<ProxyConfig?>(null) }
+    var importing by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
-    fun importText() {
-        when (val result = HappConfigParser.parse(sourceText)) {
+    fun applyImport(result: ConfigImportResult) {
+        when (result) {
             is ConfigImportResult.Success -> {
                 val total = store.import(result.configs)
                 configs = store.all()
@@ -67,6 +71,19 @@ fun YunoVpnScreen(
                 message = result.message
                 error = true
             }
+        }
+    }
+
+    fun importText() {
+        val input = sourceText.trim()
+        if (input.startsWith("https://", ignoreCase = true)) {
+            scope.launch {
+                importing = true
+                applyImport(HappSubscriptionImporter.fetch(input))
+                importing = false
+            }
+        } else {
+            applyImport(HappConfigParser.parse(input))
         }
     }
 
