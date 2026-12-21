@@ -48,10 +48,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
+import app.yuno.data.YunoPlaylistStore
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingStore
 import app.yuno.data.model.Video
+import app.yuno.data.model.LocalVideoPlaylist
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoDiscoverScreen
@@ -90,12 +92,14 @@ class MainActivity : ComponentActivity() {
 private fun YunoApp() {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
+    val playlistStore = remember(context) { YunoPlaylistStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
     val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
     val vpnRoutingStore = remember(context) { VpnRoutingStore(context) }
     var subscriptions by remember(subscriptionStore) { mutableStateOf(subscriptionStore.all()) }
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
+    var localPlaylists by remember(playlistStore) { mutableStateOf(playlistStore.all()) }
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
@@ -140,6 +144,18 @@ private fun YunoApp() {
                 resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
                 onPlaybackProgress = { positionMs, durationMs ->
                     libraryStore.saveWatchProgress(selectedVideo!!.id, positionMs, durationMs)
+                },
+                playlists = localPlaylists,
+                onAddVideoToPlaylist = { playlistId, video ->
+                    val added = playlistStore.addVideo(playlistId, video)
+                    localPlaylists = playlistStore.all()
+                    added
+                },
+                onCreatePlaylistAndAdd = { name, video ->
+                    val created = playlistStore.create(name)
+                    val added = created?.let { playlistStore.addVideo(it.id, video) } == true
+                    localPlaylists = playlistStore.all()
+                    added
                 }
             )
         } else if (selectedChannel != null) {
@@ -248,6 +264,20 @@ private fun YunoApp() {
                         YunoDestination.PROFILE -> YunoLibraryScreen(
                             history = history,
                             saved = saved,
+                            playlists = localPlaylists,
+                            onCreatePlaylist = { name ->
+                                val created = playlistStore.create(name) != null
+                                localPlaylists = playlistStore.all()
+                                created
+                            },
+                            onDeletePlaylist = { id ->
+                                playlistStore.delete(id)
+                                localPlaylists = playlistStore.all()
+                            },
+                            onRemoveFromPlaylist = { playlistId, videoId ->
+                                playlistStore.removeVideo(playlistId, videoId)
+                                localPlaylists = playlistStore.all()
+                            },
                             onVideoClick = ::openVideo,
                             onToggleSaved = ::toggleSaved,
                             onRemoveHistory = { video ->

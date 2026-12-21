@@ -3,7 +3,6 @@
 
 package app.yuno.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,19 +14,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -43,10 +42,10 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import app.yuno.data.model.LocalVideoPlaylist
 import app.yuno.data.model.Video
 
 private val LibraryMuted = Color(0xFF9B9BA6)
-private val LibraryCard = Color(0xFF202027)
 private val LibraryAccent = Color(0xFFFF557D)
 
 @Composable
@@ -57,9 +56,20 @@ fun YunoLibraryScreen(
     onToggleSaved: (Video) -> Unit,
     onRemoveHistory: (Video) -> Unit,
     onClearHistory: () -> Unit,
+    playlists: List<LocalVideoPlaylist> = emptyList(),
+    onCreatePlaylist: (String) -> Boolean = { false },
+    onDeletePlaylist: (String) -> Unit = {},
+    onRemoveFromPlaylist: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    var showCreatePlaylistDialog by remember { mutableStateOf(false) }
+    var newPlaylistName by remember { mutableStateOf("") }
+    var createError by remember { mutableStateOf<String?>(null) }
+    var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
+    var playlistToDelete by remember { mutableStateOf<LocalVideoPlaylist?>(null) }
+    val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
@@ -67,7 +77,7 @@ fun YunoLibraryScreen(
     ) {
         item {
             Text("Твоя библиотека", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("История просмотров и видео, сохранённые на этом устройстве.", color = LibraryMuted)
+            Text("История, сохранённое и личные подборки на этом устройстве.", color = LibraryMuted)
         }
         item {
             Row(
@@ -89,6 +99,84 @@ fun YunoLibraryScreen(
                 })
             }
         }
+
+        item {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Мои плейлисты · ${playlists.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                TextButton(onClick = {
+                    newPlaylistName = ""
+                    createError = null
+                    showCreatePlaylistDialog = true
+                }) {
+                    Text("Создать")
+                }
+            }
+        }
+
+        if (selectedPlaylist != null) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(selectedPlaylist.name, fontWeight = FontWeight.SemiBold)
+                        Text("${selectedPlaylist.videos.size} видео", color = LibraryMuted, style = MaterialTheme.typography.labelSmall)
+                    }
+                    TextButton(onClick = { selectedPlaylistId = null }) { Text("К списку") }
+                    IconButton(onClick = { playlistToDelete = selectedPlaylist }) {
+                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить плейлист", tint = LibraryMuted)
+                    }
+                }
+            }
+            if (selectedPlaylist.videos.isEmpty()) {
+                item {
+                    LibraryEmpty("Плейлист пока пуст", "Открой видео и нажми кнопку добавления в плейлист.")
+                }
+            } else {
+                items(selectedPlaylist.videos, key = { "playlist:${selectedPlaylist.id}:${it.id}" }) { video ->
+                    LibraryVideoRow(video, onClick = { onVideoClick(video) }, action = {
+                        IconButton(onClick = { onRemoveFromPlaylist(selectedPlaylist.id, video.id) }) {
+                            Icon(Icons.Filled.DeleteOutline, contentDescription = "Убрать из плейлиста", tint = LibraryMuted)
+                        }
+                    })
+                }
+            }
+        } else if (playlists.isEmpty()) {
+            item {
+                LibraryEmpty("Личных плейлистов пока нет", "Создай подборку или добавляй видео в неё прямо из плеера.")
+            }
+        } else {
+            items(playlists, key = { "local-playlist:${it.id}" }) { playlist ->
+                Row(
+                    Modifier.fillMaxWidth()
+                        .yunoGlass(RoundedCornerShape(14.dp))
+                        .clickable { selectedPlaylistId = playlist.id }
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(playlist.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(
+                            "${playlist.videos.size} видео",
+                            color = LibraryMuted,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    TextButton(onClick = { selectedPlaylistId = playlist.id }) { Text("Открыть") }
+                    IconButton(onClick = { playlistToDelete = playlist }) {
+                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить плейлист", tint = LibraryMuted)
+                    }
+                }
+            }
+        }
+
         item {
             Spacer(Modifier.height(8.dp))
             Row(
@@ -114,11 +202,46 @@ fun YunoLibraryScreen(
             }
         }
     }
+
+    if (showCreatePlaylistDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreatePlaylistDialog = false },
+            title = { Text("Новый плейлист") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Подборка хранится только на этом устройстве.", color = LibraryMuted)
+                    OutlinedTextField(
+                        value = newPlaylistName,
+                        onValueChange = { newPlaylistName = it.take(60); createError = null },
+                        singleLine = true,
+                        label = { Text("Название") },
+                        placeholder = { Text("Например, На выходные") }
+                    )
+                    createError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = newPlaylistName.isNotBlank(),
+                    onClick = {
+                        if (onCreatePlaylist(newPlaylistName)) {
+                            showCreatePlaylistDialog = false
+                            newPlaylistName = ""
+                        } else {
+                            createError = "Не удалось создать плейлист. Проверь название или лимит подборок."
+                        }
+                    }
+                ) { Text("Создать") }
+            },
+            dismissButton = { TextButton(onClick = { showCreatePlaylistDialog = false }) { Text("Отмена") } }
+        )
+    }
+
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
             title = { Text("Очистить историю?") },
-            text = { Text("История просмотров будет удалена с этого устройства. Сохранённые видео останутся.") },
+            text = { Text("История просмотров будет удалена с этого устройства. Сохранённые видео и плейлисты останутся.") },
             confirmButton = {
                 TextButton(onClick = {
                     onClearHistory()
@@ -126,6 +249,22 @@ fun YunoLibraryScreen(
                 }) { Text("Очистить") }
             },
             dismissButton = { TextButton(onClick = { showClearDialog = false }) { Text("Отмена") } }
+        )
+    }
+
+    playlistToDelete?.let { playlist ->
+        AlertDialog(
+            onDismissRequest = { playlistToDelete = null },
+            title = { Text("Удалить плейлист?") },
+            text = { Text("«${playlist.name}» и его список видео будут удалены.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeletePlaylist(playlist.id)
+                    if (selectedPlaylistId == playlist.id) selectedPlaylistId = null
+                    playlistToDelete = null
+                }) { Text("Удалить") }
+            },
+            dismissButton = { TextButton(onClick = { playlistToDelete = null }) { Text("Отмена") } }
         )
     }
 }
