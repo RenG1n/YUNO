@@ -366,9 +366,10 @@ fun YunoVpnScreen(
                                             context.getSystemService(ConnectivityManager::class.java)
                                         )
                                         diagnosticReachable = result.reachable
-                                        diagnosticMessage = if (result.reachable) {
-                                            "${result.message} Задержка: ${result.latencyMs} мс."
-                                        } else result.message
+                                        diagnosticMessage = when (result.reachable) {
+                                            true -> "${result.message} Задержка: ${result.latencyMs ?: "—"} мс."
+                                            false, null -> result.message
+                                        }
                                     } catch (_: Exception) {
                                         diagnosticReachable = null
                                         diagnosticMessage = "Ошибка проверки сервера. Попробуй ещё раз."
