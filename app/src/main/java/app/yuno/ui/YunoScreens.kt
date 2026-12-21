@@ -350,6 +350,7 @@ fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
     var error by remember(video.id) { mutableStateOf<String?>(null) }
     var loading by remember(video.id) { mutableStateOf(true) }
     var retryCount by remember(video.id) { mutableStateOf(0) }
+    var playerFullscreen by remember(video.id) { mutableStateOf(false) }
 
     LaunchedEffect(video.id, retryCount) {
         loading = true
@@ -363,14 +364,16 @@ fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
     }
 
     Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
+        if (!playerFullscreen) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
+                }
+                Text("Просмотр", fontWeight = FontWeight.Bold)
             }
-            Text("Просмотр", fontWeight = FontWeight.Bold)
         }
         when {
             loading -> Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
@@ -388,7 +391,8 @@ fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
                 streamUrl = resolvedVideo?.streamUrl,
                 title = resolvedVideo?.title ?: video.title,
                 modifier = Modifier.fillMaxSize(),
-                onPlaybackError = { error = it }
+                onPlaybackError = { error = it },
+                onFullscreenChanged = { playerFullscreen = it }
             )
         }
     }
