@@ -31,10 +31,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import android.app.Activity
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -91,7 +94,39 @@ fun YunoVpnScreen(
     var selectedConfigId by remember(store) { mutableStateOf<String?>(configs.firstOrNull()?.id) }
     var pendingConfigJson by remember { mutableStateOf<String?>(null) }
     var pendingPackages by remember { mutableStateOf<List<String>>(emptyList()) }
-    var connected by remember { mutableStateOf(false) }
+    var vpnState by remember(context) {
+        mutableStateOf(
+            context.getSharedPreferences(YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE)
+                .getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
+                ?: YunoVpnService.STATE_DISCONNECTED
+        )
+    }
+    var vpnError by remember { mutableStateOf<String?>(null) }
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
+                if (intent?.action == YunoVpnService.ACTION_STATE) {
+                    vpnState = intent.getStringExtra(YunoVpnService.EXTRA_STATE)
+                        ?: YunoVpnService.STATE_DISCONNECTED
+                    vpnError = intent.getStringExtra(YunoVpnService.EXTRA_ERROR)
+                }
+            }
+        }
+        val filter = IntentFilter(YunoVpnService.ACTION_STATE)
+        ContextCompat.registerReceiver(context, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        vpnState = context.getSharedPreferences(
+            YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
+        ).getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
+            ?: YunoVpnService.STATE_DISCONNECTED
+        vpnError = context.getSharedPreferences(
+            YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
+        ).getString(YunoVpnService.KEY_ERROR, null)
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+    val vpnBusy = vpnState == YunoVpnService.STATE_CONNECTING ||
+        vpnState == YunoVpnService.STATE_DISCONNECTING
+    val vpnActive = vpnState == YunoVpnService.STATE_CONNECTED ||
+        vpnState == YunoVpnService.STATE_CONNECTING
     val scope = rememberCoroutineScope()
     val vpnPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -108,8 +143,7 @@ fun YunoVpnScreen(
                     )
                 }
                 ContextCompat.startForegroundService(context, serviceIntent)
-                connected = true
-                message = "Запрос на подключение отправлен. Проверяй статус в системной VPN-строке."
+                message = "Запрос на подключение отправлен. Ожидаю подтверждение от VPN-сервиса."
                 error = false
             }
         } else {
@@ -153,8 +187,7 @@ fun YunoVpnScreen(
                     putStringArrayListExtra(YunoVpnService.EXTRA_ALLOWED_PACKAGES, ArrayList(packages))
                 }
                 ContextCompat.startForegroundService(context, serviceIntent)
-                connected = true
-                message = "Запрос на подключение отправлен."
+                message = "Запрос на подключение отправлен. Ожидаю подтверждение от VPN-сервиса."
                 error = false
                 pendingConfigJson = null
             } else {
@@ -169,7 +202,6 @@ fun YunoVpnScreen(
 
     fun disconnect() {
         context.startService(Intent(context, YunoVpnService::class.java).setAction(YunoVpnService.ACTION_STOP))
-        connected = false
         message = "Команда отключения отправлена."
         error = false
     }
@@ -276,16 +308,28 @@ fun YunoVpnScreen(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text("Состояние VPN", fontWeight = FontWeight.SemiBold)
+                val stateLabel = when (vpnState) {
+                    YunoVpnService.STATE_CONNECTING -> "Подключение…"
+                    YunoVpnService.STATE_CONNECTED -> "Подключено"
+                    YunoVpnService.STATE_DISCONNECTING -> "Отключение…"
+                    YunoVpnService.STATE_ERROR -> "Ошибка подключения"
+                    else -> "Отключено"
+                }
                 Text(
-                    if (connected) "Команда подключения отправлена" else "Отключено",
-                    color = if (connected) YunoVisual.Accent else YunoVisual.Muted
+                    stateLabel,
+                    color = if (vpnState == YunoVpnService.STATE_CONNECTED) YunoVisual.Accent
+                        else if (vpnState == YunoVpnService.STATE_ERROR) MaterialTheme.colorScheme.error
+                        else YunoVisual.Muted
                 )
-                Text("Работает через Xray-core и Android VpnService. Для первого подключения Android запросит системное разрешение.", color = YunoVisual.Muted)
+                vpnError?.let {
+                    Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                }
+                Text("Статус подтверждается самим VPN-сервисом, а не фактом отправки команды.", color = YunoVisual.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = ::connectSelected, enabled = !connected && configs.isNotEmpty()) {
-                        Text("Подключить")
+                    Button(onClick = ::connectSelected, enabled = !vpnActive && !vpnBusy && configs.isNotEmpty()) {
+                        Text(if (vpnBusy) "Подождите…" else "Подключить")
                     }
-                    TextButton(onClick = ::disconnect, enabled = connected) {
+                    TextButton(onClick = ::disconnect, enabled = vpnActive || vpnState == YunoVpnService.STATE_ERROR) {
                         Text("Отключить")
                     }
                 }

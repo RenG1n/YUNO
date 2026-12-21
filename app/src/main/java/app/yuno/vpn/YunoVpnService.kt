@@ -6,6 +6,7 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
@@ -16,9 +17,8 @@ import java.lang.reflect.InvocationTargetException
 
 /**
  * Owns Android's TUN interface and the lifetime of the embedded Xray runtime.
- *
- * The service deliberately accepts a fully validated Xray JSON document from the
- * config builder. Credentials and JSON are never copied into notifications or logs.
+ * Runtime state is persisted separately from the UI so the screen never treats
+ * a start request as proof that the tunnel is connected.
  */
 class YunoVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
@@ -31,17 +31,31 @@ class YunoVpnService : VpnService() {
                 val config = intent.getStringExtra(EXTRA_CONFIG_JSON)
                 val packages = intent.getStringArrayListExtra(EXTRA_ALLOWED_PACKAGES).orEmpty()
                 if (config.isNullOrBlank()) {
+                    publishState(STATE_ERROR, "Не передана конфигурация Xray.")
                     stopSelf(startId)
                     return START_NOT_STICKY
                 }
                 startForeground(NOTIFICATION_ID, notification("Подключение VPN…"))
+                publishState(STATE_CONNECTING)
                 try {
+                    // A second start request replaces the previous runtime cleanly.
+                    stopEngine()
                     establishTunnel(packages)
                     XrayRuntime.start(config, requireNotNull(tun).fd)
                     engineStarted = true
                     updateNotification("VPN подключён")
-                } catch (_: Exception) {
-                    stopVpn()
+                    publishState(STATE_CONNECTED)
+                } catch (failure: Exception) {
+                    stopEngine()
+                    closeTunnel()
+                    val reason = failure.message
+                        ?.take(180)
+                        ?.ifBlank { null }
+                        ?: "Не удалось запустить VPN или Xray."
+                    updateNotification("Ошибка подключения")
+                    publishState(STATE_ERROR, reason)
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf(startId)
                 }
             }
         }
@@ -54,12 +68,14 @@ class YunoVpnService : VpnService() {
             .setSession("YUNO VPN")
             .setMtu(1500)
             .addAddress("10.77.0.1", 30)
+            .addAddress("fd77:77::1", 126)
             .addDnsServer("1.1.1.1")
             .addDnsServer("1.0.0.1")
+            .addDnsServer("2606:4700:4700::1111")
             .addRoute("0.0.0.0", 0)
+            .addRoute("::", 0)
 
         // Android excludes the VPN-owning application from its own VPN by design.
-        // This allow-list therefore represents the other installed apps routed by YUNO.
         require(allowedPackages.isNotEmpty()) { "Не выбраны приложения для маршрутизации." }
         allowedPackages.distinct().forEach { packageName ->
             require(packageName != this.packageName) {
@@ -70,13 +86,19 @@ class YunoVpnService : VpnService() {
         tun = builder.establish() ?: error("Android не разрешил создать TUN-интерфейс.")
     }
 
-    private fun stopVpn() {
+    private fun stopEngine() {
         if (engineStarted) {
             runCatching { XrayRuntime.stop() }
             engineStarted = false
         }
+    }
+
+    private fun stopVpn() {
+        publishState(STATE_DISCONNECTING)
+        stopEngine()
         closeTunnel()
         stopForeground(STOP_FOREGROUND_REMOVE)
+        publishState(STATE_DISCONNECTED)
         stopSelf()
     }
 
@@ -85,13 +107,27 @@ class YunoVpnService : VpnService() {
         tun = null
     }
 
+    private fun publishState(state: String, error: String? = null) {
+        getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_STATE, state)
+            .putString(KEY_ERROR, error)
+            .apply()
+        sendBroadcast(
+            Intent(ACTION_STATE)
+                .setPackage(packageName)
+                .putExtra(EXTRA_STATE, state)
+                .putExtra(EXTRA_ERROR, error)
+        )
+    }
+
     override fun onRevoke() {
         stopVpn()
         super.onRevoke()
     }
 
     override fun onDestroy() {
-        stopVpn()
+        stopEngine()
+        closeTunnel()
         super.onDestroy()
     }
 
@@ -152,8 +188,19 @@ class YunoVpnService : VpnService() {
     companion object {
         const val ACTION_START = "app.yuno.vpn.action.START"
         const val ACTION_STOP = "app.yuno.vpn.action.STOP"
+        const val ACTION_STATE = "app.yuno.vpn.action.STATE"
         const val EXTRA_CONFIG_JSON = "app.yuno.vpn.extra.CONFIG_JSON"
         const val EXTRA_ALLOWED_PACKAGES = "app.yuno.vpn.extra.ALLOWED_PACKAGES"
+        const val EXTRA_STATE = "app.yuno.vpn.extra.STATE"
+        const val EXTRA_ERROR = "app.yuno.vpn.extra.ERROR"
+        const val STATE_DISCONNECTED = "DISCONNECTED"
+        const val STATE_CONNECTING = "CONNECTING"
+        const val STATE_CONNECTED = "CONNECTED"
+        const val STATE_DISCONNECTING = "DISCONNECTING"
+        const val STATE_ERROR = "ERROR"
+        const val STATE_PREFS = "yuno_vpn_runtime"
+        const val KEY_STATE = "state"
+        const val KEY_ERROR = "error"
         private const val CHANNEL_ID = "yuno_vpn"
         private const val NOTIFICATION_ID = 7301
     }
