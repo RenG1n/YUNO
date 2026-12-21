@@ -240,7 +240,8 @@ class XrayConfigBuilderTest {
         assertEquals("wg.example:51820", peer.getString("endpoint"))
         assertEquals(2, peer.getJSONArray("allowedIPs").length())
         assertEquals(1500, settings.getInt("mtu"))
-        assertEquals("AQID", settings.getString("reserved"))
+        assertTrue(settings.getBoolean("noKernelTun"))
+        assertEquals("ARoh", settings.getString("reserved"))
         assertEquals("25", peer.getString("keepAlive"))
         assertFalse(settings.has("remoteDNS"))
     }
@@ -287,6 +288,7 @@ class XrayConfigBuilderTest {
         assertEquals(30, peer.getInt("keepAlive"))
         assertEquals("AQID", settings.getString("reserved"))
         assertEquals(2, peer.getJSONArray("allowedIPs").length())
+        assertTrue(settings.getBoolean("noKernelTun"))
     }
 
     @Test

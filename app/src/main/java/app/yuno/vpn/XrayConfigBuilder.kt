@@ -155,9 +155,14 @@ object XrayConfigBuilder {
             validateWireGuardJsonSettings(settings)
         }
 
-        return outbound
+        val remappedOutbound = outbound
             .put("tag", PROXY_TAG)
             .put("protocol", protocolName(config.protocol))
+        if (config.protocol == ProxyProtocol.WIREGUARD) {
+            // Android apps do not have CAP_NET_ADMIN; use Xray's userspace stack.
+            settings.put("noKernelTun", true)
+        }
+        return remappedOutbound
     }
 
     private fun protocolName(protocol: ProxyProtocol): String = when (protocol) {
@@ -243,8 +248,10 @@ object XrayConfigBuilder {
     private fun wireGuardSettings(config: ProxyConfig): JSONObject {
         val secretKey = config.secretKey?.takeIf { it.isNotBlank() }
             ?: error("В WireGuard отсутствует приватный ключ.")
+        requireValidWireGuardKey(secretKey, "private key")
         val publicKey = config.parameters["publicKey"]?.takeIf { it.isNotBlank() }
             ?: error("В WireGuard отсутствует publickey.")
+        requireValidWireGuardKey(publicKey, "public key")
         val preSharedKey = config.parameters["preSharedKey"]?.takeIf { it.isNotBlank() }
 
         val addresses = splitValues(config.parameters["address"] ?: "172.16.0.2/32")
@@ -262,7 +269,10 @@ object XrayConfigBuilder {
             .put("publicKey", publicKey)
             .put("endpoint", formatWireGuardEndpoint(config.server, config.port))
             .put("allowedIPs", JSONArray(allowedIps))
-        preSharedKey?.let { peer.put("preSharedKey", it) }
+        preSharedKey?.let {
+            requireValidWireGuardKey(it, "preSharedKey")
+            peer.put("preSharedKey", it)
+        }
         config.parameters["keepAlive"]?.toIntOrNull()?.let { keepAlive ->
             require(keepAlive in 1..65535) { "В WireGuard указан некорректный keepAlive." }
             peer.put("keepAlive", keepAlive)
@@ -272,6 +282,7 @@ object XrayConfigBuilder {
             .put("secretKey", secretKey)
             .put("address", JSONArray(addresses))
             .put("mtu", mtu)
+            .put("noKernelTun", true)
             .put("peers", JSONArray().put(peer))
 
         config.parameters["reserved"]?.let { reserved ->
@@ -309,6 +320,21 @@ object XrayConfigBuilder {
         val port = uri.port.takeIf { it in 1..65535 }
             ?: error("В Xray WireGuard JSON указан некорректный endpoint port.")
         return host to port
+    }
+
+    private fun requireValidWireGuardKey(value: String, label: String) {
+        val decoded = if (value.matches(Regex("[0-9a-fA-F]{64}"))) {
+            runCatching {
+                value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            }.getOrNull()
+        } else {
+            val normalized = value.replace('-', '+').replace('_', '/')
+            val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+            runCatching { java.util.Base64.getDecoder().decode(padded) }
+                .recoverCatching { java.util.Base64.getUrlDecoder().decode(padded) }
+                .getOrNull()
+        }
+        require(decoded?.size == 32) { "Некорректная длина WireGuard $label." }
     }
 
     private fun isIpLiteral(value: String): Boolean {

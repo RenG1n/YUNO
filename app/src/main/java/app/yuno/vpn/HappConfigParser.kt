@@ -297,7 +297,6 @@ object HappConfigParser {
             "vless" -> ProxyProtocol.VLESS
             "trojan" -> ProxyProtocol.TROJAN
             "hysteria2", "hy2" -> ProxyProtocol.HYSTERIA2
-            "wireguard" -> ProxyProtocol.WIREGUARD
             else -> return OneResult.Invalid("Протокол $scheme не поддерживается")
         }
         val host = uri.host ?: return OneResult.Invalid("Не указан сервер")
@@ -316,6 +315,22 @@ object HappConfigParser {
         if (protocol in setOf(ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2) && password.isNullOrBlank()) {
             return OneResult.Invalid("Не указан пароль")
         }
+        val (name, fragmentParameters) = parseFragment(uri.rawFragment)
+        return OneResult.Valid(
+            ProxyConfig(
+                id = stableId(raw),
+                name = name.ifBlank { "$scheme • $host:$port" },
+                protocol = protocol,
+                server = host,
+                port = port,
+                username = if (protocol == ProxyProtocol.VLESS) credential else null,
+                password = password,
+                parameters = query + fragmentParameters,
+                rawConfig = raw
+            )
+        )
+    }
+
     private fun parseWireGuard(raw: String): OneResult {
         val uri = URI(raw)
         val host = uri.host ?: return OneResult.Invalid("В WireGuard не указан сервер")
@@ -344,15 +359,15 @@ object HappConfigParser {
 
         val mtu = query["mtu"]?.toIntOrNull() ?: 1420
         if (mtu !in 576..9000) return OneResult.Invalid("В WireGuard указан некорректный MTU")
-        val keepAlive = (query["keepalive"] ?: query["keepaliveinterval"])
-            ?.toIntOrNull()?.takeIf { it in 0..65535 }
-        if ((query["keepalive"] ?: query["keepaliveinterval"]) != null && keepAlive == null) {
+        val keepAliveText = query["keepalive"] ?: query["keepaliveinterval"]
+        val keepAlive = keepAliveText?.toIntOrNull()?.takeIf { it in 1..65535 }
+        if (keepAliveText != null && keepAlive == null) {
             return OneResult.Invalid("В WireGuard указан некорректный keepalive")
         }
         val reserved = query["reserved"]
         if (reserved != null) {
-            val bytes = reserved.split(',').mapNotNull { it.trim().toIntOrNull() }
-            if (bytes.size != 3 || bytes.any { it !in 0..255 }) {
+            val values = reserved.split(',').map { it.trim().toIntOrNull() }
+            if (values.size != 3 || values.any { it == null || it !in 0..255 }) {
                 return OneResult.Invalid("WireGuard reserved должен содержать ровно три числа от 0 до 255")
             }
         }
@@ -365,7 +380,7 @@ object HappConfigParser {
             "mtu" to mtu.toString()
         )
         preSharedKey?.let { parameters["preSharedKey"] = it }
-        keepAlive?.takeIf { it > 0 }?.let { parameters["keepAlive"] = it.toString() }
+        keepAlive?.let { parameters["keepAlive"] = it.toString() }
         reserved?.let { parameters["reserved"] = it }
 
         return OneResult.Valid(
@@ -443,22 +458,16 @@ object HappConfigParser {
                 }
             }
         }
-    }
-
-        val (name, fragmentParameters) = parseFragment(uri.rawFragment)
-        return OneResult.Valid(
-            ProxyConfig(
-                id = stableId(raw),
-                name = name.ifBlank { "$scheme • $host:$port" },
-                protocol = protocol,
-                server = host,
-                port = port,
-                username = if (protocol == ProxyProtocol.VLESS) credential else null,
-                password = password,
-                parameters = query + fragmentParameters,
-                rawConfig = raw
-            )
-        )
+        settings.optJSONArray("peers")?.let { peers ->
+            for (index in 0 until peers.length()) {
+                val peer = peers.getJSONObject(index)
+                peer.optJSONArray("allowedIPs")?.let { allowed ->
+                    for (allowedIndex in 0 until allowed.length()) {
+                        requireValidWireGuardCidr(allowed.getString(allowedIndex), "allowedIPs")
+                    }
+                }
+            }
+        }
     }
 
     private fun parseSocks(raw: String): OneResult {
