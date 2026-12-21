@@ -50,3 +50,25 @@ data class ChannelVideoPage(
     val videos: List<Video>,
     val nextPageToken: String? = null
 )
+
+
+data class VideoComment(
+    val id: String,
+    val authorName: String,
+    val authorAvatarUrl: String?,
+    val authorUrl: String?,
+    val text: String,
+    val publishedText: String?,
+    val likeCountText: String?,
+    val verifiedAuthor: Boolean,
+    val pinned: Boolean,
+    val heartedByCreator: Boolean,
+    val replyCount: Int?
+)
+
+data class VideoCommentsPage(
+    val comments: List<VideoComment>,
+    val nextPageToken: String?,
+    val totalCount: Int? = null,
+    val commentsDisabled: Boolean = false
+)

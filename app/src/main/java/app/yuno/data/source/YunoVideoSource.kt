@@ -8,12 +8,16 @@ import org.schabi.newpipe.extractor.NewPipe
 import org.schabi.newpipe.extractor.Page
 import org.schabi.newpipe.extractor.ServiceList
 import org.schabi.newpipe.extractor.channel.ChannelExtractor
+import org.schabi.newpipe.extractor.comments.CommentsInfo
+import org.schabi.newpipe.extractor.comments.CommentsInfoItem
 import org.schabi.newpipe.extractor.stream.StreamInfo
 import org.schabi.newpipe.extractor.stream.StreamInfoItem
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.ChannelDetails
 import app.yuno.data.model.ChannelVideoPage
+import app.yuno.data.model.VideoComment
+import app.yuno.data.model.VideoCommentsPage
 import app.yuno.data.model.VideoSourceResult
 
 object YunoVideoSource : VideoSource {
@@ -108,6 +112,64 @@ object YunoVideoSource : VideoSource {
         }.fold(
             onSuccess = { VideoSourceResult.Success(it) },
             onFailure = { VideoSourceResult.Failure(it.message ?: "Не удалось загрузить видео канала", it) }
+        )
+    }
+
+    suspend fun getComments(
+        videoId: String,
+        pageToken: String? = null
+    ): VideoSourceResult<VideoCommentsPage> = withContext(Dispatchers.IO) {
+        runCatching {
+            initialize()
+            val videoUrl = normalizeVideoUrl(videoId)
+            if (pageToken.isNullOrBlank()) {
+                val info = CommentsInfo.getInfo(ServiceList.YouTube, videoUrl)
+                    ?: throw IllegalStateException("Комментарии для этого видео не поддерживаются.")
+                VideoCommentsPage(
+                    comments = info.relatedItems.orEmpty().map(::toComment),
+                    nextPageToken = info.nextPage?.url,
+                    totalCount = info.commentsCount.takeIf { it > 0 },
+                    commentsDisabled = info.isCommentsDisabled
+                )
+            } else {
+                val page = CommentsInfo.getMoreItems(
+                    ServiceList.YouTube,
+                    videoUrl,
+                    Page(pageToken)
+                )
+                VideoCommentsPage(
+                    comments = page.items.map(::toComment),
+                    nextPageToken = page.nextPage?.url
+                )
+            }
+        }.fold(
+            onSuccess = { VideoSourceResult.Success(it) },
+            onFailure = {
+                VideoSourceResult.Failure(
+                    it.message ?: "Не удалось загрузить комментарии YouTube",
+                    it
+                )
+            }
+        )
+    }
+
+    private fun toComment(item: CommentsInfoItem): VideoComment {
+        val rawId = item.commentId.orEmpty().ifBlank { item.url.orEmpty() }
+        val rawLikes = item.likeCount
+        val likesText = item.textualLikeCount?.takeIf { it.isNotBlank() }
+            ?: rawLikes.takeIf { it >= 0 }?.let { it.toString() }
+        return VideoComment(
+            id = rawId.ifBlank { "${item.uploaderName.orEmpty()}:${item.textualUploadDate.orEmpty()}:${item.commentText.content.hashCode()}" },
+            authorName = item.uploaderName.orEmpty().ifBlank { "Пользователь YouTube" },
+            authorAvatarUrl = item.uploaderAvatars.firstOrNull()?.url,
+            authorUrl = item.uploaderUrl?.takeIf { it.isNotBlank() },
+            text = item.commentText.content,
+            publishedText = item.textualUploadDate?.takeIf { it.isNotBlank() },
+            likeCountText = likesText,
+            verifiedAuthor = item.isUploaderVerified,
+            pinned = item.isPinned,
+            heartedByCreator = item.isHeartedByUploader,
+            replyCount = item.replyCount.takeIf { it > 0 }
         )
     }
 

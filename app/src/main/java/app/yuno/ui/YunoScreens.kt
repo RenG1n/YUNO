@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -390,6 +391,7 @@ fun YunoWatchScreen(
     var loading by remember(video.id) { mutableStateOf(true) }
     var retryCount by remember(video.id) { mutableStateOf(0) }
     var playerFullscreen by remember(video.id) { mutableStateOf(false) }
+    var commentsVisible by remember(video.id) { mutableStateOf(false) }
 
     LaunchedEffect(video.id, retryCount) {
         loading = true
@@ -411,7 +413,17 @@ fun YunoWatchScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
                 }
-                Text("Просмотр", fontWeight = FontWeight.Bold)
+                Text("Просмотр", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(
+                    onClick = { commentsVisible = !commentsVisible },
+                    enabled = !loading && error == null
+                ) {
+                    Icon(
+                        Icons.Filled.Forum,
+                        contentDescription = if (commentsVisible) "Скрыть комментарии" else "Открыть комментарии",
+                        tint = if (commentsVisible) YunoVisual.Accent else YunoVisual.Muted
+                    )
+                }
             }
             if (resumePositionMs >= 10_000L) {
                 Text(
@@ -434,15 +446,26 @@ fun YunoWatchScreen(
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = { retryCount++ }) { Text("Повторить") }
             }
-            resolvedVideo?.streamUrl != null -> YunoPlayer(
-                streamUrl = resolvedVideo?.streamUrl,
-                title = resolvedVideo?.title ?: video.title,
-                modifier = Modifier.fillMaxSize(),
-                initialPositionMs = resumePositionMs,
-                onProgress = onPlaybackProgress,
-                onPlaybackError = { error = it },
-                onFullscreenChanged = { playerFullscreen = it }
-            )
+            resolvedVideo?.streamUrl != null -> {
+                YunoPlayer(
+                    streamUrl = resolvedVideo?.streamUrl,
+                    title = resolvedVideo?.title ?: video.title,
+                    modifier = Modifier.weight(if (commentsVisible && !playerFullscreen) 0.62f else 1f),
+                    initialPositionMs = resumePositionMs,
+                    onProgress = onPlaybackProgress,
+                    onPlaybackError = { error = it },
+                    onFullscreenChanged = {
+                        playerFullscreen = it
+                        if (it) commentsVisible = false
+                    }
+                )
+                if (commentsVisible && !playerFullscreen) {
+                    YunoCommentsPanel(
+                        videoId = video.id,
+                        modifier = Modifier.weight(0.38f)
+                    )
+                }
+            }
         }
     }
 }
