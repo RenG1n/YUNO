@@ -19,13 +19,16 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +46,11 @@ import app.yuno.data.model.ChannelSubscription
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 
 @Composable
 fun YunoSubscriptionsScreen(
@@ -55,21 +63,33 @@ fun YunoSubscriptionsScreen(
     var feed by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var errors by remember { mutableStateOf<List<String>>(emptyList()) }
+    var refreshVersion by remember { mutableStateOf(0) }
+    val scope = rememberCoroutineScope()
 
-    LaunchedEffect(subscriptions) {
+    LaunchedEffect(subscriptions, refreshVersion) {
         feed = emptyList()
         errors = emptyList()
         if (subscriptions.isNotEmpty()) {
             loading = true
+            val semaphore = Semaphore(3)
+            val results = coroutineScope {
+                subscriptions.map { channel ->
+                    async {
+                        semaphore.withPermit {
+                            channel to YunoVideoSource.getChannelVideos(channel.url)
+                        }
+                    }
+                }.awaitAll()
+            }
             val loaded = mutableListOf<Video>()
             val failed = mutableListOf<String>()
-            subscriptions.forEach { channel ->
-                when (val result = YunoVideoSource.getChannelVideos(channel.url)) {
+            results.forEach { (channel, result) ->
+                when (result) {
                     is VideoSourceResult.Success -> loaded += result.value
                     is VideoSourceResult.Failure -> failed += "${channel.name}: ${result.message}"
                 }
             }
-            feed = loaded.distinctBy { it.id }
+            feed = loaded.distinctBy { it.id }.sortedByDescending { it.viewCount ?: 0L }
             errors = failed
             loading = false
         } else loading = false
@@ -81,7 +101,12 @@ fun YunoSubscriptionsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Подписки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Подписки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { refreshVersion++ }, enabled = !loading && subscriptions.isNotEmpty()) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Обновить подписки", tint = YunoVisual.Accent)
+                }
+            }
             Text("Локальная лента каналов, на которые ты подписался в YUNO.", color = YunoVisual.Muted)
         }
         if (subscriptions.isEmpty()) {
@@ -136,7 +161,7 @@ fun YunoSubscriptionsScreen(
                         Column(Modifier.weight(1f).padding(start = 11.dp)) {
                             Text(video.title, maxLines = 2, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(4.dp))
-                            Text(video.channelName, color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
+                            Text(video.channelName, color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.clickable { video.channelUrl?.let { onChannelClick(ChannelSubscription(it, video.channelName.ifBlank { "Канал YouTube" }, video.channelAvatarUrl)) } })
                             TextButton(onClick = { onVideoClick(video) }, contentPadding = PaddingValues(0.dp)) { Text("Смотреть") }
                         }
                     }
