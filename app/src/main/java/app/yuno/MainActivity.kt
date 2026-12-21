@@ -68,6 +68,7 @@ import app.yuno.ui.YunoWatchScreen
 import app.yuno.ui.YunoVpnScreen
 import app.yuno.ui.YunoVisual
 import app.yuno.ui.yunoGlass
+import app.yuno.player.rememberYunoMediaController
 
 private val YunoRed = YunoVisual.AccentDeep
 private val YunoPink = YunoVisual.Accent
@@ -131,6 +132,7 @@ private fun YunoApp(
     onSharedImportConsumed: () -> Unit
 ) {
     val context = LocalContext.current
+    val mediaController = rememberYunoMediaController()
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val searchHistoryStore = remember(context) { YunoSearchHistoryStore(context) }
     val playbackPreferences = remember(context) { YunoPlaybackPreferences(context) }
@@ -243,7 +245,8 @@ private fun YunoApp(
                 autoPlayNext = autoPlayNext,
                 onAutoPlayNextChange = ::setAutoPlayNext,
                 onRelatedVideoClick = ::openVideo,
-                inPictureInPictureMode = isInPictureInPictureMode
+                inPictureInPictureMode = isInPictureInPictureMode,
+                mediaPlayer = mediaController
             )
         } else if (selectedChannel != null) {
             val channel = selectedChannel!!
