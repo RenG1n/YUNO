@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -125,6 +126,33 @@ fun YunoDiscoverScreen(
                     error != null -> Text(error.orEmpty(), color = YunoVisual.Muted)
                     videos.isEmpty() -> Text("По этой теме пока нет результатов.", color = YunoVisual.Muted)
                     else -> Text("Результаты YouTube по выбранной теме", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                }
+            }
+        }
+        if (!loading && error == null && videos.isNotEmpty() && nextPageToken != null) {
+            item {
+                Button(
+                    onClick = {
+                        val categoryQuery = discoverCategories[selected].query
+                        val token = nextPageToken ?: return@Button
+                        scope.launch {
+                            loadingMore = true
+                            when (val result = YunoVideoSource.search(categoryQuery, token)) {
+                                is VideoSourceResult.Success -> {
+                                    val known = videos.mapTo(mutableSetOf()) { it.id }
+                                    videos = videos + result.value.videos.filter { known.add(it.id) }
+                                    nextPageToken = result.value.nextPageToken
+                                }
+                                is VideoSourceResult.Failure -> error = result.message
+                            }
+                            loadingMore = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    enabled = !loadingMore
+                ) {
+                    if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                    else Text("Загрузить ещё")
                 }
             }
         }
