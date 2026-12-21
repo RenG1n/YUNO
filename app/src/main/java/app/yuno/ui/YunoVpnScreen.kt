@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import android.app.Activity
 import android.content.Intent
+import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -137,7 +138,12 @@ fun YunoVpnScreen(
             return
         }
         try {
-            pendingConfigJson = XrayConfigBuilder.build(config)
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            val activeNetwork = connectivity.activeNetwork
+            val physicalInterface = activeNetwork?.let { connectivity.getLinkProperties(it)?.interfaceName }
+                ?.takeIf { it.isNotBlank() && !it.startsWith("tun") }
+                ?: error("Не удалось определить активный физический интерфейс. Переключись на Wi-Fi или мобильную сеть и попробуй снова.")
+            pendingConfigJson = XrayConfigBuilder.build(config, physicalInterface)
             pendingPackages = packages
             val prepareIntent = VpnService.prepare(context)
             if (prepareIntent == null) {

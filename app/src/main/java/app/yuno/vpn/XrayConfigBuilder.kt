@@ -10,9 +10,10 @@ import org.json.JSONObject
  * Unknown transport/security options fail closed instead of silently changing semantics.
  */
 object XrayConfigBuilder {
-    fun build(config: ProxyConfig): String {
+    fun build(config: ProxyConfig, physicalInterface: String): String {
         require(config.server.isNotBlank()) { "Не указан адрес сервера." }
         require(config.port in 1..65535) { "Некорректный порт сервера." }
+        require(physicalInterface.isNotBlank() && !physicalInterface.startsWith("tun")) { "Не удалось определить физический сетевой интерфейс Android." }
 
         val outbound = JSONObject()
             .put("tag", PROXY_TAG)
@@ -27,6 +28,7 @@ object XrayConfigBuilder {
             .put("settings", JSONObject()
                 .put("mtu", MTU)
                 .put("stack", "system")
+                .put("autoOutboundsInterface", physicalInterface)
             )
 
         val outbounds = JSONArray()
