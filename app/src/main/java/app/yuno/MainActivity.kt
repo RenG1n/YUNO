@@ -50,7 +50,7 @@ import app.yuno.data.YunoLibraryStore
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.data.model.Video
 import app.yuno.ui.YunoEmptyScreen
-import app.yuno.ui.YunoHomeScreen
+import app.yuno.ui.YunoDiscoverScreen
 import app.yuno.ui.YunoLibraryScreen
 import app.yuno.ui.YunoSearchScreen
 import app.yuno.ui.YunoSubscriptionsScreen
@@ -156,7 +156,7 @@ private fun YunoApp() {
                         YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
                     }
                     when (destination) {
-                        YunoDestination.HOME -> YunoHomeScreen(
+                        YunoDestination.HOME -> YunoDiscoverScreen(
                             history = history,
                             modifier = Modifier.weight(1f),
                             onVideoClick = ::openVideo,
