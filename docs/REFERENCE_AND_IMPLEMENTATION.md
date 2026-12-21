@@ -26,6 +26,8 @@ YUNO is implemented independently. Reference applications are used to understand
 
 ## Current implementation boundary
 
-The current project includes public-content search, video playback, local library, local subscriptions, channel pages, category-based discovery and a search-backed Shorts-like feed. These are independent client-side implementations, not replacements for YouTube's private APIs or recommendation algorithms.
+The current project includes public-content search, video playback, local history and saved videos, local video playlists, local subscriptions, channel pages, category-based discovery and a search-backed Shorts-like feed. Local playlists are managed without a YouTube account and are stored only on the device. These are independent client-side implementations, not replacements for YouTube's private APIs or recommendation algorithms.
 
-Google account integration, cloud subscription synchronization, VPN routing and Happ-compatible configuration import remain separate future subsystems. Each must be evaluated for API, protocol, platform and licensing compatibility before implementation.
+The Android VPN service uses an Xray Go bridge and supports per-app routing for explicitly selected external apps. YUNO-only routing remains blocked pending a separate local-proxy design. Public proxy URI and Xray JSON import are implemented; encrypted Happ subscription containers remain unsupported. Starting the engine is not proof of end-to-end Internet connectivity.
+
+Google account integration, cloud subscription synchronization, reliable end-to-end VPN diagnostics, release signing and physical-device QA remain incomplete. Each must be verified independently before it is described as production-ready.

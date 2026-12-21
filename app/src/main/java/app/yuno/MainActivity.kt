@@ -53,7 +53,6 @@ import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingStore
 import app.yuno.data.model.Video
-import app.yuno.data.model.LocalVideoPlaylist
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoDiscoverScreen
