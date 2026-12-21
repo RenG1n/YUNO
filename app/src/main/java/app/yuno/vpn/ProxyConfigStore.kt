@@ -108,6 +108,7 @@ class ProxyConfigStore(context: Context) {
         put("username", username)
         put("password", password)
         put("method", method)
+        put("secretKey", secretKey)
         put("parameters", JSONObject(parameters))
         put("rawConfig", rawConfig)
     }
@@ -127,6 +128,7 @@ class ProxyConfigStore(context: Context) {
             password = optNullableString("password"),
             method = optNullableString("method"),
             parameters = parameters,
+            secretKey = optNullableString("secretKey"),
             rawConfig = getString("rawConfig")
         )
     }
