@@ -29,6 +29,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -52,11 +53,13 @@ import app.yuno.ui.YunoHomeScreen
 import app.yuno.ui.YunoLibraryScreen
 import app.yuno.ui.YunoSearchScreen
 import app.yuno.ui.YunoWatchScreen
+import app.yuno.ui.YunoVisual
+import app.yuno.ui.yunoGlass
 
-private val YunoRed = Color(0xFFE53950)
-private val YunoPink = Color(0xFFFF557D)
-private val YunoBackground = Color(0xFF111114)
-private val YunoSurface = Color(0xFF1B1B20)
+private val YunoRed = YunoVisual.AccentDeep
+private val YunoPink = YunoVisual.Accent
+private val YunoBackground = YunoVisual.Background
+private val YunoSurface = YunoVisual.Surface
 
 private enum class YunoDestination(val label: String) {
     HOME("Главная"),
@@ -121,7 +124,14 @@ private fun YunoApp() {
                                     selected = destination == item,
                                     onClick = { destination = item },
                                     icon = { Icon(icon, contentDescription = item.label) },
-                                    label = { Text(item.label) }
+                                    label = { Text(item.label) },
+                                    colors = NavigationBarItemDefaults.colors(
+                                        selectedIconColor = YunoVisual.Accent,
+                                        selectedTextColor = YunoVisual.Text,
+                                        indicatorColor = Color(0x33FF557D),
+                                        unselectedIconColor = YunoVisual.Muted,
+                                        unselectedTextColor = YunoVisual.Muted
+                                    )
                                 )
                             }
                         }
@@ -183,14 +193,14 @@ private fun YunoApp() {
 @androidx.compose.runtime.Composable
 private fun YunoTopBar(onSearchClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).yunoGlass(RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(YunoPink, YunoRed))),
+                    .background(YunoVisual.accentBrush),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
