@@ -30,7 +30,7 @@ sealed interface ConfigImportResult {
 }
 
 /**
- * Parses public Happ-compatible share links. This does not establish a VPN.
+ * Parses public Happ-compatible share links and ordinary Xray JSON outbound profiles. This does not establish a VPN.
  * rawConfig may contain credentials and must never be written to logs.
  */
 object HappConfigParser {
@@ -48,6 +48,12 @@ object HappConfigParser {
 
         val candidates = text.lineSequence().map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
+        if (candidates.size == 1 && !hasSupportedScheme(candidates.first())) {
+            val decoded = decodeBase64(candidates.first())?.trim()
+            if (decoded != null && (decoded.startsWith("{") || decoded.startsWith("["))) {
+                return parseJsonProfiles(decoded)
+            }
+        }
         val decodedLines = if (candidates.size == 1 && !hasSupportedScheme(candidates.first())) {
             decodeSubscription(candidates.first()) ?: candidates
         } else candidates
@@ -105,7 +111,7 @@ object HappConfigParser {
             "shadowsocks" -> ProxyProtocol.SHADOWSOCKS
             "socks" -> ProxyProtocol.SOCKS5
             "trojan" -> ProxyProtocol.TROJAN
-            "hysteria" -> ProxyProtocol.HYSTERIA2
+            "hysteria", "hysteria2", "hy2" -> ProxyProtocol.HYSTERIA2
             else -> error("Неподдерживаемый JSON outbound.")
         }
         val settings = outbound.optJSONObject("settings") ?: error("В outbound отсутствует settings.")

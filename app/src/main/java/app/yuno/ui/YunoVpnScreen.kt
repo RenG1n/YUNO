@@ -105,7 +105,7 @@ fun YunoVpnScreen(
     }
     var vpnError by remember { mutableStateOf<String?>(null) }
     var diagnosticMessage by remember { mutableStateOf<String?>(null) }
-    var diagnosticReachable by remember { mutableStateOf(false) }
+    var diagnosticReachable by remember { mutableStateOf<Boolean?>(null) }
     var diagnosticBusy by remember { mutableStateOf(false) }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
@@ -344,7 +344,7 @@ fun YunoVpnScreen(
                 diagnosticMessage?.let {
                     Text(
                         it,
-                        color = if (diagnosticReachable) YunoVisual.Accent else MaterialTheme.colorScheme.error,
+                        color = when (diagnosticReachable) { true -> YunoVisual.Accent; false -> MaterialTheme.colorScheme.error; null -> YunoVisual.Muted },
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -354,7 +354,7 @@ fun YunoVpnScreen(
                         onClick = {
                             val selected = configs.firstOrNull { it.id == selectedConfigId }
                             if (selected == null) {
-                                diagnosticReachable = false
+                                diagnosticReachable = null
                                 diagnosticMessage = "Сначала выбери сервер."
                             } else {
                                 scope.launch {
@@ -370,7 +370,7 @@ fun YunoVpnScreen(
                                             "${result.message} Задержка: ${result.latencyMs} мс."
                                         } else result.message
                                     } catch (_: Exception) {
-                                        diagnosticReachable = false
+                                        diagnosticReachable = null
                                         diagnosticMessage = "Ошибка проверки сервера. Попробуй ещё раз."
                                     } finally {
                                         diagnosticBusy = false

@@ -23,10 +23,11 @@ profiles/arrays for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2.
 Encrypted Happ subscription containers (happ://crypto / happ://crypt) are
 not supported because their decryption format has not been implemented.
 
-The VPN screen includes a TCP endpoint diagnostic. It resolves the configured
-server on a physical network and measures TCP connection time. This does not
-authenticate to the proxy, validate Xray protocol negotiation, or prove that
-remote Internet traffic successfully traverses the tunnel.
+The VPN screen includes a TCP endpoint diagnostic for TCP-based protocols. It
+resolves the configured server on a physical network and measures TCP connection
+time. Hysteria2 uses UDP, so a TCP probe is explicitly marked as inapplicable;
+a real Xray handshake test is still needed. These diagnostics do not authenticate
+to the proxy or prove that remote Internet traffic traverses the tunnel.
 
 ## Build
 

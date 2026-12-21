@@ -11,7 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 data class ProxyDiagnosticResult(
-    val reachable: Boolean,
+    val reachable: Boolean?,
     val latencyMs: Long?,
     val message: String
 )
@@ -27,6 +27,12 @@ object ProxyDiagnostics {
         connectivity: ConnectivityManager,
         timeoutMs: Int = 4_000
     ): ProxyDiagnosticResult = withContext(Dispatchers.IO) {
+        if (config.protocol == ProxyProtocol.HYSTERIA2) {
+            return@withContext ProxyDiagnosticResult(
+                null, null,
+                "Hysteria2 использует UDP. TCP-проверка неприменима; нужна проверка handshake Xray."
+            )
+        }
         val network = findPhysicalNetwork(connectivity)
             ?: return@withContext ProxyDiagnosticResult(false, null, "Нет доступной физической сети.")
 
