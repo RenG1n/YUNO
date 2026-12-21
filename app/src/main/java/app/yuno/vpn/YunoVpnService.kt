@@ -14,6 +14,8 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import app.yuno.MainActivity
@@ -33,12 +35,22 @@ class YunoVpnService : VpnService() {
     private var networkCallbackRegistered = false
 
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+    private val serviceHandler = Handler(Looper.getMainLooper())
 
+    // Serialize network callbacks with service lifecycle operations. Xray's
+    // process-wide runtime must never be stopped and restarted concurrently.
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
-        override fun onAvailable(network: Network) = refreshUnderlyingNetwork()
-        override fun onLost(network: Network) = refreshUnderlyingNetwork()
-        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) =
-            refreshUnderlyingNetwork()
+        override fun onAvailable(network: Network) {
+            serviceHandler.post { refreshUnderlyingNetwork() }
+        }
+
+        override fun onLost(network: Network) {
+            serviceHandler.post { refreshUnderlyingNetwork() }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            serviceHandler.post { refreshUnderlyingNetwork() }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
