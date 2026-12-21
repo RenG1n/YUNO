@@ -133,8 +133,7 @@ fun YunoLibraryScreen(
 @Composable
 private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
-            .background(LibraryCard).clickable(onClick = onClick).padding(8.dp),
+        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
@@ -155,7 +154,7 @@ private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composab
 @Composable
 private fun LibraryEmpty(title: String, description: String) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(LibraryCard).padding(18.dp),
+        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = LibraryAccent, modifier = Modifier.size(26.dp))
