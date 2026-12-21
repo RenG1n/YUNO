@@ -11,6 +11,8 @@ Gradle and must remain covered by their respective licenses.
 | AndroidX Media3 | 1.5.1 | Audio/video playback (including HLS and DASH modules) | Apache-2.0 |
 | Jetpack Compose | BOM 2024.12.01 | Native Android UI | Apache-2.0 |
 | Coil | 2.7.0 | Thumbnail loading | Apache-2.0 |
+| JUnit | 4.13.2 | JVM unit tests | EPL-1.0 |
+| org.json | 20261213 | JVM test JSON implementation | Public Domain |
 
 NewPipe Extractor is an independent upstream project:
 https://github.com/TeamNewPipe/NewPipeExtractor
@@ -23,3 +25,7 @@ redistributions.
 The NewPipe Extractor GPL license is compatible with this project's
 GPL-3.0 licensing. The extractor is used as a library; YUNO does not copy its
 source files into this repository.
+
+
+JUnit and org.json are test-only dependencies; they are not packaged into the
+Android application runtime.

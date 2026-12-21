@@ -20,6 +20,10 @@ builds an Android AAR with gomobile in GitHub Actions.
 
 The current parser supports public share links and ordinary Xray JSON outbound
 profiles/arrays for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2.
+When a JSON outbound is imported, YUNO retains the complete outbound object
+(including Xray-only fields such as mux, sockopt, multi-server lists and
+transport/TLS options) and only remaps its tag and canonical protocol name.
+Public URI links are still generated from the supported share-link fields.
 Encrypted Happ subscription containers (happ://crypto / happ://crypt) are
 not supported because their decryption format has not been implemented.
 
@@ -60,3 +64,18 @@ Xray-core is distributed under MPL-2.0. Its license text is included at
 LICENSES/XRAY-MPL-2.0.txt. Xray remains a separate dependency; its license and
 notices must accompany distributed builds. See also
 https://github.com/XTLS/Xray-core/tree/v26.11.9.
+
+
+### WireGuard compatibility
+
+The public `wireguard://` share-link format is supported alongside Xray JSON
+WireGuard client outbounds. YUNO validates 32-byte private/public keys, peer
+endpoint ports, local interface address CIDRs, allowed IP ranges, MTU and the
+three-byte `reserved` parameter.
+
+On Android, generated WireGuard outbounds set `noKernelTun: true` so Xray uses
+its userspace stack rather than attempting to create an additional privileged
+kernel TUN device. For imported JSON, the original outbound is preserved while
+that Android-specific setting is forced on. WireGuard `remoteDNS` values must
+be literal IP addresses; hostnames are rejected because Xray v26.11.9 parses
+these values as numeric IP addresses internally.

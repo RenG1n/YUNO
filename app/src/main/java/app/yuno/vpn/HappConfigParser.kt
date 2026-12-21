@@ -9,7 +9,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
-enum class ProxyProtocol { VLESS, VMESS, SHADOWSOCKS, SOCKS5, TROJAN, HYSTERIA2 }
+enum class ProxyProtocol { VLESS, VMESS, SHADOWSOCKS, SOCKS5, TROJAN, HYSTERIA2, WIREGUARD }
 
 data class ProxyConfig(
     val id: String,
@@ -21,7 +21,8 @@ data class ProxyConfig(
     val password: String? = null,
     val method: String? = null,
     val parameters: Map<String, String> = emptyMap(),
-    val rawConfig: String
+    val rawConfig: String,
+    val secretKey: String? = null
 )
 
 sealed interface ConfigImportResult {
@@ -112,6 +113,7 @@ object HappConfigParser {
             "socks" -> ProxyProtocol.SOCKS5
             "trojan" -> ProxyProtocol.TROJAN
             "hysteria", "hysteria2", "hy2" -> ProxyProtocol.HYSTERIA2
+            "wireguard" -> ProxyProtocol.WIREGUARD
             else -> error("Неподдерживаемый JSON outbound.")
         }
         val settings = outbound.optJSONObject("settings") ?: error("В outbound отсутствует settings.")
@@ -124,17 +126,27 @@ object HappConfigParser {
                 user = endpoint.optJSONArray("users")?.optJSONObject(0)
                     ?: error("В outbound отсутствует пользователь.")
             }
+            ProxyProtocol.WIREGUARD -> {
+                endpoint = settings.optJSONArray("peers")?.optJSONObject(0)
+                    ?: error("В WireGuard отсутствует peer.")
+                user = null
+            }
             else -> {
                 endpoint = settings.optJSONArray("servers")?.optJSONObject(0)
                     ?: settings
                 user = endpoint.optJSONArray("users")?.optJSONObject(0)
             }
         }
-        val server = endpoint.optString("address").ifBlank {
-            endpoint.optString("server")
-        }.takeIf { it.isNotBlank() } ?: error("В JSON не указан адрес сервера.")
-        val port = endpoint.optInt("port", -1).takeIf { it in 1..65535 }
-            ?: error("В JSON указан некорректный порт.")
+        val (server, port) = if (protocol == ProxyProtocol.WIREGUARD) {
+            parseWireGuardEndpoint(endpoint.optString("endpoint"))
+        } else {
+            val host = endpoint.optString("address").ifBlank {
+                endpoint.optString("server")
+            }.takeIf { it.isNotBlank() } ?: error("В JSON не указан адрес сервера.")
+            val remotePort = endpoint.optInt("port", -1).takeIf { it in 1..65535 }
+                ?: error("В JSON указан некорректный порт.")
+            host to remotePort
+        }
         val parameters = linkedMapOf<String, String>()
         fun add(key: String, value: String?) {
             if (!value.isNullOrBlank()) parameters[key] = value
@@ -144,6 +156,14 @@ object HappConfigParser {
             ProxyProtocol.VMESS -> {
                 add("aid", user?.optInt("alterId", 0)?.toString())
                 add("scy", user?.optString("security"))
+            }
+            ProxyProtocol.WIREGUARD -> {
+                add("publicKey", endpoint.optString("publicKey"))
+                add("preSharedKey", endpoint.optString("preSharedKey"))
+                add("allowedIPs", jsonStringList(endpoint.optJSONArray("allowedIPs")))
+                add("address", jsonStringList(settings.optJSONArray("address")))
+                add("mtu", settings.optInt("mtu", 1420).toString())
+                add("keepAlive", endpoint.optInt("keepAlive", 0).takeIf { it > 0 }?.toString())
             }
             else -> Unit
         }
@@ -212,6 +232,18 @@ object HappConfigParser {
         if (protocol == ProxyProtocol.SHADOWSOCKS && method == null) {
             error("В JSON отсутствует метод Shadowsocks.")
         }
+        val secretKey = if (protocol == ProxyProtocol.WIREGUARD) {
+            settings.optString("secretKey").takeIf { it.isNotBlank() }
+                ?: error("В Xray WireGuard JSON отсутствует secretKey.")
+        } else null
+        if (protocol == ProxyProtocol.WIREGUARD) {
+            requireValidWireGuardKey(secretKey.orEmpty(), "secretKey")
+            requireValidWireGuardKey(endpoint.optString("publicKey"), "publicKey")
+            endpoint.optString("preSharedKey").takeIf { it.isNotBlank() }?.let {
+                requireValidWireGuardKey(it, "preSharedKey")
+            }
+            validateWireGuardJsonSettings(settings)
+        }
 
         return ProxyConfig(
             id = stableId(raw + outbound.toString()),
@@ -223,7 +255,8 @@ object HappConfigParser {
             password = password,
             method = method,
             parameters = parameters,
-            rawConfig = outbound.toString()
+            rawConfig = outbound.toString(),
+            secretKey = secretKey
         )
     }
 
@@ -247,6 +280,7 @@ object HappConfigParser {
         return try {
             when {
                 value.startsWith("vmess://", true) -> parseVmess(value)
+                value.startsWith("wireguard://", true) -> parseWireGuard(value)
                 value.startsWith("ss://", true) -> parseShadowsocks(value)
                 value.startsWith("socks://", true) || value.startsWith("socks5://", true) -> parseSocks(value)
                 else -> parseUri(value)
@@ -295,6 +329,145 @@ object HappConfigParser {
                 rawConfig = raw
             )
         )
+    }
+
+    private fun parseWireGuard(raw: String): OneResult {
+        val uri = URI(raw)
+        val host = uri.host ?: return OneResult.Invalid("В WireGuard не указан сервер")
+        val port = uri.port.takeIf { it in 1..65535 }
+            ?: return OneResult.Invalid("В WireGuard не указан корректный порт")
+
+        val secretKey = decode(uri.rawUserInfo.orEmpty()).substringBefore(':').trim()
+        requireValidWireGuardKey(secretKey, "private key")
+        val query = parseQuery(uri.rawQuery).entries.associate { it.key.lowercase() to it.value }
+        val publicKey = query["publickey"].orEmpty().trim()
+        if (publicKey.isBlank()) return OneResult.Invalid("В WireGuard не указан publickey")
+        requireValidWireGuardKey(publicKey, "public key")
+        val preSharedKey = query["presharedkey"].orEmpty().trim()
+            .takeIf { it.isNotBlank() }
+        preSharedKey?.let { requireValidWireGuardKey(it, "preshared key") }
+
+        val addresses = query["address"]?.split(',')?.map(String::trim)
+            ?.filter(String::isNotBlank)?.takeIf { it.isNotEmpty() }
+            ?: listOf("172.16.0.2/32")
+        addresses.forEach { requireValidWireGuardCidr(it, "address") }
+
+        val allowedIps = query["allowedips"]?.split(',')?.map(String::trim)
+            ?.filter(String::isNotBlank)?.takeIf { it.isNotEmpty() }
+            ?: listOf("0.0.0.0/0", "::0/0")
+        allowedIps.forEach { requireValidWireGuardCidr(it, "allowedIPs") }
+
+        val mtu = query["mtu"]?.toIntOrNull() ?: 1420
+        if (mtu !in 576..9000) return OneResult.Invalid("В WireGuard указан некорректный MTU")
+        val keepAliveText = query["keepalive"] ?: query["keepaliveinterval"]
+        val keepAlive = keepAliveText?.toIntOrNull()?.takeIf { it in 1..65535 }
+        if (keepAliveText != null && keepAlive == null) {
+            return OneResult.Invalid("В WireGuard указан некорректный keepalive")
+        }
+        val reserved = query["reserved"]
+        if (reserved != null) {
+            val values = reserved.split(',').map { it.trim().toIntOrNull() }
+            if (values.size != 3 || values.any { it == null || it !in 0..255 }) {
+                return OneResult.Invalid("WireGuard reserved должен содержать ровно три числа от 0 до 255")
+            }
+        }
+
+        val (name, fragmentParameters) = parseFragment(uri.rawFragment)
+        val parameters = linkedMapOf(
+            "publicKey" to publicKey,
+            "address" to addresses.joinToString(","),
+            "allowedIPs" to allowedIps.joinToString(","),
+            "mtu" to mtu.toString()
+        )
+        preSharedKey?.let { parameters["preSharedKey"] = it }
+        keepAlive?.let { parameters["keepAlive"] = it.toString() }
+        reserved?.let { parameters["reserved"] = it }
+
+        return OneResult.Valid(
+            ProxyConfig(
+                id = stableId(raw),
+                name = name.ifBlank { "WireGuard • $host:$port" },
+                protocol = ProxyProtocol.WIREGUARD,
+                server = host,
+                port = port,
+                parameters = parameters + fragmentParameters,
+                rawConfig = raw,
+                secretKey = secretKey
+            )
+        )
+    }
+
+    private fun parseWireGuardEndpoint(value: String): Pair<String, Int> {
+        require(value.isNotBlank()) { "В Xray WireGuard JSON отсутствует endpoint." }
+        val uri = URI("udp://$value")
+        val host = uri.host?.removePrefix("[")?.removeSuffix("]")
+            ?: error("В Xray WireGuard JSON указан некорректный endpoint.")
+        val port = uri.port.takeIf { it in 1..65535 }
+            ?: error("В Xray WireGuard JSON указан некорректный endpoint port.")
+        return host to port
+    }
+
+    private fun requireValidWireGuardKey(value: String, label: String) {
+        val decoded = if (value.matches(Regex("[0-9a-fA-F]{64}"))) {
+            runCatching {
+                value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+            }.getOrNull()
+        } else {
+            val normalized = value.replace('-', '+').replace('_', '/')
+            val padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+            runCatching {
+                java.util.Base64.getDecoder().decode(padded)
+            }.recoverCatching {
+                java.util.Base64.getUrlDecoder().decode(padded)
+            }.getOrNull()
+        }
+        require(decoded?.size == 32) { "Некорректная длина WireGuard $label." }
+    }
+
+    private fun isWireGuardIpLiteral(value: String): Boolean {
+        if (value.isBlank() || !value.matches(Regex("[0-9a-fA-F:.]+"))) return false
+        return runCatching { java.net.InetAddress.getByName(value) }.getOrNull()?.let {
+            if (value.contains(':')) it.address.size == 16 else it.address.size == 4
+        } == true
+    }
+
+    private fun requireValidWireGuardCidr(value: String, label: String) {
+        val parts = value.split('/', limit = 2)
+        require(parts.size <= 2 && isWireGuardIpLiteral(parts[0])) {
+            "WireGuard $label должен содержать IP/CIDR, а не доменное имя."
+        }
+        if (parts.size == 2) {
+            val bits = if (parts[0].contains(':')) 128 else 32
+            val prefix = parts[1].toIntOrNull()
+            require(prefix != null && prefix in 0..bits) {
+                "Некорректный CIDR в WireGuard $label."
+            }
+        }
+    }
+
+    private fun validateWireGuardJsonSettings(settings: JSONObject) {
+        settings.optJSONArray("address")?.let { addresses ->
+            for (index in 0 until addresses.length()) {
+                requireValidWireGuardCidr(addresses.getString(index), "address")
+            }
+        }
+        settings.optJSONArray("remoteDNS")?.let { dns ->
+            for (index in 0 until dns.length()) {
+                require(isWireGuardIpLiteral(dns.getString(index))) {
+                    "WireGuard remoteDNS должен содержать только IP-адреса."
+                }
+            }
+        }
+        settings.optJSONArray("peers")?.let { peers ->
+            for (index in 0 until peers.length()) {
+                val peer = peers.getJSONObject(index)
+                peer.optJSONArray("allowedIPs")?.let { allowed ->
+                    for (allowedIndex in 0 until allowed.length()) {
+                        requireValidWireGuardCidr(allowed.getString(allowedIndex), "allowedIPs")
+                    }
+                }
+            }
+        }
     }
 
     private fun parseSocks(raw: String): OneResult {
@@ -401,7 +574,7 @@ object HappConfigParser {
     }
 
     private fun hasSupportedScheme(value: String): Boolean =
-        listOf("vless://", "vmess://", "ss://", "socks://", "socks5://",
+        listOf("vless://", "vmess://", "wireguard://", "ss://", "socks://", "socks5://",
             "trojan://", "hysteria2://", "hy2://").any { value.startsWith(it, true) }
 
     private fun parseQuery(query: String?): Map<String, String> =

@@ -47,5 +47,8 @@ dependencies {
     implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
     implementation(files("libs/xray.aar"))
 
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20261213")
+
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
