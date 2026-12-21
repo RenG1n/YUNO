@@ -62,7 +62,7 @@ fun YunoVpnScreen(
     fun applyImport(result: ConfigImportResult) {
         when (result) {
             is ConfigImportResult.Success -> {
-                val total = store.import(result.configs)
+                val total = store.saveImported(result.configs)
                 configs = store.all()
                 sourceText = ""
                 message = "Импортировано конфигураций: ${result.configs.size}. Всего сохранено: $total."
