@@ -244,7 +244,7 @@ fun YunoSearchScreen(
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(videos, key = { it.id }) { video ->
-                    VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) }, subscribed = isSubscribed(video), onSubscribe = { onSubscribe(video) })
+                    VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) }, subscribed = isSubscribed(video), onSubscribe = { onSubscribe(video) }, onChannelClick = { onChannelClick(video) })
                 }
                 if (nextPageToken != null) {
                     item {
