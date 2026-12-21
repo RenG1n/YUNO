@@ -188,7 +188,14 @@ private fun YunoApp() {
                             isSaved = { video -> saved.any { it.id == video.id } },
                             onToggleSaved = ::toggleSaved,
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
-                            onSubscribe = ::toggleSubscription
+                            onSubscribe = ::toggleSubscription,
+                            onChannelClick = { video ->
+                                video.channelUrl?.let { url ->
+                                    selectedChannel = ChannelSubscription(
+                                        url, video.channelName.ifBlank { "Канал YouTube" }, video.channelAvatarUrl
+                                    )
+                                }
+                            }
                         )
                         YunoDestination.SEARCH -> YunoSearchScreen(
                             query = searchQuery,
@@ -198,7 +205,14 @@ private fun YunoApp() {
                             isSaved = { video -> saved.any { it.id == video.id } },
                             onToggleSaved = ::toggleSaved,
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
-                            onSubscribe = ::toggleSubscription
+                            onSubscribe = ::toggleSubscription,
+                            onChannelClick = { video ->
+                                video.channelUrl?.let { url ->
+                                    selectedChannel = ChannelSubscription(
+                                        url, video.channelName.ifBlank { "Канал YouTube" }, video.channelAvatarUrl
+                                    )
+                                }
+                            }
                         )
                         YunoDestination.SHORTS -> YunoShortsScreen(modifier = Modifier.weight(1f), onVideoSeen = ::recordVideo)
                         YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
