@@ -25,6 +25,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,12 +50,15 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.ui.YunoVisual
 import app.yuno.ui.yunoGlass
+import kotlinx.coroutines.delay
 
 @Composable
 fun YunoPlayer(
     streamUrl: String?,
     title: String,
     modifier: Modifier = Modifier,
+    initialPositionMs: Long = 0L,
+    onProgress: (Long, Long) -> Unit = { _, _ -> },
     onPlaybackError: (String) -> Unit = {},
     onFullscreenChanged: (Boolean) -> Unit = {}
 ) {
@@ -67,7 +72,10 @@ fun YunoPlayer(
             repeatMode = Player.REPEAT_MODE_OFF
             playWhenReady = true
             if (!streamUrl.isNullOrBlank()) {
-                setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
+                setMediaItem(
+                    MediaItem.fromUri(Uri.parse(streamUrl)),
+                    initialPositionMs.coerceAtLeast(0L)
+                )
                 prepare()
             }
             addListener(object : Player.Listener {
@@ -101,8 +109,28 @@ fun YunoPlayer(
     BackHandler(enabled = fullscreen) { fullscreen = false }
     androidx.compose.runtime.LaunchedEffect(fullscreen) { onFullscreenChanged(fullscreen) }
 
+    val latestProgressCallback = rememberUpdatedState(onProgress)
+
+    LaunchedEffect(player) {
+        while (true) {
+            delay(5_000L)
+            val position = player.currentPosition.coerceAtLeast(0L)
+            if (position > 0L) {
+                val duration = player.duration.takeIf { it > 0L } ?: 0L
+                latestProgressCallback.value(position, duration)
+            }
+        }
+    }
+
     DisposableEffect(player) {
-        onDispose { player.release() }
+        onDispose {
+            val position = player.currentPosition.coerceAtLeast(0L)
+            if (position > 0L) {
+                val duration = player.duration.takeIf { it > 0L } ?: 0L
+                latestProgressCallback.value(position, duration)
+            }
+            player.release()
+        }
     }
 
     if (fullscreen && !streamUrl.isNullOrBlank()) {

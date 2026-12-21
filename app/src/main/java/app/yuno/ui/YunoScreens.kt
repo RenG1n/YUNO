@@ -347,7 +347,12 @@ fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleS
 }
 
 @Composable
-fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
+fun YunoWatchScreen(
+    video: Video,
+    onBack: () -> Unit,
+    resumePositionMs: Long = 0L,
+    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> }
+) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
     var loading by remember(video.id) { mutableStateOf(true) }
@@ -376,6 +381,14 @@ fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
                 }
                 Text("Просмотр", fontWeight = FontWeight.Bold)
             }
+            if (resumePositionMs >= 10_000L) {
+                Text(
+                    "Продолжаем с ${formatPlaybackPosition(resumePositionMs)}",
+                    color = MutedText,
+                    style = MaterialTheme.typography.labelMedium,
+                    modifier = Modifier.padding(start = 16.dp, bottom = 8.dp)
+                )
+            }
         }
         when {
             loading -> Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
@@ -393,6 +406,8 @@ fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
                 streamUrl = resolvedVideo?.streamUrl,
                 title = resolvedVideo?.title ?: video.title,
                 modifier = Modifier.fillMaxSize(),
+                initialPositionMs = resumePositionMs,
+                onProgress = onPlaybackProgress,
                 onPlaybackError = { error = it },
                 onFullscreenChanged = { playerFullscreen = it }
             )
@@ -422,6 +437,15 @@ fun YunoEmptyScreen(
         Spacer(Modifier.height(8.dp))
         Text(description, color = MutedText, style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+private fun formatPlaybackPosition(positionMs: Long): String {
+    val totalSeconds = (positionMs / 1_000L).coerceAtLeast(0L)
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%d:%02d".format(minutes, seconds)
 }
 
 private fun formatDuration(seconds: Long): String {

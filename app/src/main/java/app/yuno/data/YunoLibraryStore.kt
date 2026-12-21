@@ -20,6 +20,63 @@ class YunoLibraryStore(context: Context) {
 
     fun saved(): List<Video> = readVideos(KEY_SAVED)
 
+    fun watchProgress(videoId: String): VideoProgress? {
+        if (videoId.isBlank()) return null
+        val raw = preferences.getString(KEY_PROGRESS, null) ?: return null
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val item = root.optJSONObject(videoId) ?: return null
+        val position = item.optLong("positionMs", 0L)
+        if (position < MIN_RESUME_POSITION_MS) return null
+        return VideoProgress(
+            positionMs = position,
+            durationMs = item.optLong("durationMs", 0L).takeIf { it > 0L },
+            updatedAtMs = item.optLong("updatedAtMs", 0L)
+        )
+    }
+
+    @Synchronized
+    fun saveWatchProgress(videoId: String, positionMs: Long, durationMs: Long) {
+        if (videoId.isBlank() || positionMs < 0L) return
+        val raw = preferences.getString(KEY_PROGRESS, null)
+        val root = runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
+
+        val isNearlyComplete = durationMs > 0L &&
+            (positionMs >= (durationMs - COMPLETION_TAIL_MS).coerceAtLeast(0L) ||
+                positionMs.toDouble() / durationMs.toDouble() >= COMPLETION_RATIO)
+        if (isNearlyComplete) {
+            root.remove(videoId)
+            preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
+            return
+        }
+
+        root.put(
+            videoId,
+            JSONObject()
+                .put("positionMs", positionMs)
+                .put("durationMs", durationMs.takeIf { it > 0L } ?: JSONObject.NULL)
+                .put("updatedAtMs", System.currentTimeMillis())
+        )
+
+        val keys = mutableListOf<String>()
+        val iterator = root.keys()
+        while (iterator.hasNext()) keys += iterator.next()
+        if (keys.size > MAX_PROGRESS_ITEMS) {
+            keys.sortedBy { root.optJSONObject(it)?.optLong("updatedAtMs", 0L) ?: 0L }
+                .take(keys.size - MAX_PROGRESS_ITEMS)
+                .forEach(root::remove)
+        }
+        preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
+    }
+
+    @Synchronized
+    fun clearWatchProgress(videoId: String) {
+        if (videoId.isBlank()) return
+        val raw = preferences.getString(KEY_PROGRESS, null) ?: return
+        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return
+        root.remove(videoId)
+        preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
+    }
+
     @Synchronized
     fun addToHistory(video: Video) {
         val updated = (listOf(video) + history().filterNot { it.id == video.id }).take(MAX_HISTORY)
@@ -97,7 +154,19 @@ class YunoLibraryStore(context: Context) {
     private companion object {
         const val KEY_HISTORY = "watch_history"
         const val KEY_SAVED = "saved_videos"
+        const val KEY_PROGRESS = "watch_progress"
         const val MAX_HISTORY = 100
         const val MAX_SAVED = 250
+        const val MAX_PROGRESS_ITEMS = 100
+        const val MIN_RESUME_POSITION_MS = 5_000L
+        const val COMPLETION_TAIL_MS = 15_000L
+        const val COMPLETION_RATIO = 0.95
     }
 }
+
+
+data class VideoProgress(
+    val positionMs: Long,
+    val durationMs: Long?,
+    val updatedAtMs: Long
+)
