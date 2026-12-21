@@ -8,13 +8,19 @@ The project is under active development. A successful CI build confirms compilat
 
 - [x] Android app foundation and GitHub Actions debug APK build
 - [x] YouTube search with paginated results and local recent-search history
+- [x] Open YouTube watch, Shorts, live, embed and youtu.be links directly from Search
+- [x] Open YouTube playlist links with real playlist metadata and paginated contents
 - [x] Video metadata, thumbnails, channel links and upload-date labels
 - [x] Video stream resolution and Media3 playback
 - [x] Save watch position periodically and resume playback from the previous position
+- [x] Picture-in-Picture playback on Android 8+ with a player-only PiP layout
+- [x] Optional auto-enter PiP on Android 12+ after PiP has been enabled once
 - [x] Playback speed controls (0.5x–2x)
 - [x] Playback quality ceiling selection (Auto, up to 2160p, subject to source availability)
 - [x] Subtitle enable/disable and selection of available audio/subtitle tracks
 - [x] On-demand YouTube comments with pagination, author badges, pinned state and creator hearts
+- [x] Related-video queue and optional local auto-play-next preference
+- [x] Video information panel with description, views, likes, upload date and channel information
 - [x] Local watch history and saved videos
 - [x] Local channel subscriptions (device-local, not Google account sync)
 - [x] Channel pages with avatar, banner, description, subscriber count when exposed by the extractor, verification state and paginated video list
@@ -43,6 +49,7 @@ The project is under active development. A successful CI build confirms compilat
 - VPN CONNECTED indicates that the Xray start call returned successfully; it does not yet prove that the configured server authenticated or that Internet traffic successfully passed through the tunnel.
 - The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or prove end-to-end tunnel traffic. Hysteria2 uses UDP and therefore cannot be assessed by this TCP diagnostic.
 - IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
+- Picture-in-Picture compiles into the app but still needs testing with actual devices and Android launchers.
 - The current build is a debug APK. Release signing, Play distribution and device-specific QA remain future work.
 
 ## Build

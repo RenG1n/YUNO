@@ -26,7 +26,7 @@ YUNO is implemented independently. Reference applications are used to understand
 
 ## Current implementation boundary
 
-The current project includes public-content search, Media3 playback, on-demand YouTube comments, local playback history and resume points, local saved videos, local subscriptions, channel pages, category-based discovery and a Shorts feed classified by NewPipe's short-form metadata. Subscription chronology and search history are stored locally. These are independent client-side implementations, not replacements for YouTube's private APIs or recommendation algorithms.
+The current project includes public-content search, direct video and playlist links, paginated playlist contents, Media3 playback with resume points and Picture-in-Picture, on-demand YouTube comments, related-video queue and optional auto-play-next, local playback history, local saved videos, local subscriptions, channel pages, category-based discovery and a Shorts feed classified by NewPipe's short-form metadata. Subscription chronology and search history are stored locally. These are independent client-side implementations, not replacements for YouTube's private APIs or recommendation algorithms.
 
 The Android VPN service uses an Xray Go bridge and supports per-app routing for explicitly selected external apps. The user interface deliberately blocks YUNO-only routing until a local proxy design is added. Proxy import covers the public URI and Xray JSON formats implemented by the parser; Happ encrypted subscription containers remain unsupported. Starting the engine is not treated as proof of end-to-end Internet connectivity.
 

@@ -62,7 +62,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import app.yuno.data.model.Video
 import app.yuno.data.model.PlaylistDetails
- import app.yuno.data.model.PlaylistPageCursor
+import app.yuno.data.model.PlaylistPageCursor
  import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
