@@ -130,7 +130,10 @@ object YunoVideoSource : VideoSource {
                     thumbnailUrl = info.thumbnails.firstOrNull()?.url,
                     durationSeconds = info.duration.takeIf { it >= 0 },
                     viewCount = info.viewCount.takeIf { it >= 0 },
-                    streamUrl = streamUrl, channelUrl = info.uploaderUrl
+                    streamUrl = streamUrl,
+                    channelUrl = info.uploaderUrl,
+                    uploadTimestampMs = info.uploadDate?.instant?.toEpochMilli(),
+                    uploadDateText = info.textualUploadDate
                 )
             }.fold(
                 onSuccess = { VideoSourceResult.Success(it) },
@@ -145,7 +148,9 @@ object YunoVideoSource : VideoSource {
         durationSeconds = stream.duration.takeIf { it >= 0 },
         viewCount = stream.viewCount.takeIf { it >= 0 },
         channelUrl = stream.uploaderUrl,
-        channelAvatarUrl = stream.uploaderAvatars.firstOrNull()?.url
+        channelAvatarUrl = stream.uploaderAvatars.firstOrNull()?.url,
+        uploadTimestampMs = stream.uploadDate?.instant?.toEpochMilli(),
+        uploadDateText = stream.textualUploadDate
     )
 
     private fun normalizeVideoUrl(value: String): String =

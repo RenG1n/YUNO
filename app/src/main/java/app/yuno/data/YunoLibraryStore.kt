@@ -122,7 +122,9 @@ class YunoLibraryStore(context: Context) {
                             durationSeconds = item.takeLongOrNull("duration"),
                             viewCount = item.takeLongOrNull("views"),
                             channelUrl = item.optString("channelUrl").takeIf { it.isNotBlank() },
-                            channelAvatarUrl = item.optString("channelAvatar").takeIf { it.isNotBlank() }
+                            channelAvatarUrl = item.optString("channelAvatar").takeIf { it.isNotBlank() },
+                            uploadTimestampMs = item.takeLongOrNull("uploadTimestampMs"),
+                            uploadDateText = item.optString("uploadDateText").takeIf { it.isNotBlank() }
                         )
                     )
                 }
@@ -143,6 +145,8 @@ class YunoLibraryStore(context: Context) {
                     .put("views", video.viewCount ?: JSONObject.NULL)
                     .put("channelUrl", video.channelUrl.orEmpty())
                     .put("channelAvatar", video.channelAvatarUrl.orEmpty())
+                    .put("uploadTimestampMs", video.uploadTimestampMs ?: JSONObject.NULL)
+                    .put("uploadDateText", video.uploadDateText.orEmpty())
             )
         }
         preferences.edit().putString(key, array.toString()).apply()

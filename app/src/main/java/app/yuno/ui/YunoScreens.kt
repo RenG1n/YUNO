@@ -318,7 +318,8 @@ fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleS
             Text(video.channelName.ifBlank { "YouTube" }, color = MutedText, maxLines = 1, modifier = if (onChannelClick != null && !video.channelUrl.isNullOrBlank()) Modifier.clickable { onChannelClick() } else Modifier)
             val details = listOfNotNull(
                 video.durationSeconds?.let(::formatDuration),
-                video.viewCount?.let(::formatViews)
+                video.viewCount?.let(::formatViews),
+                video.uploadDateText?.takeIf { it.isNotBlank() }
             ).joinToString(" • ")
             if (details.isNotBlank()) {
                 Spacer(Modifier.height(3.dp))

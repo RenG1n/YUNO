@@ -11,7 +11,9 @@ data class Video(
     val viewCount: Long?,
     val streamUrl: String? = null,
     val channelUrl: String? = null,
-    val channelAvatarUrl: String? = null
+    val channelAvatarUrl: String? = null,
+    val uploadTimestampMs: Long? = null,
+    val uploadDateText: String? = null
 ) {
     init {
         require(id.isNotBlank()) { "Video id must not be blank" }

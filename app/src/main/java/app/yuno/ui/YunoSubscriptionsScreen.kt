@@ -62,7 +62,6 @@ fun YunoSubscriptionsScreen(
     var refreshVersion by remember { mutableStateOf(0) }
 
     LaunchedEffect(subscriptions, refreshVersion) {
-        feed = emptyList()
         errors = emptyList()
         if (subscriptions.isNotEmpty()) {
             loading = true
@@ -89,12 +88,18 @@ fun YunoSubscriptionsScreen(
                         is VideoSourceResult.Failure -> failed += "${channel.name}: ${result.message}"
                     }
                 }
-                feed = loaded.distinctBy { it.id }.sortedByDescending { it.viewCount ?: 0L }
+                feed = loaded.distinctBy { it.id }.sortedWith(
+                    compareByDescending<Video> { it.uploadTimestampMs ?: Long.MIN_VALUE }
+                        .thenByDescending { it.viewCount ?: 0L }
+                )
                 errors = failed
             } finally {
                 loading = false
             }
-        } else loading = false
+        } else {
+            feed = emptyList()
+            loading = false
+        }
     }
 
     LazyColumn(
@@ -144,12 +149,13 @@ fun YunoSubscriptionsScreen(
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Text(" Загружаем каналы…", color = YunoVisual.Muted)
+                        Text(if (feed.isEmpty()) " Загружаем каналы…" else " Обновляем ленту…", color = YunoVisual.Muted)
                     }
                 }
-            } else if (feed.isEmpty()) {
+            }
+            if (feed.isEmpty() && !loading) {
                 item { Text(errors.firstOrNull() ?: "У каналов пока нет доступных видео.", color = YunoVisual.Muted) }
-            } else {
+            } else if (feed.isNotEmpty()) {
                 items(feed, key = { "subscription-feed:${it.id}" }) { video ->
                     Row(
                         Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(15.dp)).padding(9.dp),
