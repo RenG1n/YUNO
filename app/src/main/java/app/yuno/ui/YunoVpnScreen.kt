@@ -71,6 +71,8 @@ private data class VpnAppChoice(val packageName: String, val label: String)
 fun YunoVpnScreen(
     store: ProxyConfigStore,
     routingStore: VpnRoutingStore,
+    initialImportText: String? = null,
+    onInitialImportConsumed: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -238,8 +240,8 @@ fun YunoVpnScreen(
         }
     }
 
-    fun importText() {
-        val input = sourceText.trim()
+    fun importValue(value: String) {
+        val input = value.trim()
         if (input.startsWith("https://", ignoreCase = true)) {
             scope.launch {
                 importing = true
@@ -251,6 +253,16 @@ fun YunoVpnScreen(
             }
         } else {
             applyImport(HappConfigParser.parse(input))
+        }
+    }
+
+    fun importText() = importValue(sourceText)
+
+    androidx.compose.runtime.LaunchedEffect(initialImportText) {
+        initialImportText?.takeIf { it.isNotBlank() }?.let { sharedText ->
+            sourceText = sharedText
+            importValue(sharedText)
+            onInitialImportConsumed()
         }
     }
 

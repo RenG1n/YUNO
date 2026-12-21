@@ -50,6 +50,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
+import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.source.YunoVideoSource
 
 @Composable
@@ -58,21 +59,18 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
-    var nextPageToken by remember { mutableStateOf<String?>(null) }
+    var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var loadingMore by remember { mutableStateOf(false) }
 
     LaunchedEffect(refresh) {
         loading = true
         error = null
         videos = emptyList()
-        nextPageToken = null
+        nextPageCursor = null
         when (val result = YunoVideoSource.search("youtube shorts #shorts короткие видео")) {
             is VideoSourceResult.Success -> {
-                videos = result.value.videos.filter { item ->
-                    val seconds = item.durationSeconds
-                    seconds != null && seconds in 1..180
-                }.distinctBy { it.id }
-                nextPageToken = result.value.nextPageToken
+                videos = result.value.videos.filter { it.isShortForm }.distinctBy { it.id }
+                nextPageCursor = result.value.nextPageCursor
                 if (videos.isEmpty()) error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
             }
             is VideoSourceResult.Failure -> error = result.message
@@ -94,19 +92,18 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
             }
             else -> {
                 val pagerState = rememberPagerState(pageCount = { videos.size })
-                LaunchedEffect(pagerState.currentPage, videos.size, nextPageToken) {
-                    if (!loadingMore && nextPageToken != null && pagerState.currentPage >= videos.size - 3) {
-                        val token = nextPageToken ?: return@LaunchedEffect
+                LaunchedEffect(pagerState.currentPage, videos.size, nextPageCursor) {
+                    if (!loadingMore && nextPageCursor != null && pagerState.currentPage >= videos.size - 3) {
+                        val token = nextPageCursor ?: return@LaunchedEffect
                         loadingMore = true
                         when (val result = YunoVideoSource.search("youtube shorts #shorts короткие видео", token)) {
                             is VideoSourceResult.Success -> {
                                 val ids = videos.mapTo(mutableSetOf()) { it.id }
                                 val additions = result.value.videos.filter { item ->
-                                    val seconds = item.durationSeconds
-                                    seconds != null && seconds in 1..180 && ids.add(item.id)
+                                    item.isShortForm && ids.add(item.id)
                                 }
                                 videos = videos + additions
-                                nextPageToken = result.value.nextPageToken
+                                nextPageCursor = result.value.nextPageCursor
                             }
                             is VideoSourceResult.Failure -> error = result.message
                         }

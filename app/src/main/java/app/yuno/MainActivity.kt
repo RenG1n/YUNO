@@ -3,6 +3,8 @@
 
 package app.yuno
 
+import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -48,6 +50,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
+import app.yuno.data.YunoSearchHistoryStore
+import app.yuno.data.YunoPlaybackPreferences
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingStore
@@ -80,26 +84,89 @@ private enum class YunoDestination(val label: String) {
 }
 
 class MainActivity : ComponentActivity() {
+    var isInPipMode by mutableStateOf(false)
+        private set
+    var pendingSharedUrl by mutableStateOf<String?>(null)
+        private set
+    var pendingSharedConfig by mutableStateOf<String?>(null)
+        private set
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { YunoApp() }
+        pendingSharedUrl = extractYouTubeUrl(intent)
+        pendingSharedConfig = if (pendingSharedUrl == null) extractVpnImportText(intent) else null
+        setContent {
+            YunoApp(
+                isInPictureInPictureMode = isInPipMode,
+                sharedUrl = pendingSharedUrl,
+                onSharedUrlConsumed = { pendingSharedUrl = null },
+                sharedImportText = pendingSharedConfig,
+                onSharedImportConsumed = { pendingSharedConfig = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingSharedUrl = extractYouTubeUrl(intent)
+        pendingSharedConfig = if (pendingSharedUrl == null) extractVpnImportText(intent) else null
+    }
+
+    override fun onPictureInPictureModeChanged(
+        isInPictureInPictureMode: Boolean,
+        newConfig: Configuration
+    ) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        isInPipMode = isInPictureInPictureMode
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun YunoApp() {
+private fun YunoApp(
+    isInPictureInPictureMode: Boolean,
+    sharedUrl: String?,
+    onSharedUrlConsumed: () -> Unit,
+    sharedImportText: String?,
+    onSharedImportConsumed: () -> Unit
+) {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
+    val searchHistoryStore = remember(context) { YunoSearchHistoryStore(context) }
+    val playbackPreferences = remember(context) { YunoPlaybackPreferences(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
     val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
     val vpnRoutingStore = remember(context) { VpnRoutingStore(context) }
     var subscriptions by remember(subscriptionStore) { mutableStateOf(subscriptionStore.all()) }
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
+    var recentSearches by remember(searchHistoryStore) { mutableStateOf(searchHistoryStore.all()) }
+    var autoPlayNext by remember(playbackPreferences) { mutableStateOf(playbackPreferences.autoPlayNext()) }
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
+    var pendingVpnImportText by remember { mutableStateOf<String?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(sharedImportText) {
+        sharedImportText?.takeIf { it.isNotBlank() }?.let { importText ->
+            selectedVideo = null
+            selectedChannel = null
+            pendingVpnImportText = importText
+            destination = YunoDestination.VPN
+            onSharedImportConsumed()
+        }
+    }
+
+    androidx.compose.runtime.LaunchedEffect(sharedUrl) {
+        sharedUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            selectedVideo = null
+            selectedChannel = null
+            searchQuery = url
+            destination = YunoDestination.SEARCH
+            onSharedUrlConsumed()
+        }
+    }
 
     fun recordVideo(video: Video) {
         libraryStore.addToHistory(video)
@@ -114,6 +181,21 @@ private fun YunoApp() {
     fun toggleSaved(video: Video) {
         libraryStore.toggleSaved(video)
         saved = libraryStore.saved()
+    }
+
+    fun recordSearch(query: String) {
+        searchHistoryStore.add(query)
+        recentSearches = searchHistoryStore.all()
+    }
+
+    fun clearRecentSearches() {
+        searchHistoryStore.clear()
+        recentSearches = emptyList()
+    }
+
+    fun setAutoPlayNext(enabled: Boolean) {
+        playbackPreferences.setAutoPlayNext(enabled)
+        autoPlayNext = enabled
     }
 
     fun toggleSubscription(video: Video) {
@@ -134,13 +216,34 @@ private fun YunoApp() {
         )
     ) {
         if (selectedVideo != null) {
+            val activeVideo = selectedVideo!!
             YunoWatchScreen(
-                video = selectedVideo!!,
+                video = activeVideo,
                 onBack = { selectedVideo = null },
-                resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
+                resumePositionMs = libraryStore.watchProgress(activeVideo.id)?.positionMs ?: 0L,
                 onPlaybackProgress = { positionMs, durationMs ->
-                    libraryStore.saveWatchProgress(selectedVideo!!.id, positionMs, durationMs)
-                }
+                    libraryStore.saveWatchProgress(activeVideo.id, positionMs, durationMs)
+                },
+                onVideoResolved = { resolved ->
+                    libraryStore.updateVideoMetadata(resolved)
+                    history = libraryStore.history()
+                    saved = libraryStore.saved()
+                },
+                onChannelClick = { channelVideo ->
+                    val url = channelVideo.channelUrl
+                    if (!url.isNullOrBlank()) {
+                        selectedChannel = ChannelSubscription(
+                            url = url,
+                            name = channelVideo.channelName.ifBlank { "Канал YouTube" },
+                            avatarUrl = channelVideo.channelAvatarUrl
+                        )
+                        selectedVideo = null
+                    }
+                },
+                autoPlayNext = autoPlayNext,
+                onAutoPlayNextChange = ::setAutoPlayNext,
+                onRelatedVideoClick = ::openVideo,
+                inPictureInPictureMode = isInPictureInPictureMode
             )
         } else if (selectedChannel != null) {
             val channel = selectedChannel!!
@@ -216,6 +319,10 @@ private fun YunoApp() {
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             modifier = Modifier.weight(1f),
+                            recentQueries = recentSearches,
+                            onRecentQueryClick = { searchQuery = it },
+                            onClearRecentQueries = ::clearRecentSearches,
+                            onSearchSucceeded = ::recordSearch,
                             onVideoClick = ::openVideo,
                             isSaved = { video -> saved.any { it.id == video.id } },
                             onToggleSaved = ::toggleSaved,
@@ -243,6 +350,8 @@ private fun YunoApp() {
                         YunoDestination.VPN -> YunoVpnScreen(
                             store = proxyConfigStore,
                             routingStore = vpnRoutingStore,
+                            initialImportText = pendingVpnImportText,
+                            onInitialImportConsumed = { pendingVpnImportText = null },
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.PROFILE -> YunoLibraryScreen(
@@ -265,6 +374,41 @@ private fun YunoApp() {
             }
         }
     }
+}
+
+private fun extractSharedText(intent: Intent?): String? = when (intent?.action) {
+    Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+    Intent.ACTION_VIEW -> intent.dataString
+    else -> null
+}
+
+private fun extractVpnImportText(intent: Intent?): String? {
+    val rawText = extractSharedText(intent)?.trim()?.takeIf { it.isNotBlank() } ?: return null
+    if (extractYouTubeUrl(intent) != null) return null
+    val firstDataLine = rawText.lineSequence()
+        .map(String::trim)
+        .firstOrNull { it.isNotBlank() && !it.startsWith("#") }
+        ?: return null
+    val isShareLink = listOf(
+        "vless://", "vmess://", "ss://", "socks://", "socks5://",
+        "trojan://", "hysteria2://", "hy2://", "happ://", "wireguard://"
+    ).any { firstDataLine.startsWith(it, ignoreCase = true) }
+    val isJson = rawText.startsWith("{") || rawText.startsWith("[")
+    val isHttpsSubscription = firstDataLine.startsWith("https://", ignoreCase = true)
+    val isBase64Subscription = !rawText.contains(Regex("\\s")) &&
+        rawText.length >= 40 &&
+        rawText.matches(Regex("[A-Za-z0-9+/_=-]+"))
+    return rawText.takeIf { isShareLink || isJson || isHttpsSubscription || isBase64Subscription }
+}
+
+private fun extractYouTubeUrl(intent: Intent?): String? {
+    if (intent == null) return null
+    val rawText = extractSharedText(intent) ?: return null
+    val match = Regex(
+        """(?i)(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/[^\s<>"']+"""
+    ).find(rawText) ?: return null
+    return match.value.trimEnd('.', ',', ';', ':', ')', ']', '}')
+        .takeIf { it.isNotBlank() }
 }
 
 @androidx.compose.runtime.Composable

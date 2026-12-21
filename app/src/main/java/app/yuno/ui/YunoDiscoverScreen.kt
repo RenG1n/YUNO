@@ -41,6 +41,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
+import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.launch
 
@@ -71,7 +72,7 @@ fun YunoDiscoverScreen(
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
-    var nextPageToken by remember { mutableStateOf<String?>(null) }
+    var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
@@ -80,11 +81,11 @@ fun YunoDiscoverScreen(
         loadingMore = false
         error = null
         videos = emptyList()
-        nextPageToken = null
+        nextPageCursor = null
         when (val result = YunoVideoSource.search(discoverCategories[selected].query)) {
             is VideoSourceResult.Success -> {
                 videos = result.value.videos
-                nextPageToken = result.value.nextPageToken
+                nextPageCursor = result.value.nextPageCursor
             }
             is VideoSourceResult.Failure -> error = result.message
         }
@@ -169,13 +170,13 @@ fun YunoDiscoverScreen(
                 )
             }
         }
-        if (!loading && error == null && videos.isNotEmpty() && nextPageToken != null) {
+        if (!loading && error == null && videos.isNotEmpty() && nextPageCursor != null) {
             item {
                 Button(
                     onClick = {
                         val requestedCategory = selected
                         val categoryQuery = discoverCategories[requestedCategory].query
-                        val token = nextPageToken ?: return@Button
+                        val token = nextPageCursor ?: return@Button
                         scope.launch {
                             loadingMore = true
                             when (val result = YunoVideoSource.search(categoryQuery, token)) {
@@ -183,7 +184,7 @@ fun YunoDiscoverScreen(
                                     if (selected == requestedCategory) {
                                         val known = videos.mapTo(mutableSetOf()) { it.id }
                                         videos = videos + result.value.videos.filter { known.add(it.id) }
-                                        nextPageToken = result.value.nextPageToken
+                                        nextPageCursor = result.value.nextPageCursor
                                     }
                                 }
                                 is VideoSourceResult.Failure -> {

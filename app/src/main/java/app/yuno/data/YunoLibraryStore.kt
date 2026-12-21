@@ -36,13 +36,13 @@ class YunoLibraryStore(context: Context) {
 
     @Synchronized
     fun saveWatchProgress(videoId: String, positionMs: Long, durationMs: Long) {
-        if (videoId.isBlank() || positionMs < 0L) return
+        // Live streams have no stable duration and should not create resume points.
+        if (videoId.isBlank() || positionMs < 0L || durationMs <= 0L) return
         val raw = preferences.getString(KEY_PROGRESS, null)
         val root = runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
 
         val isNearlyComplete = durationMs > 0L &&
-            (positionMs >= (durationMs - COMPLETION_TAIL_MS).coerceAtLeast(0L) ||
-                positionMs.toDouble() / durationMs.toDouble() >= COMPLETION_RATIO)
+            positionMs.toDouble() / durationMs.toDouble() >= COMPLETION_RATIO
         if (isNearlyComplete) {
             root.remove(videoId)
             preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
@@ -94,6 +94,15 @@ class YunoLibraryStore(context: Context) {
     }
 
     @Synchronized
+    fun updateVideoMetadata(video: Video) {
+        if (video.id.isBlank()) return
+        val updatedHistory = history().map { existing -> if (existing.id == video.id) video else existing }
+        val updatedSaved = saved().map { existing -> if (existing.id == video.id) video else existing }
+        writeVideos(KEY_HISTORY, updatedHistory)
+        writeVideos(KEY_SAVED, updatedSaved)
+    }
+
+    @Synchronized
     fun removeHistory(videoId: String) {
         writeVideos(KEY_HISTORY, history().filterNot { it.id == videoId })
     }
@@ -122,7 +131,14 @@ class YunoLibraryStore(context: Context) {
                             durationSeconds = item.takeLongOrNull("duration"),
                             viewCount = item.takeLongOrNull("views"),
                             channelUrl = item.optString("channelUrl").takeIf { it.isNotBlank() },
-                            channelAvatarUrl = item.optString("channelAvatar").takeIf { it.isNotBlank() }
+                            channelAvatarUrl = item.optString("channelAvatar").takeIf { it.isNotBlank() },
+                            uploadTimestampMs = item.takeLongOrNull("uploadTimestampMs"),
+                            uploadDateText = item.optString("uploadDateText").takeIf { it.isNotBlank() },
+                            isShortForm = item.optBoolean("isShortForm", false),
+                            description = item.optString("description").takeIf { it.isNotBlank() },
+                            likeCount = item.takeLongOrNull("likeCount"),
+                            uploaderSubscriberCount = item.takeLongOrNull("uploaderSubscriberCount"),
+                            uploaderVerified = item.optBoolean("uploaderVerified", false)
                         )
                     )
                 }
@@ -143,6 +159,13 @@ class YunoLibraryStore(context: Context) {
                     .put("views", video.viewCount ?: JSONObject.NULL)
                     .put("channelUrl", video.channelUrl.orEmpty())
                     .put("channelAvatar", video.channelAvatarUrl.orEmpty())
+                    .put("uploadTimestampMs", video.uploadTimestampMs ?: JSONObject.NULL)
+                    .put("uploadDateText", video.uploadDateText.orEmpty())
+                    .put("isShortForm", video.isShortForm)
+                    .put("description", video.description.orEmpty())
+                    .put("likeCount", video.likeCount ?: JSONObject.NULL)
+                    .put("uploaderSubscriberCount", video.uploaderSubscriberCount ?: JSONObject.NULL)
+                    .put("uploaderVerified", video.uploaderVerified)
             )
         }
         preferences.edit().putString(key, array.toString()).apply()
@@ -159,7 +182,6 @@ class YunoLibraryStore(context: Context) {
         const val MAX_SAVED = 250
         const val MAX_PROGRESS_ITEMS = 100
         const val MIN_RESUME_POSITION_MS = 5_000L
-        const val COMPLETION_TAIL_MS = 15_000L
         const val COMPLETION_RATIO = 0.95
     }
 }
