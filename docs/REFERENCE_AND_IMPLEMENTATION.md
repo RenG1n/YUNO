@@ -1,0 +1,29 @@
+# Reference-based implementation
+
+YUNO is implemented independently. Reference applications are used to understand user-facing behavior and interaction patterns, not as a source of copied code, compiled classes, resources, or bundled binaries.
+
+## What we inspect
+
+- Information architecture: destinations, navigation hierarchy, and screen transitions.
+- Interaction behavior: search entry, feed filters, player controls, settings, and account states.
+- Visual language: spacing, typography, component hierarchy, motion, and accessibility.
+- Runtime behavior: loading, empty, offline, permission, and error states.
+
+## How we implement
+
+1. Record the observable behavior and the user problem it solves.
+2. Design a YUNO-native interaction and visual system.
+3. Implement it with original Kotlin and Jetpack Compose components.
+4. Add tests for state transitions and error handling where practical.
+5. Compare the result against the intended behavior and improve usability and performance.
+
+## Integrity rules
+
+- Do not copy source code, DEX contents, proprietary resources, or compiled libraries from reference APKs.
+- Do not present placeholder content as real YouTube results.
+- Keep third-party dependencies and their licenses documented separately.
+- Verify that every data source, authentication flow, and protocol is technically supported before promising compatibility.
+
+## Current implementation boundary
+
+The current app is a UI foundation only. Real video discovery, playback, account support, and VPN routing must be implemented as separate, testable modules.
