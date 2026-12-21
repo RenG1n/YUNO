@@ -125,7 +125,7 @@ private fun YunoApp() {
             Scaffold(
                 containerColor = YunoBackground,
                 bottomBar = {
-                    if (destination != YunoDestination.SEARCH) {
+                    if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
                         NavigationBar(containerColor = YunoSurface) {
                             val items = listOf(
                                 YunoDestination.HOME to Icons.Filled.Home,
@@ -153,7 +153,7 @@ private fun YunoApp() {
                 }
             ) { innerPadding ->
                 Column(Modifier.fillMaxSize().padding(innerPadding)) {
-                    if (destination != YunoDestination.SEARCH) {
+                    if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
                         YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
                     }
                     when (destination) {
