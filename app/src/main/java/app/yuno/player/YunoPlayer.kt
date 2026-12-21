@@ -4,6 +4,7 @@
 package app.yuno.player
 
 import android.net.Uri
+import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -56,33 +57,72 @@ fun YunoPlayer(
 ) {
     val context = LocalContext.current
     val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    var audioLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var textLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
+
     val player = remember(context, streamUrl, trackSelector) {
-        ExoPlayer.Builder(context)
-            .setTrackSelector(trackSelector)
-            .build()
-            .apply {
-                repeatMode = Player.REPEAT_MODE_OFF
-                playWhenReady = true
-                if (!streamUrl.isNullOrBlank()) {
-                    setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
-                    prepare()
-                }
-                addListener(object : Player.Listener {
-                    override fun onPlayerError(error: PlaybackException) {
-                        onPlaybackError(error.localizedMessage ?: "Не удалось воспроизвести видео")
-                    }
-                })
+        ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply {
+            repeatMode = Player.REPEAT_MODE_OFF
+            playWhenReady = true
+            if (!streamUrl.isNullOrBlank()) {
+                setMediaItem(MediaItem.fromUri(Uri.parse(streamUrl)))
+                prepare()
             }
+            addListener(object : Player.Listener {
+                override fun onPlayerError(error: PlaybackException) {
+                    onPlaybackError(error.localizedMessage ?: "Не удалось воспроизвести видео")
+                }
+
+                override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                    audioLanguages = tracks.groups
+                        .filter { it.type == C.TRACK_TYPE_AUDIO }
+                        .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
+                        .distinct()
+                    textLanguages = tracks.groups
+                        .filter { it.type == C.TRACK_TYPE_TEXT }
+                        .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
+                        .distinct()
+                }
+            })
+        }
     }
 
     var speed by remember(player) { mutableFloatStateOf(1f) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
+    var audioMenuExpanded by remember { mutableStateOf(false) }
+    var textMenuExpanded by remember { mutableStateOf(false) }
     var subtitlesEnabled by remember(player) { mutableStateOf(true) }
     var selectedQuality by remember(player) { mutableStateOf<Int?>(null) }
+    var fullscreen by remember(player) { mutableStateOf(false) }
 
     DisposableEffect(player) {
         onDispose { player.release() }
+    }
+
+    if (fullscreen && !streamUrl.isNullOrBlank()) {
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    PlayerView(viewContext).apply {
+                        this.player = player
+                        keepScreenOn = true
+                        useController = true
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        setControllerShowTimeoutMs(3_500)
+                        setControllerHideOnTouch(true)
+                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    }
+                },
+                update = { it.player = player }
+            )
+            TextButton(
+                onClick = { fullscreen = false },
+                modifier = Modifier.align(Alignment.TopEnd).padding(12.dp)
+            ) { Text("Выйти из полного экрана", color = Color.White) }
+        }
+        return
     }
 
     Column(
@@ -127,6 +167,10 @@ fun YunoPlayer(
                     },
                     update = { it.player = player }
                 )
+                TextButton(
+                    onClick = { fullscreen = true },
+                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp)
+                ) { Text("⛶", color = Color.White) }
             }
         }
 
@@ -144,10 +188,7 @@ fun YunoPlayer(
                     TextButton(onClick = { speedMenuExpanded = true }) {
                         Text("Скорость · ${speed}×", color = YunoVisual.Text)
                     }
-                    DropdownMenu(
-                        expanded = speedMenuExpanded,
-                        onDismissRequest = { speedMenuExpanded = false }
-                    ) {
+                    DropdownMenu(expanded = speedMenuExpanded, onDismissRequest = { speedMenuExpanded = false }) {
                         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
                             DropdownMenuItem(
                                 text = { Text(if (value == 1f) "Обычная · 1×" else "${value}×") },
@@ -169,15 +210,9 @@ fun YunoPlayer(
             ) {
                 Box {
                     TextButton(onClick = { qualityMenuExpanded = true }) {
-                        Text(
-                            selectedQuality?.let { "Качество · до ${it}p" } ?: "Качество · Авто",
-                            color = YunoVisual.Text
-                        )
+                        Text(selectedQuality?.let { "Качество · до ${it}p" } ?: "Качество · Авто", color = YunoVisual.Text)
                     }
-                    DropdownMenu(
-                        expanded = qualityMenuExpanded,
-                        onDismissRequest = { qualityMenuExpanded = false }
-                    ) {
+                    DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text("Автоматически") },
                             onClick = {
@@ -206,29 +241,80 @@ fun YunoPlayer(
                         }
                     }
                 }
-
-                TextButton(
-                    onClick = {
-                        subtitlesEnabled = !subtitlesEnabled
-                        player.trackSelectionParameters =
-                            player.trackSelectionParameters.buildUpon()
-                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, !subtitlesEnabled)
-                                .build()
+                Box {
+                    TextButton(onClick = { audioMenuExpanded = true }) {
+                        Text("Аудио", color = YunoVisual.Text)
                     }
-                ) {
-                    Text(
-                        if (subtitlesEnabled) "Субтитры · Вкл." else "Субтитры · Выкл.",
-                        color = if (subtitlesEnabled) YunoVisual.Accent else YunoVisual.Muted
-                    )
+                    DropdownMenu(expanded = audioMenuExpanded, onDismissRequest = { audioMenuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Автоматически") },
+                            onClick = {
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setPreferredAudioLanguage(null).build()
+                                audioMenuExpanded = false
+                            }
+                        )
+                        audioLanguages.forEach { language ->
+                            DropdownMenuItem(
+                                text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
+                                onClick = {
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setPreferredAudioLanguage(language).build()
+                                    audioMenuExpanded = false
+                                }
+                            )
+                        }
+                        if (audioLanguages.isEmpty()) {
+                            DropdownMenuItem(text = { Text("Нет доступных вариантов") }, onClick = { audioMenuExpanded = false })
+                        }
+                    }
                 }
             }
 
-            Text(
-                text = title,
-                modifier = Modifier.padding(top = 5.dp),
-                style = MaterialTheme.typography.titleLarge,
-                color = YunoVisual.Text
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Box {
+                    TextButton(onClick = { textMenuExpanded = true }) {
+                        Text(if (subtitlesEnabled) "Субтитры · Вкл." else "Субтитры · Выкл.", color = if (subtitlesEnabled) YunoVisual.Accent else YunoVisual.Muted)
+                    }
+                    DropdownMenu(expanded = textMenuExpanded, onDismissRequest = { textMenuExpanded = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Выключить") },
+                            onClick = {
+                                subtitlesEnabled = false
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                                textMenuExpanded = false
+                            }
+                        )
+                        textLanguages.forEach { language ->
+                            DropdownMenuItem(
+                                text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
+                                onClick = {
+                                    subtitlesEnabled = true
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                        .setPreferredTextLanguage(language).build()
+                                    textMenuExpanded = false
+                                }
+                            )
+                        }
+                        if (textLanguages.isEmpty()) {
+                            DropdownMenuItem(text = { Text("Нет доступных дорожек") }, onClick = { textMenuExpanded = false })
+                        }
+                    }
+                }
+                Text(
+                    text = title,
+                    modifier = Modifier.weight(1f).padding(start = 8.dp),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = YunoVisual.Text,
+                    maxLines = 2
+                )
+            }
         }
     }
 }
