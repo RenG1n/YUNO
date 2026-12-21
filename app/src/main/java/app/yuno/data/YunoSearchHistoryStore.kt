@@ -31,7 +31,7 @@ class YunoSearchHistoryStore(context: Context) {
         val updated = (listOf(query) + all().filterNot { it.equals(query, ignoreCase = true) })
             .take(MAX_QUERIES)
         val array = JSONArray()
-        updated.forEach(array::put)
+        updated.forEach { array.put(it) }
         preferences.edit().putString(KEY_QUERIES, array.toString()).apply()
     }
 
@@ -39,7 +39,7 @@ class YunoSearchHistoryStore(context: Context) {
     fun remove(query: String) {
         val updated = all().filterNot { it.equals(query, ignoreCase = true) }
         val array = JSONArray()
-        updated.forEach(array::put)
+        updated.forEach { array.put(it) }
         preferences.edit().putString(KEY_QUERIES, array.toString()).apply()
     }
 

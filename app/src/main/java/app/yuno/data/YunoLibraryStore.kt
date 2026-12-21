@@ -36,7 +36,8 @@ class YunoLibraryStore(context: Context) {
 
     @Synchronized
     fun saveWatchProgress(videoId: String, positionMs: Long, durationMs: Long) {
-        if (videoId.isBlank() || positionMs < 0L) return
+        // Live streams have no stable duration and should not create resume points.
+        if (videoId.isBlank() || positionMs < 0L || durationMs <= 0L) return
         val raw = preferences.getString(KEY_PROGRESS, null)
         val root = runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
 
