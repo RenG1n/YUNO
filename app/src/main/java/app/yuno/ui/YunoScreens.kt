@@ -230,6 +230,18 @@ fun YunoSearchScreen(
                         error = result.message
                     }
                 }
+            } else if (extractYouTubeVideoId(query) != null) {
+                val videoId = extractYouTubeVideoId(query).orEmpty()
+                when (val result = YunoVideoSource.resolveStream(videoId)) {
+                    is VideoSourceResult.Success -> {
+                        onQueryChange("")
+                        onVideoClick(result.value)
+                    }
+                    is VideoSourceResult.Failure -> {
+                        videos = emptyList()
+                        error = result.message
+                    }
+                }
             } else when (val result = YunoVideoSource.search(query)) {
                 is VideoSourceResult.Success -> {
                     videos = result.value.videos
@@ -259,7 +271,7 @@ fun YunoSearchScreen(
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
             shape = RoundedCornerShape(16.dp),
-            placeholder = { Text("Видео, каналы и темы") }
+            placeholder = { Text("Видео, каналы, ссылки и темы") }
         )
         Spacer(Modifier.height(16.dp))
         when {
@@ -644,12 +656,39 @@ fun YunoEmptyScreen(
     }
 }
 
+private fun normalizedYouTubeUri(value: String): android.net.Uri? {
+    val trimmed = value.trim()
+    val candidate = if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
+        trimmed
+    } else {
+        "https://$trimmed"
+    }
+    return runCatching { android.net.Uri.parse(candidate) }.getOrNull()
+}
+
 private fun isYouTubePlaylistUrl(value: String): Boolean {
-    val uri = runCatching { android.net.Uri.parse(value.trim()) }.getOrNull() ?: return false
+    val uri = normalizedYouTubeUri(value) ?: return false
     val host = uri.host?.lowercase() ?: return false
     val validHost = host == "youtube.com" || host == "www.youtube.com" ||
         host == "m.youtube.com" || host == "music.youtube.com"
-    return validHost && !uri.getQueryParameter("list").isNullOrBlank()
+    val hasPlaylistId = !uri.getQueryParameter("list").isNullOrBlank()
+    return validHost && hasPlaylistId && uri.getQueryParameter("v").isNullOrBlank() &&
+        uri.path?.trimEnd('/') == "/playlist"
+}
+
+private fun extractYouTubeVideoId(value: String): String? {
+    val uri = normalizedYouTubeUri(value) ?: return null
+    val host = uri.host?.lowercase() ?: return null
+    val isYouTubeHost = host == "youtube.com" || host == "www.youtube.com" ||
+        host == "m.youtube.com" || host == "music.youtube.com"
+    val candidate = when {
+        host == "youtu.be" -> uri.pathSegments.firstOrNull()
+        isYouTubeHost && uri.path == "/watch" -> uri.getQueryParameter("v")
+        isYouTubeHost && uri.pathSegments.size >= 2 &&
+            uri.pathSegments.first() in setOf("shorts", "live", "embed") -> uri.pathSegments[1]
+        else -> null
+    } ?: return null
+    return candidate.takeIf { it.matches(Regex("[A-Za-z0-9_-]{6,20}")) }
 }
 
 private fun formatPlaybackPosition(positionMs: Long): String {
