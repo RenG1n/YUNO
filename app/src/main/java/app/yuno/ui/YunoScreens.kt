@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -122,7 +124,9 @@ fun YunoSearchScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     modifier: Modifier = Modifier,
-    onVideoClick: (Video) -> Unit
+    onVideoClick: (Video) -> Unit,
+    isSaved: (Video) -> Boolean,
+    onToggleSaved: (Video) -> Unit
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
@@ -185,7 +189,7 @@ fun YunoSearchScreen(
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(videos, key = { it.id }) { video ->
-                    VideoResultCard(video = video, onClick = { onVideoClick(video) })
+                    VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) })
                 }
                 if (nextPageToken != null) {
                     item {
@@ -230,7 +234,7 @@ fun YunoSearchScreen(
 }
 
 @Composable
-private fun VideoResultCard(video: Video, onClick: () -> Unit) {
+private fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
             .background(CardSurface).clickable(onClick = onClick).padding(10.dp),
@@ -265,6 +269,13 @@ private fun VideoResultCard(video: Video, onClick: () -> Unit) {
                 Spacer(Modifier.height(3.dp))
                 Text(details, color = MutedText, style = MaterialTheme.typography.labelSmall)
             }
+        }
+        IconButton(onClick = onToggleSaved) {
+            Icon(
+                if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео",
+                tint = if (saved) YunoAccent else MutedText
+            )
         }
     }
 }
