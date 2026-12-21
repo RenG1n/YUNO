@@ -3,6 +3,7 @@
 
 package app.yuno
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -85,10 +86,25 @@ private enum class YunoDestination(val label: String) {
 class MainActivity : ComponentActivity() {
     var isInPipMode by mutableStateOf(false)
         private set
+    var pendingSharedUrl by mutableStateOf<String?>(null)
+        private set
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { YunoApp(isInPictureInPictureMode = isInPipMode) }
+        pendingSharedUrl = extractYouTubeUrl(intent)
+        setContent {
+            YunoApp(
+                isInPictureInPictureMode = isInPipMode,
+                sharedUrl = pendingSharedUrl,
+                onSharedUrlConsumed = { pendingSharedUrl = null }
+            )
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        pendingSharedUrl = extractYouTubeUrl(intent)
     }
 
     override fun onPictureInPictureModeChanged(
@@ -101,7 +117,11 @@ class MainActivity : ComponentActivity() {
 }
 
 @androidx.compose.runtime.Composable
-private fun YunoApp(isInPictureInPictureMode: Boolean) {
+private fun YunoApp(
+    isInPictureInPictureMode: Boolean,
+    sharedUrl: String?,
+    onSharedUrlConsumed: () -> Unit
+) {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val searchHistoryStore = remember(context) { YunoSearchHistoryStore(context) }
@@ -118,6 +138,14 @@ private fun YunoApp(isInPictureInPictureMode: Boolean) {
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(sharedUrl) {
+        sharedUrl?.takeIf { it.isNotBlank() }?.let { url ->
+            searchQuery = url
+            destination = YunoDestination.SEARCH
+            onSharedUrlConsumed()
+        }
+    }
 
     fun recordVideo(video: Video) {
         libraryStore.addToHistory(video)
@@ -323,6 +351,20 @@ private fun YunoApp(isInPictureInPictureMode: Boolean) {
             }
         }
     }
+}
+
+private fun extractYouTubeUrl(intent: Intent?): String? {
+    if (intent == null) return null
+    val rawText = when (intent.action) {
+        Intent.ACTION_SEND -> intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+        Intent.ACTION_VIEW -> intent.dataString
+        else -> null
+    } ?: return null
+    val match = Regex(
+        """(?i)(?:https?://)?(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)/[^\s<>"']+"""
+    ).find(rawText) ?: return null
+    return match.value.trimEnd('.', ',', ';', ':', ')', ']', '}')
+        .takeIf { it.isNotBlank() }
 }
 
 @androidx.compose.runtime.Composable
