@@ -176,10 +176,7 @@ private fun YunoApp() {
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
                             onSubscribe = ::toggleSubscription
                         )
-                        YunoDestination.SHORTS -> YunoShortsScreen(
-                            modifier = Modifier.weight(1f),
-                            onVideoOpened = ::openVideo
-                        )
+                        YunoDestination.SHORTS -> YunoShortsScreen(modifier = Modifier.weight(1f))
                         YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
                             subscriptions = subscriptions,
                             onUnsubscribe = { channel ->
