@@ -27,7 +27,7 @@ jobs:
         uses: actions/setup-go@v5
         with:
           go-version: '1.27.0'
-          cache-dependency-path: xraybridge/go.sum
+          cache-dependency-path: xraybridge/go.mod
       - name: Configure Android SDK
         run: |
           SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"

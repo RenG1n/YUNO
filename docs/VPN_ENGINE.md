@@ -1,6 +1,6 @@
 # YUNO VPN engine integration
 
-YUNO pins Xray-core **v26.11.9** as a separate Go module dependency and builds an Android AAR with gomobile in CI.
+YUNO pins the Xray-core `v26.11.9` source tag by its immutable commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9` (Go pseudo-version `v0.0.0-20261109052709-676eaf66f8f0`) as a separate Go module dependency and builds an Android AAR with gomobile in CI.
 
 ## Runtime bridge
 
