@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 YUNO contributors
+
 package app.yuno
 
 import android.os.Bundle
