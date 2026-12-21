@@ -26,4 +26,6 @@ YUNO is implemented independently. Reference applications are used to understand
 
 ## Current implementation boundary
 
-The current app is a UI foundation only. Real video discovery, playback, account support, and VPN routing must be implemented as separate, testable modules.
+The current project includes public-content search, video playback, local library, local subscriptions, channel pages, category-based discovery and a search-backed Shorts-like feed. These are independent client-side implementations, not replacements for YouTube's private APIs or recommendation algorithms.
+
+Google account integration, cloud subscription synchronization, VPN routing and Happ-compatible configuration import remain separate future subsystems. Each must be evaluated for API, protocol, platform and licensing compatibility before implementation.
