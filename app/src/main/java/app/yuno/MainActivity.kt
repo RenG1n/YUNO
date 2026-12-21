@@ -133,7 +133,13 @@ private fun YunoApp() {
                         YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
                     }
                     when (destination) {
-                        YunoDestination.HOME -> YunoHomeScreen(Modifier.weight(1f))
+                        YunoDestination.HOME -> YunoHomeScreen(
+                            history = history,
+                            modifier = Modifier.weight(1f),
+                            onVideoClick = ::openVideo,
+                            isSaved = { video -> saved.any { it.id == video.id } },
+                            onToggleSaved = ::toggleSaved
+                        )
                         YunoDestination.SEARCH -> YunoSearchScreen(
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
