@@ -29,12 +29,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import android.app.Activity
 import android.content.Intent
+import android.net.VpnService
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,6 +53,9 @@ import app.yuno.vpn.ProxyConfig
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingMode
 import app.yuno.vpn.VpnRoutingStore
+import app.yuno.vpn.XrayConfigBuilder
+import app.yuno.vpn.YunoVpnService
+import androidx.core.content.ContextCompat
 import app.yuno.vpn.HappSubscriptionImporter
 import kotlinx.coroutines.launch
 
@@ -79,13 +87,93 @@ fun YunoVpnScreen(
     var error by remember { mutableStateOf(false) }
     var selectedForDelete by remember { mutableStateOf<ProxyConfig?>(null) }
     var importing by remember { mutableStateOf(false) }
+    var selectedConfigId by remember(store) { mutableStateOf<String?>(configs.firstOrNull()?.id) }
+    var pendingConfigJson by remember { mutableStateOf<String?>(null) }
+    var pendingPackages by remember { mutableStateOf<List<String>>(emptyList()) }
+    var connected by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val vpnPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val json = pendingConfigJson
+            if (!json.isNullOrBlank()) {
+                val serviceIntent = Intent(context, YunoVpnService::class.java).apply {
+                    action = YunoVpnService.ACTION_START
+                    putExtra(YunoVpnService.EXTRA_CONFIG_JSON, json)
+                    putStringArrayListExtra(
+                        YunoVpnService.EXTRA_ALLOWED_PACKAGES,
+                        ArrayList(pendingPackages)
+                    )
+                }
+                ContextCompat.startForegroundService(context, serviceIntent)
+                connected = true
+                message = "Запрос на подключение отправлен. Проверяй статус в системной VPN-строке."
+                error = false
+            }
+        } else {
+            message = "Разрешение Android на VPN не получено."
+            error = true
+        }
+        pendingConfigJson = null
+    }
+
+    fun connectSelected() {
+        val config = configs.firstOrNull { it.id == selectedConfigId }
+        if (config == null) {
+            message = "Сначала выбери сохранённый сервер."
+            error = true
+            return
+        }
+        if (routingMode == VpnRoutingMode.YUNO_ONLY) {
+            message = "Режим «Только YUNO» пока недоступен: Android не направляет трафик VPN-приложения в его собственный VpnService. Сейчас доступна маршрутизация выбранных сторонних приложений."
+            error = true
+            return
+        }
+        val packages = selectedPackages.filter { it != context.packageName }
+        if (packages.isEmpty()) {
+            message = "Выбери хотя бы одно стороннее приложение для VPN."
+            error = true
+            return
+        }
+        try {
+            pendingConfigJson = XrayConfigBuilder.build(config)
+            pendingPackages = packages
+            val prepareIntent = VpnService.prepare(context)
+            if (prepareIntent == null) {
+                val serviceIntent = Intent(context, YunoVpnService::class.java).apply {
+                    action = YunoVpnService.ACTION_START
+                    putExtra(YunoVpnService.EXTRA_CONFIG_JSON, pendingConfigJson)
+                    putStringArrayListExtra(YunoVpnService.EXTRA_ALLOWED_PACKAGES, ArrayList(packages))
+                }
+                ContextCompat.startForegroundService(context, serviceIntent)
+                connected = true
+                message = "Запрос на подключение отправлен."
+                error = false
+                pendingConfigJson = null
+            } else {
+                vpnPermissionLauncher.launch(prepareIntent)
+            }
+        } catch (failure: Exception) {
+            message = failure.message ?: "Не удалось подготовить конфигурацию Xray."
+            error = true
+            pendingConfigJson = null
+        }
+    }
+
+    fun disconnect() {
+        context.startService(Intent(context, YunoVpnService::class.java).setAction(YunoVpnService.ACTION_STOP))
+        connected = false
+        message = "Команда отключения отправлена."
+        error = false
+    }
 
     fun applyImport(result: ConfigImportResult) {
         when (result) {
             is ConfigImportResult.Success -> {
                 val total = store.saveImported(result.configs)
                 configs = store.all()
+                selectedConfigId = result.configs.firstOrNull()?.id ?: selectedConfigId
                 sourceText = ""
                 message = "Импортировано конфигураций: ${result.configs.size}. Всего сохранено: $total."
                 error = false
@@ -182,7 +270,19 @@ fun YunoVpnScreen(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text("Состояние VPN", fontWeight = FontWeight.SemiBold)
-                Text("Xray-core уже включён в сборку. Подключение станет доступно после завершения Android VpnService и генератора конфигураций.", color = YunoVisual.Muted)
+                Text(
+                    if (connected) "Команда подключения отправлена" else "Отключено",
+                    color = if (connected) YunoVisual.Accent else YunoVisual.Muted
+                )
+                Text("Работает через Xray-core и Android VpnService. Для первого подключения Android запросит системное разрешение.", color = YunoVisual.Muted)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = ::connectSelected, enabled = !connected && configs.isNotEmpty()) {
+                        Text("Подключить")
+                    }
+                    TextButton(onClick = ::disconnect, enabled = connected) {
+                        Text("Отключить")
+                    }
+                }
             }
         }
         item {
@@ -264,11 +364,17 @@ fun YunoVpnScreen(
                     Column(Modifier.weight(1f)) {
                         Text(config.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
                         Text(
+                            if (selectedConfigId == config.id) "Выбран для подключения" else "Нажми «Выбрать»",
+                            color = if (selectedConfigId == config.id) YunoVisual.Accent else YunoVisual.Muted,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                        Text(
                             "${config.protocol.name} · ${config.server}:${config.port}",
                             color = YunoVisual.Muted,
                             style = MaterialTheme.typography.labelSmall
                         )
                     }
+                    TextButton(onClick = { selectedConfigId = config.id }) { Text("Выбрать") }
                     IconButton(onClick = { selectedForDelete = config }) {
                         Icon(Icons.Filled.DeleteOutline, contentDescription = "Удалить", tint = YunoVisual.Muted)
                     }
@@ -285,6 +391,7 @@ fun YunoVpnScreen(
             confirmButton = {
                 TextButton(onClick = {
                     store.remove(config.id)
+                    if (selectedConfigId == config.id) selectedConfigId = null
                     configs = store.all()
                     selectedForDelete = null
                 }) { Text("Удалить") }
