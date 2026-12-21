@@ -15,8 +15,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.border
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
@@ -61,6 +68,9 @@ fun YunoPlayer(
         }
     }
 
+    var speed by remember(player) { mutableFloatStateOf(1f) }
+    var speedMenuExpanded by remember { mutableStateOf(false) }
+
     DisposableEffect(player) {
         onDispose { player.release() }
     }
@@ -94,6 +104,7 @@ fun YunoPlayer(
                     factory = { viewContext ->
                         PlayerView(viewContext).apply {
                             this.player = player
+                            keepScreenOn = true
                             useController = true
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                             setControllerShowTimeoutMs(3_500)
@@ -109,7 +120,33 @@ fun YunoPlayer(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)
                 .yunoGlass(RoundedCornerShape(16.dp)).padding(16.dp)
         ) {
-            Text("СЕЙЧАС СМОТРИШЬ", color = YunoVisual.Accent, style = MaterialTheme.typography.labelSmall)
+            androidx.compose.foundation.layout.Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text("СЕЙЧАС СМОТРИШЬ", color = YunoVisual.Accent, style = MaterialTheme.typography.labelSmall)
+                Box {
+                    TextButton(onClick = { speedMenuExpanded = true }) {
+                        Text("Скорость · ${speed}×", color = YunoVisual.Text)
+                    }
+                    DropdownMenu(
+                        expanded = speedMenuExpanded,
+                        onDismissRequest = { speedMenuExpanded = false }
+                    ) {
+                        listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
+                            DropdownMenuItem(
+                                text = { Text(if (value == 1f) "Обычная · 1×" else "${value}×") },
+                                onClick = {
+                                    speed = value
+                                    player.setPlaybackSpeed(value)
+                                    speedMenuExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+            }
             Text(
                 text = title,
                 modifier = Modifier.padding(top = 5.dp),
