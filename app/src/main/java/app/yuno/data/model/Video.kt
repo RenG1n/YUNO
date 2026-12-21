@@ -1,14 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 // Copyright (C) 2026 YUNO contributors
-
 package app.yuno.data.model
 
-/**
- * Metadata for a video shown by YUNO.
- *
- * streamUrl is optional because discovery providers may return metadata before
- * a playable stream has been resolved.
- */
 data class Video(
     val id: String,
     val title: String,
@@ -16,7 +9,9 @@ data class Video(
     val thumbnailUrl: String?,
     val durationSeconds: Long?,
     val viewCount: Long?,
-    val streamUrl: String? = null
+    val streamUrl: String? = null,
+    val channelUrl: String? = null,
+    val channelAvatarUrl: String? = null
 ) {
     init {
         require(id.isNotBlank()) { "Video id must not be blank" }
@@ -24,10 +19,14 @@ data class Video(
     }
 }
 
-data class VideoSearchPage(
-    val videos: List<Video>,
-    val nextPageToken: String? = null
-)
+data class VideoSearchPage(val videos: List<Video>, val nextPageToken: String? = null)
+
+data class ChannelSubscription(val url: String, val name: String, val avatarUrl: String? = null) {
+    init {
+        require(url.isNotBlank()) { "Channel URL must not be blank" }
+        require(name.isNotBlank()) { "Channel name must not be blank" }
+    }
+}
 
 sealed interface VideoSourceResult<out T> {
     data class Success<T>(val value: T) : VideoSourceResult<T>
