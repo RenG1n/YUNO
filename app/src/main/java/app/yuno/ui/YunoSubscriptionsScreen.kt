@@ -47,8 +47,6 @@ import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 
 @Composable
 fun YunoSubscriptionsScreen(
@@ -68,27 +66,34 @@ fun YunoSubscriptionsScreen(
         errors = emptyList()
         if (subscriptions.isNotEmpty()) {
             loading = true
-            val semaphore = Semaphore(3)
-            val results = coroutineScope {
-                subscriptions.map { channel ->
-                    async {
-                        semaphore.withPermit {
-                            channel to YunoVideoSource.getChannelVideos(channel.url)
-                        }
+            try {
+                // Process small batches instead of creating one coroutine for every
+                // subscribed channel. Network concurrency stays capped at three.
+                val results = mutableListOf<Pair<ChannelSubscription, VideoSourceResult<List<Video>>>>()
+                subscriptions.chunked(3).forEach { batch ->
+                    val batchResults = coroutineScope {
+                        batch.map { channel ->
+                            async {
+                                channel to YunoVideoSource.getChannelVideos(channel.url)
+                            }
+                        }.awaitAll()
                     }
-                }.awaitAll()
-            }
-            val loaded = mutableListOf<Video>()
-            val failed = mutableListOf<String>()
-            results.forEach { (channel, result) ->
-                when (result) {
-                    is VideoSourceResult.Success -> loaded += result.value
-                    is VideoSourceResult.Failure -> failed += "${channel.name}: ${result.message}"
+                    results += batchResults
                 }
+
+                val loaded = mutableListOf<Video>()
+                val failed = mutableListOf<String>()
+                results.forEach { (channel, result) ->
+                    when (result) {
+                        is VideoSourceResult.Success -> loaded += result.value
+                        is VideoSourceResult.Failure -> failed += "${channel.name}: ${result.message}"
+                    }
+                }
+                feed = loaded.distinctBy { it.id }.sortedByDescending { it.viewCount ?: 0L }
+                errors = failed
+            } finally {
+                loading = false
             }
-            feed = loaded.distinctBy { it.id }.sortedByDescending { it.viewCount ?: 0L }
-            errors = failed
-            loading = false
         } else loading = false
     }
 
