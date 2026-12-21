@@ -4,6 +4,7 @@
 package app.yuno.player
 
 import android.net.Uri
+import androidx.activity.compose.BackHandler
 import java.util.Locale
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -53,7 +54,8 @@ fun YunoPlayer(
     streamUrl: String?,
     title: String,
     modifier: Modifier = Modifier,
-    onPlaybackError: (String) -> Unit = {}
+    onPlaybackError: (String) -> Unit = {},
+    onFullscreenChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val trackSelector = remember(context) { DefaultTrackSelector(context) }
@@ -95,6 +97,9 @@ fun YunoPlayer(
     var subtitlesEnabled by remember(player) { mutableStateOf(true) }
     var selectedQuality by remember(player) { mutableStateOf<Int?>(null) }
     var fullscreen by remember(player) { mutableStateOf(false) }
+
+    BackHandler(enabled = fullscreen) { fullscreen = false }
+    androidx.compose.runtime.LaunchedEffect(fullscreen) { onFullscreenChanged(fullscreen) }
 
     DisposableEffect(player) {
         onDispose { player.release() }
