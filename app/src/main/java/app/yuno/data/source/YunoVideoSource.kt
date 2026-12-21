@@ -127,7 +127,7 @@ object YunoVideoSource : VideoSource {
                     ?: throw IllegalStateException("Комментарии для этого видео не поддерживаются.")
                 VideoCommentsPage(
                     comments = info.relatedItems.orEmpty().map(::toComment),
-                    nextPageToken = info.nextPage?.url,
+                    nextPageToken = info.nextPage?.id,
                     totalCount = info.commentsCount.takeIf { it > 0 },
                     commentsDisabled = info.isCommentsDisabled
                 )
@@ -135,11 +135,11 @@ object YunoVideoSource : VideoSource {
                 val page = CommentsInfo.getMoreItems(
                     ServiceList.YouTube,
                     videoUrl,
-                    Page(pageToken)
+                    Page(null, pageToken)
                 )
                 VideoCommentsPage(
                     comments = page.items.map(::toComment),
-                    nextPageToken = page.nextPage?.url
+                    nextPageToken = page.nextPage?.id
                 )
             }
         }.fold(

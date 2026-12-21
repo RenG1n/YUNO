@@ -93,7 +93,7 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
             error != null && comments.isEmpty() -> Text(error.orEmpty(), color = YunoVisual.Muted)
             comments.isEmpty() -> Text("Комментариев пока нет.", color = YunoVisual.Muted)
             else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
