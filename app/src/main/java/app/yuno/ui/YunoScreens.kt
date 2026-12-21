@@ -181,7 +181,11 @@ fun YunoSearchScreen(
     onToggleSaved: (Video) -> Unit,
     isSubscribed: (Video) -> Boolean = { false },
     onSubscribe: (Video) -> Unit = {},
-    onChannelClick: (Video) -> Unit = {}
+    onChannelClick: (Video) -> Unit = {},
+    recentQueries: List<String> = emptyList(),
+    onRecentQueryClick: (String) -> Unit = {},
+    onClearRecentQueries: () -> Unit = {},
+    onSearchSucceeded: (String) -> Unit = {}
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
@@ -207,6 +211,7 @@ fun YunoSearchScreen(
                     videos = result.value.videos
                     nextPageToken = result.value.nextPageToken
                     error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
+                    if (videos.isNotEmpty()) onSearchSucceeded(query.trim())
                 }
                 is VideoSourceResult.Failure -> {
                     videos = emptyList()
@@ -234,7 +239,33 @@ fun YunoSearchScreen(
         )
         Spacer(Modifier.height(16.dp))
         when {
-            query.isBlank() -> Text("Введи название видео, канала или тему.", color = MutedText)
+            query.isBlank() -> {
+                if (recentQueries.isEmpty()) {
+                    Text("Введи название видео, канала или тему.", color = MutedText)
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Недавние запросы", fontWeight = FontWeight.SemiBold)
+                            androidx.compose.material3.TextButton(onClick = onClearRecentQueries) {
+                                Text("Очистить", color = MutedText)
+                            }
+                        }
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(recentQueries, key = { it }) { recent ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = { onRecentQueryClick(recent) },
+                                    label = { Text(recent, maxLines = 1) }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             loading -> Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = YunoAccent)
             }

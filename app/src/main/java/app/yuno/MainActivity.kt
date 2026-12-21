@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
+import app.yuno.data.YunoSearchHistoryStore
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingStore
@@ -90,12 +91,14 @@ class MainActivity : ComponentActivity() {
 private fun YunoApp() {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
+    val searchHistoryStore = remember(context) { YunoSearchHistoryStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
     val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
     val vpnRoutingStore = remember(context) { VpnRoutingStore(context) }
     var subscriptions by remember(subscriptionStore) { mutableStateOf(subscriptionStore.all()) }
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
+    var recentSearches by remember(searchHistoryStore) { mutableStateOf(searchHistoryStore.all()) }
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
@@ -116,6 +119,16 @@ private fun YunoApp() {
         saved = libraryStore.saved()
     }
 
+    fun recordSearch(query: String) {
+        searchHistoryStore.add(query)
+        recentSearches = searchHistoryStore.all()
+    }
+
+    fun clearRecentSearches() {
+        searchHistoryStore.clear()
+        recentSearches = emptyList()
+    }
+
     fun toggleSubscription(video: Video) {
         if (subscriptionStore.contains(video.channelUrl)) {
             video.channelUrl?.let(subscriptionStore::unsubscribe)
@@ -134,12 +147,13 @@ private fun YunoApp() {
         )
     ) {
         if (selectedVideo != null) {
+            val activeVideo = selectedVideo!!
             YunoWatchScreen(
-                video = selectedVideo!!,
+                video = activeVideo,
                 onBack = { selectedVideo = null },
-                resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
+                resumePositionMs = libraryStore.watchProgress(activeVideo.id)?.positionMs ?: 0L,
                 onPlaybackProgress = { positionMs, durationMs ->
-                    libraryStore.saveWatchProgress(selectedVideo!!.id, positionMs, durationMs)
+                    libraryStore.saveWatchProgress(activeVideo.id, positionMs, durationMs)
                 }
             )
         } else if (selectedChannel != null) {
@@ -216,6 +230,10 @@ private fun YunoApp() {
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             modifier = Modifier.weight(1f),
+                            recentQueries = recentSearches,
+                            onRecentQueryClick = { searchQuery = it },
+                            onClearRecentQueries = ::clearRecentSearches,
+                            onSearchSucceeded = ::recordSearch,
                             onVideoClick = ::openVideo,
                             isSaved = { video -> saved.any { it.id == video.id } },
                             onToggleSaved = ::toggleSaved,

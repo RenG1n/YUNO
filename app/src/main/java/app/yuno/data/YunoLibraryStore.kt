@@ -41,8 +41,7 @@ class YunoLibraryStore(context: Context) {
         val root = runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
 
         val isNearlyComplete = durationMs > 0L &&
-            (positionMs >= (durationMs - COMPLETION_TAIL_MS).coerceAtLeast(0L) ||
-                positionMs.toDouble() / durationMs.toDouble() >= COMPLETION_RATIO)
+            positionMs.toDouble() / durationMs.toDouble() >= COMPLETION_RATIO
         if (isNearlyComplete) {
             root.remove(videoId)
             preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
@@ -163,7 +162,6 @@ class YunoLibraryStore(context: Context) {
         const val MAX_SAVED = 250
         const val MAX_PROGRESS_ITEMS = 100
         const val MIN_RESUME_POSITION_MS = 5_000L
-        const val COMPLETION_TAIL_MS = 15_000L
         const val COMPLETION_RATIO = 0.95
     }
 }
