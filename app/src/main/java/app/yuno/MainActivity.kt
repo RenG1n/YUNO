@@ -7,21 +7,35 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
-import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,11 +44,22 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import app.yuno.ui.YunoEmptyScreen
+import app.yuno.ui.YunoHomeScreen
+import app.yuno.ui.YunoSearchScreen
 
 private val YunoRed = Color(0xFFE53950)
 private val YunoPink = Color(0xFFFF557D)
-private val Ink = Color(0xFF111114)
-private val SurfaceDark = Color(0xFF1B1B20)
+private val YunoBackground = Color(0xFF111114)
+private val YunoSurface = Color(0xFF1B1B20)
+
+private enum class YunoDestination(val label: String) {
+    HOME("Главная"),
+    SHORTS("Shorts"),
+    SUBSCRIPTIONS("Подписки"),
+    PROFILE("Вы"),
+    SEARCH("Поиск")
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -43,110 +68,105 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@Composable
+@androidx.compose.runtime.Composable
 private fun YunoApp() {
-    var selected by remember { mutableStateOf("Главная") }
-    var query by remember { mutableStateOf("") }
-    MaterialTheme(colorScheme = darkColorScheme(
-        primary = YunoRed, secondary = YunoPink, background = Ink, surface = SurfaceDark
-    )) {
+    var destination by remember { mutableStateOf(YunoDestination.HOME) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = YunoRed,
+            secondary = YunoPink,
+            background = YunoBackground,
+            surface = YunoSurface
+        )
+    ) {
         Scaffold(
-            containerColor = Ink,
+            containerColor = YunoBackground,
             bottomBar = {
-                NavigationBar(containerColor = SurfaceDark) {
-                    val destinations = listOf(
-                        Triple("Главная", Icons.Filled.Home, "Главная"),
-                        Triple("Shorts", Icons.Filled.PlayArrow, "Shorts"),
-                        Triple("Подписки", Icons.Filled.Subscriptions, "Подписки"),
-                        Triple("Вы", Icons.Filled.AccountCircle, "Вы")
-                    )
-                    destinations.forEach { (label, icon, key) ->
-                        NavigationBarItem(
-                            selected = selected == key,
-                            onClick = { selected = key },
-                            icon = { Icon(icon, contentDescription = label) },
-                            label = { Text(label) }
+                if (destination != YunoDestination.SEARCH) {
+                    NavigationBar(containerColor = YunoSurface) {
+                        val items = listOf(
+                            YunoDestination.HOME to Icons.Filled.Home,
+                            YunoDestination.SHORTS to Icons.Filled.PlayArrow,
+                            YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
+                            YunoDestination.PROFILE to Icons.Filled.AccountCircle
                         )
-                    }
-                }
-            }
-        ) { padding ->
-            Column(Modifier.fillMaxSize().padding(padding)) {
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(34.dp).clip(RoundedCornerShape(11.dp))
-                                .background(Brush.linearGradient(listOf(YunoPink, YunoRed))),
-                            contentAlignment = Alignment.Center
-                        ) { Icon(Icons.Filled.PlayArrow, null, tint = Color.White) }
-                        Spacer(Modifier.width(10.dp))
-                        Text("YUNO", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
-                    }
-                    IconButton(onClick = { selected = "Поиск" }) {
-                        Icon(Icons.Filled.Search, "Поиск")
-                    }
-                }
-                when (selected) {
-                    "Поиск" -> {
-                        OutlinedTextField(
-                            value = query, onValueChange = { query = it },
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                            placeholder = { Text("Поиск видео") }, singleLine = true
-                        )
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Text(if (query.isBlank()) "Найди видео или канал" else "Поиск подключим на следующем этапе", color = Color.LightGray)
+                        items.forEach { (item, icon) ->
+                            NavigationBarItem(
+                                selected = destination == item,
+                                onClick = { destination = item },
+                                icon = { Icon(icon, contentDescription = item.label) },
+                                label = { Text(item.label) }
+                            )
                         }
                     }
-                    "Подписки" -> EmptyState("Твои подписки появятся здесь")
-                    "Вы" -> EmptyState("Профиль, история и настройки")
-                    "Shorts" -> EmptyState("Лента Shorts")
-                    else -> HomeFeed()
+                }
+            }
+        ) { innerPadding ->
+            Column(
+                Modifier.fillMaxSize().padding(innerPadding)
+            ) {
+                if (destination != YunoDestination.SEARCH) {
+                    YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
+                }
+                when (destination) {
+                    YunoDestination.HOME -> YunoHomeScreen(Modifier.weight(1f))
+                    YunoDestination.SEARCH -> YunoSearchScreen(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        modifier = Modifier.weight(1f)
+                    )
+                    YunoDestination.SHORTS -> YunoEmptyScreen(
+                        title = "Shorts",
+                        description = "Короткие видео появятся после подключения источника",
+                        modifier = Modifier.weight(1f)
+                    )
+                    YunoDestination.SUBSCRIPTIONS -> YunoEmptyScreen(
+                        title = "Подписки",
+                        description = "Здесь будут новые видео с выбранных каналов",
+                        modifier = Modifier.weight(1f)
+                    )
+                    YunoDestination.PROFILE -> YunoEmptyScreen(
+                        title = "Твоя библиотека",
+                        description = "История, сохранённое и настройки аккаунта",
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
         }
     }
 }
 
-@Composable
-private fun HomeFeed() {
-    val chips = listOf("Все", "Музыка", "Игры", "Трансляции", "Подкасты")
-    var active by remember { mutableStateOf("Все") }
-    Column {
-        androidx.compose.foundation.lazy.LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            items(chips) { chip ->
-                FilterChip(selected = active == chip, onClick = { active = chip }, label = { Text(chip) })
+@androidx.compose.runtime.Composable
+private fun YunoTopBar(onSearchClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 18.dp, end = 12.dp, top = 12.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(Brush.linearGradient(listOf(YunoPink, YunoRed))),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
             }
+            Spacer(Modifier.width(10.dp))
+            Text(
+                "YUNO",
+                fontSize = 23.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = 1.5.sp
+            )
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp)) {
-            items(listOf("Рекомендации для тебя", "Продолжить просмотр", "Популярное сегодня")) { title ->
-                Column(Modifier.fillMaxWidth().padding(top = 18.dp)) {
-                    Text(title, Modifier.padding(horizontal = 16.dp), fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                    Box(
-                        Modifier.fillMaxWidth().padding(16.dp).height(190.dp)
-                            .clip(RoundedCornerShape(18.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF38202A), Color(0xFF17171D)))),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Filled.PlayArrow, null, tint = YunoPink, modifier = Modifier.size(54.dp))
-                        Text("YUNO", Modifier.align(Alignment.BottomStart).padding(14.dp), color = Color.White.copy(alpha = .7f), fontWeight = FontWeight.Bold)
-                    }
-                    Text("Подключение источника видео будет следующим этапом", Modifier.padding(horizontal = 16.dp), color = Color.Gray, fontSize = 12.sp)
-                }
-            }
+        IconButton(onClick = onSearchClick) {
+            Icon(Icons.Filled.Search, contentDescription = "Поиск")
         }
-    }
-}
-
-@Composable
-private fun EmptyState(message: String) {
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        Text(message, color = Color.LightGray)
     }
 }
