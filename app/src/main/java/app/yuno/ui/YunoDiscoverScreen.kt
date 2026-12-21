@@ -21,6 +21,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +65,7 @@ fun YunoDiscoverScreen(
     onSubscribe: (Video) -> Unit
 ) {
     var selected by remember { mutableStateOf(0) }
+    var refreshVersion by remember { mutableStateOf(0) }
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
@@ -68,7 +73,7 @@ fun YunoDiscoverScreen(
     var error by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, refreshVersion) {
         loading = true
         loadingMore = false
         error = null
@@ -91,7 +96,16 @@ fun YunoDiscoverScreen(
     ) {
         item {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Text("Главная", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("Главная", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = { refreshVersion++ }, enabled = !loading) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Обновить ленту", tint = YunoVisual.Accent)
+                    }
+                }
                 Text("Открывай новые видео и продолжай просмотр.", color = YunoVisual.Muted)
                 Spacer(Modifier.height(14.dp))
                 Text("Категории", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
