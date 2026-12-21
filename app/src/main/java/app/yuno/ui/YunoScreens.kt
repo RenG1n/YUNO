@@ -161,7 +161,9 @@ fun YunoHomeScreen(
                     video = video,
                     onClick = { onVideoClick(video) },
                     saved = isSaved(video),
-                    onToggleSaved = { onToggleSaved(video) }
+                    onToggleSaved = { onToggleSaved(video) },
+                    subscribed = isSubscribed(video),
+                    onSubscribe = { onSubscribe(video) }
                 )
             }
         }
@@ -175,7 +177,9 @@ fun YunoSearchScreen(
     modifier: Modifier = Modifier,
     onVideoClick: (Video) -> Unit,
     isSaved: (Video) -> Boolean,
-    onToggleSaved: (Video) -> Unit
+    onToggleSaved: (Video) -> Unit,
+    isSubscribed: (Video) -> Boolean = { false },
+    onSubscribe: (Video) -> Unit = {}
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
