@@ -1,52 +1,58 @@
 # YUNO
 
-YUNO is an independent Android YouTube client project built with Kotlin and Jetpack Compose. It uses NewPipe Extractor for public YouTube content discovery and AndroidX Media3 for playback.
+YUNO is an independent Android YouTube client built with Kotlin, Jetpack Compose and AndroidX Media3. NewPipe Extractor provides public YouTube content metadata and stream extraction. Xray-core is integrated as a separate Go module and packaged as an Android AAR by GitHub Actions.
 
-The project is under active development. A successful CI build confirms compilation, not full runtime compatibility. YouTube extraction and playback must still be tested on physical devices and may be affected by upstream YouTube changes or anti-bot requirements.
+The project is under active development. A successful CI build confirms compilation, not full runtime compatibility. YouTube extraction, media playback, comments and real VPN traffic still require physical-device testing and may be affected by upstream service or Android platform changes.
 
 ## Implemented
 
 - [x] Android app foundation and GitHub Actions debug APK build
-- [x] YouTube search with paginated results
-- [x] Video metadata, thumbnails and channel links
+- [x] YouTube search with paginated results and local recent-search history
+- [x] Video metadata, thumbnails, channel links and upload-date labels
 - [x] Video stream resolution and Media3 playback
+- [x] Save watch position periodically and resume playback from the previous position
 - [x] Playback speed controls (0.5x–2x)
 - [x] Playback quality ceiling selection (Auto, up to 2160p, subject to source availability)
-- [x] Subtitle enable/disable and available audio/subtitle track selection
+- [x] Subtitle enable/disable and selection of available audio/subtitle tracks
+- [x] On-demand YouTube comments with pagination, author badges, pinned state and creator hearts
 - [x] Local watch history and saved videos
 - [x] Local channel subscriptions (device-local, not Google account sync)
-- [x] Channel pages with avatar, banner, description, subscriber count when exposed by the extractor, verification state, and paginated video list
-- [x] Subscription feed with bounded concurrent channel loading and manual refresh
-- [x] Related-video recommendations based on the most recently watched video
-- [x] Category-based discovery screen backed by real YouTube searches
-- [x] Vertical Shorts-like feed with paging, active-item playback and watch-history recording
+- [x] Channel pages with avatar, banner, description, subscriber count when exposed by the extractor, verification state and paginated video list
+- [x] Subscription feed sorted by upload date, newest first
+- [x] Related-video suggestions based on the most recently watched video
+- [x] Category-based discovery backed by real YouTube searches
+- [x] Vertical Shorts feed using NewPipe's short-form metadata rather than duration alone
 - [x] Shared dark/glass-inspired visual system
-- [x] Parser for public Happ-compatible proxy links: VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2/Hy2
-- [x] VPN configuration screen with clipboard paste, HTTPS subscription import, server list and deletion
-- [x] AES-GCM encrypted local storage for proxy credentials using Android Keystore
-- [x] Saved per-app VPN routing policy (YUNO-only or selected launchable apps; applied when the VPN service is completed)
+- [x] Happ-compatible public proxy URI parsing for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2/Hy2
+- [x] Xray JSON outbound and outbound-array import for supported proxy protocols
+- [x] HTTPS subscription import and clipboard-paste workflow
+- [x] AES-GCM encrypted local proxy-profile storage using Android Keystore
+- [x] Android VpnService with a TUN interface and Xray Go engine
+- [x] Per-app VPN routing for explicitly selected launchable apps
+- [x] Physical-network change detection and tunnel engine restart/recovery handling
+- [x] TCP reachability diagnostic for TCP-based proxy endpoints
 
 ## Current limitations
 
-- The discovery screen is category-based search, not YouTube's personalized home/recommendation algorithm or official trending feed.
-- The Shorts screen uses search results filtered for short videos. It is not the official Shorts API, feed ranking, or recommendation system.
-- Local subscriptions are stored on this device only. Google/YouTube account sign-in and cloud synchronization are not implemented.
-- Stream extraction can fail if YouTube changes its website/API behavior or requires additional anti-bot verification.
-- Android VpnService and live proxy connections are not implemented yet. Per-app routing choices are stored locally but are not applied until the service is wired to Xray. The Xray Go bridge is built as an Android AAR in CI. Standard HTTPS subscriptions and public URI links can be imported and stored, but Happ encrypted subscriptions (`happ://crypto` / `happ://crypt`) and advanced Xray JSON arrays are not yet decrypted or imported.
-- Runtime compatibility and playback quality need testing across Android versions and devices.
+- The discovery screen is category-based search and recommendations related to the last watched video. It is not YouTube's personalized home feed, private recommendation algorithm or official trending feed.
+- The Shorts feed uses public search results filtered by NewPipe's short-form metadata. It is not the official Shorts API, ranking system or recommendation feed.
+- Local subscriptions are stored on this device only. Google/YouTube sign-in, cloud synchronization and subscription management through the user's YouTube account are not implemented.
+- NewPipe Extractor may stop working temporarily if YouTube changes its website/API or requires additional anti-bot verification. Some videos may be unavailable because of age, region, account or DRM restrictions.
+- Happ encrypted subscription containers (happ://crypto / happ://crypt) are deliberately rejected because their decryption format has not been implemented. Import support is limited to the public URI and Xray JSON formats handled by the parser; not every advanced Happ/Xray feature has been verified.
+- Per-app VPN selection is implemented. YUNO-only routing is deliberately blocked in the UI for now because routing the app's own traffic through its own Android VpnService requires a separate local-proxy design.
+- VPN CONNECTED indicates that the Xray start call returned successfully; it does not yet prove that the configured server authenticated or that Internet traffic successfully passed through the tunnel.
+- The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or prove end-to-end tunnel traffic. Hysteria2 uses UDP and therefore cannot be assessed by this TCP diagnostic.
+- IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
+- The current build is a debug APK. Release signing, Play distribution and device-specific QA remain future work.
 
 ## Build
 
-Open the project in Android Studio or run:
+Open the project in Android Studio or run the Gradle task :app:assembleDebug.
 
-```bash
-gradle :app:assembleDebug
-```
-
-The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub Actions also publishes the debug APK as a workflow artifact.
+The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk. GitHub Actions also publishes the APK as a YUNO-debug workflow artifact. CI runs on pushes to main and pull requests targeting main.
 
 ## License
 
-This project is licensed under **GNU General Public License v3.0 only**. See [LICENSE](LICENSE).
+This project is licensed under GNU General Public License v3.0 only. See LICENSE.
 
 Third-party dependencies retain their own licenses. YUNO is independent and is not affiliated with or endorsed by YouTube or Google.
