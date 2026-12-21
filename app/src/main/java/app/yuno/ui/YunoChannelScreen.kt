@@ -20,6 +20,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material3.Button
@@ -61,14 +62,17 @@ fun YunoChannelScreen(
     var videos by remember(channel.url) { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember(channel.url) { mutableStateOf(true) }
     var error by remember(channel.url) { mutableStateOf<String?>(null) }
+    var refreshVersion by remember(channel.url) { mutableStateOf(0) }
     var nextPageToken by remember(channel.url) { mutableStateOf<String?>(null) }
     var loadingMore by remember(channel.url) { mutableStateOf(false) }
     var moreError by remember(channel.url) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(channel.url) {
+    LaunchedEffect(channel.url, refreshVersion) {
         loading = true
         error = null
+        videos = emptyList()
+        nextPageToken = null
         when (val result = YunoVideoSource.getChannelVideoPage(channel.url, null)) {
             is VideoSourceResult.Success -> { videos = result.value.videos; nextPageToken = result.value.nextPageToken }
             is VideoSourceResult.Failure -> error = result.message
@@ -86,7 +90,10 @@ fun YunoChannelScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
                 }
-                Text("Канал", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                Text("Канал", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                IconButton(onClick = { refreshVersion++ }, enabled = !loading) {
+                    Icon(Icons.Filled.Refresh, contentDescription = "Обновить канал", tint = YunoVisual.Accent)
+                }
             }
         }
         item {
@@ -123,7 +130,12 @@ fun YunoChannelScreen(
                 }
             }
         } else if (error != null) {
-            item { Text(error.orEmpty(), color = YunoVisual.Muted) }
+            item {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(error.orEmpty(), color = YunoVisual.Muted)
+                    OutlinedButton(onClick = { refreshVersion++ }) { Text("Повторить") }
+                }
+            }
         } else if (videos.isEmpty()) {
             item { Text("Видео пока не найдены.", color = YunoVisual.Muted) }
         } else {
