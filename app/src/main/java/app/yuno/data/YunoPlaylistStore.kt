@@ -101,6 +101,28 @@ class YunoPlaylistStore(context: Context) {
     }
 
     @Synchronized
+    fun moveVideo(playlistId: String, videoId: String, delta: Int): Boolean {
+        if (playlistId.isBlank() || videoId.isBlank() || delta !in -1..1 || delta == 0) return false
+        val current = all()
+        val playlistIndex = current.indexOfFirst { it.id == playlistId }
+        if (playlistIndex < 0) return false
+        val playlist = current[playlistIndex]
+        val oldIndex = playlist.videos.indexOfFirst { it.id == videoId }
+        if (oldIndex < 0) return false
+        val newIndex = (oldIndex + delta).coerceIn(0, playlist.videos.lastIndex)
+        if (newIndex == oldIndex) return false
+        val reordered = playlist.videos.toMutableList()
+        val video = reordered.removeAt(oldIndex)
+        reordered.add(newIndex, video)
+        val updated = playlist.copy(
+            videos = reordered,
+            updatedAtMs = System.currentTimeMillis()
+        )
+        write(current.toMutableList().apply { set(playlistIndex, updated) })
+        return true
+    }
+
+    @Synchronized
     fun delete(playlistId: String) {
         if (playlistId.isBlank()) return
         write(all().filterNot { it.id == playlistId })

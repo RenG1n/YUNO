@@ -277,6 +277,10 @@ private fun YunoApp() {
                                 playlistStore.removeVideo(playlistId, videoId)
                                 localPlaylists = playlistStore.all()
                             },
+                            onMovePlaylistVideo = { playlistId, videoId, delta ->
+                                playlistStore.moveVideo(playlistId, videoId, delta)
+                                localPlaylists = playlistStore.all()
+                            },
                             onVideoClick = ::openVideo,
                             onToggleSaved = ::toggleSaved,
                             onRemoveHistory = { video ->

@@ -17,10 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
@@ -60,6 +63,7 @@ fun YunoLibraryScreen(
     onCreatePlaylist: (String) -> Boolean = { false },
     onDeletePlaylist: (String) -> Unit = {},
     onRemoveFromPlaylist: (String, String) -> Unit = { _, _ -> },
+    onMovePlaylistVideo: (String, String, Int) -> Unit = { _, _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
@@ -140,10 +144,35 @@ fun YunoLibraryScreen(
                     LibraryEmpty("Плейлист пока пуст", "Открой видео и нажми кнопку добавления в плейлист.")
                 }
             } else {
-                items(selectedPlaylist.videos, key = { "playlist:${selectedPlaylist.id}:${it.id}" }) { video ->
+                itemsIndexed(
+                    selectedPlaylist.videos,
+                    key = { _, video -> "playlist:${selectedPlaylist.id}:${video.id}" }
+                ) { index, video ->
                     LibraryVideoRow(video, onClick = { onVideoClick(video) }, action = {
-                        IconButton(onClick = { onRemoveFromPlaylist(selectedPlaylist.id, video.id) }) {
-                            Icon(Icons.Filled.DeleteOutline, contentDescription = "Убрать из плейлиста", tint = LibraryMuted)
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                enabled = index > 0,
+                                onClick = { onMovePlaylistVideo(selectedPlaylist.id, video.id, -1) }
+                            ) {
+                                Icon(
+                                    Icons.Filled.KeyboardArrowUp,
+                                    contentDescription = "Переместить выше",
+                                    tint = if (index > 0) LibraryMuted else LibraryMuted.copy(alpha = 0.35f)
+                                )
+                            }
+                            IconButton(
+                                enabled = index < selectedPlaylist.videos.lastIndex,
+                                onClick = { onMovePlaylistVideo(selectedPlaylist.id, video.id, 1) }
+                            ) {
+                                Icon(
+                                    Icons.Filled.KeyboardArrowDown,
+                                    contentDescription = "Переместить ниже",
+                                    tint = if (index < selectedPlaylist.videos.lastIndex) LibraryMuted else LibraryMuted.copy(alpha = 0.35f)
+                                )
+                            }
+                            IconButton(onClick = { onRemoveFromPlaylist(selectedPlaylist.id, video.id) }) {
+                                Icon(Icons.Filled.DeleteOutline, contentDescription = "Убрать из плейлиста", tint = LibraryMuted)
+                            }
                         }
                     })
                 }

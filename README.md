@@ -11,7 +11,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Video metadata, thumbnails, channel links and stream resolution
 - [x] Media3 playback with speed, quality ceiling and available audio/subtitle track selection
 - [x] Local watch history, saved videos and watch-position resume
-- [x] Local video playlists: create, add current video, open and remove individual items
+- [x] Local video playlists: create, add current video, open, reorder and remove individual items
 - [x] Local channel subscriptions (device-local, not Google account sync)
 - [x] Channel pages and paginated channel video lists
 - [x] Category-based discovery backed by real YouTube searches
