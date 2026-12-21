@@ -133,7 +133,8 @@ object YunoVideoSource : VideoSource {
                     streamUrl = streamUrl,
                     channelUrl = info.uploaderUrl,
                     uploadTimestampMs = info.uploadDate?.instant?.toEpochMilli(),
-                    uploadDateText = info.textualUploadDate
+                    uploadDateText = info.textualUploadDate,
+                    isShortForm = info.isShortFormContent
                 )
             }.fold(
                 onSuccess = { VideoSourceResult.Success(it) },
@@ -150,7 +151,8 @@ object YunoVideoSource : VideoSource {
         channelUrl = stream.uploaderUrl,
         channelAvatarUrl = stream.uploaderAvatars.firstOrNull()?.url,
         uploadTimestampMs = stream.uploadDate?.instant?.toEpochMilli(),
-        uploadDateText = stream.textualUploadDate
+        uploadDateText = stream.textualUploadDate,
+        isShortForm = stream.isShortFormContent
     )
 
     private fun normalizeVideoUrl(value: String): String =

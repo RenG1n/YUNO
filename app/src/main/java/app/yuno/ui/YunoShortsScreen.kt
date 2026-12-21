@@ -68,10 +68,7 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
         nextPageToken = null
         when (val result = YunoVideoSource.search("youtube shorts #shorts короткие видео")) {
             is VideoSourceResult.Success -> {
-                videos = result.value.videos.filter { item ->
-                    val seconds = item.durationSeconds
-                    seconds != null && seconds in 1..180
-                }.distinctBy { it.id }
+                videos = result.value.videos.filter { it.isShortForm }.distinctBy { it.id }
                 nextPageToken = result.value.nextPageToken
                 if (videos.isEmpty()) error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
             }
@@ -102,8 +99,7 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
                             is VideoSourceResult.Success -> {
                                 val ids = videos.mapTo(mutableSetOf()) { it.id }
                                 val additions = result.value.videos.filter { item ->
-                                    val seconds = item.durationSeconds
-                                    seconds != null && seconds in 1..180 && ids.add(item.id)
+                                    item.isShortForm && ids.add(item.id)
                                 }
                                 videos = videos + additions
                                 nextPageToken = result.value.nextPageToken
