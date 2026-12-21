@@ -145,7 +145,10 @@ object HappConfigParser {
             ProxyConfig(
                 id = stableId(raw), name = name, protocol = protocol,
                 server = host, port = port,
-                username = if (protocol == ProxyProtocol.VLESS) credential else null,
+                username = when (protocol) {
+                    ProxyProtocol.VLESS, ProxyProtocol.SOCKS5 -> credential
+                    else -> null
+                },
                 password = when (protocol) {
                     ProxyProtocol.TROJAN, ProxyProtocol.HYSTERIA2 -> credential
                     ProxyProtocol.SOCKS5 -> secret
