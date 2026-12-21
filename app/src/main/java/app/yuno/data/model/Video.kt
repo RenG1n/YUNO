@@ -32,3 +32,18 @@ sealed interface VideoSourceResult<out T> {
     data class Success<T>(val value: T) : VideoSourceResult<T>
     data class Failure(val message: String, val cause: Throwable? = null) : VideoSourceResult<Nothing>
 }
+
+data class ChannelDetails(
+    val name: String,
+    val description: String,
+    val subscriberCount: Long?,
+    val avatarUrl: String?,
+    val bannerUrl: String?,
+    val verified: Boolean
+)
+
+data class ChannelVideoPage(
+    val details: ChannelDetails,
+    val videos: List<Video>,
+    val nextPageToken: String? = null
+)
