@@ -52,7 +52,7 @@ data class ChannelDetails(
 data class ChannelVideoPage(
     val details: ChannelDetails,
     val videos: List<Video>,
-    val nextPageToken: String? = null
+    val nextPageCursor: ExtractorPageCursor? = null
 )
 
 
