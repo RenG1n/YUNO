@@ -44,9 +44,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
+import app.yuno.data.YunoLibraryStore
 import app.yuno.data.model.Video
 import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoHomeScreen
+import app.yuno.ui.YunoLibraryScreen
 import app.yuno.ui.YunoSearchScreen
 import app.yuno.ui.YunoWatchScreen
 
@@ -72,9 +75,24 @@ class MainActivity : ComponentActivity() {
 
 @androidx.compose.runtime.Composable
 private fun YunoApp() {
+    val context = LocalContext.current
+    val libraryStore = remember(context) { YunoLibraryStore(context) }
+    var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
+    var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
+
+    fun openVideo(video: Video) {
+        libraryStore.addToHistory(video)
+        history = libraryStore.history()
+        selectedVideo = video
+    }
+
+    fun toggleSaved(video: Video) {
+        libraryStore.toggleSaved(video)
+        saved = libraryStore.saved()
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -120,7 +138,7 @@ private fun YunoApp() {
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             modifier = Modifier.weight(1f),
-                            onVideoClick = { selectedVideo = it }
+                            onVideoClick = ::openVideo
                         )
                         YunoDestination.SHORTS -> YunoEmptyScreen(
                             title = "Shorts",
@@ -132,9 +150,19 @@ private fun YunoApp() {
                             description = "Здесь появятся новые видео выбранных каналов.",
                             modifier = Modifier.weight(1f)
                         )
-                        YunoDestination.PROFILE -> YunoEmptyScreen(
-                            title = "Твоя библиотека",
-                            description = "История, сохранённое и настройки аккаунта.",
+                        YunoDestination.PROFILE -> YunoLibraryScreen(
+                            history = history,
+                            saved = saved,
+                            onVideoClick = ::openVideo,
+                            onToggleSaved = ::toggleSaved,
+                            onRemoveHistory = { video ->
+                                libraryStore.removeHistory(video.id)
+                                history = libraryStore.history()
+                            },
+                            onClearHistory = {
+                                libraryStore.clearHistory()
+                                history = emptyList()
+                            },
                             modifier = Modifier.weight(1f)
                         )
                     }
