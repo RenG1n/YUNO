@@ -63,12 +63,15 @@ object YunoVideoSource : VideoSource {
             runCatching {
                 initialize()
                 val channelExtractor: ChannelExtractor = ServiceList.YouTube.getChannelExtractor(channelUrl)
+                channelExtractor.fetchPage()
                 val tabs = channelExtractor.tabs
                 val videosTab = tabs.firstOrNull { tab ->
                     tab.contentFilters.any { filter -> filter.equals("videos", ignoreCase = true) }
                 } ?: tabs.firstOrNull()
                     ?: throw IllegalStateException("У этого канала не найдена вкладка с видео")
-                val page = ServiceList.YouTube.getChannelTabExtractor(videosTab).initialPage
+                val tabExtractor = ServiceList.YouTube.getChannelTabExtractor(videosTab)
+                tabExtractor.fetchPage()
+                val page = tabExtractor.initialPage
                 val avatar = channelExtractor.avatars.firstOrNull()?.url
                 page.items.mapNotNull { it as? StreamInfoItem }.map { item ->
                     toVideo(item).copy(
