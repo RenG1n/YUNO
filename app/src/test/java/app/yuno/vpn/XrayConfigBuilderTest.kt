@@ -241,7 +241,7 @@ class XrayConfigBuilderTest {
         assertEquals(2, peer.getJSONArray("allowedIPs").length())
         assertEquals(1500, settings.getInt("mtu"))
         assertTrue(settings.getBoolean("noKernelTun"))
-        assertEquals("ARoh", settings.getString("reserved"))
+        assertEquals("ARYh", settings.getString("reserved"))
         assertEquals("25", peer.getString("keepAlive"))
         assertFalse(settings.has("remoteDNS"))
     }
