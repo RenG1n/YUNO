@@ -604,18 +604,6 @@ fun YunoWatchScreen(
             }
         }
         when {
-            inPictureInPictureMode && resolvedVideo?.streamUrl != null -> YunoPlayer(
-                streamUrl = resolvedVideo?.streamUrl,
-                title = resolvedVideo?.title ?: video.title,
-                modifier = Modifier.fillMaxSize(),
-                initialPositionMs = resumePositionMs,
-                onProgress = onPlaybackProgress,
-                onPlaybackError = { error = it },
-                onPlaybackEnded = {
-                    if (autoPlayNext) relatedVideos.firstOrNull()?.let(onRelatedVideoClick)
-                },
-                isInPictureInPictureMode = true
-            )
             loading -> Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = YunoAccent)
             }
@@ -631,19 +619,21 @@ fun YunoWatchScreen(
                 YunoPlayer(
                     streamUrl = resolvedVideo?.streamUrl,
                     title = resolvedVideo?.title ?: video.title,
-                    modifier = Modifier.weight(if (playerFullscreen) 1f else 0.62f),
+                    modifier = if (inPictureInPictureMode) Modifier.fillMaxSize()
+                        else Modifier.weight(if (playerFullscreen) 1f else 0.62f),
                     initialPositionMs = resumePositionMs,
                     onProgress = onPlaybackProgress,
                     onPlaybackError = { error = it },
                     onPlaybackEnded = {
                         if (autoPlayNext) relatedVideos.firstOrNull()?.let(onRelatedVideoClick)
                     },
+                    isInPictureInPictureMode = inPictureInPictureMode,
                     onFullscreenChanged = {
                         playerFullscreen = it
                         if (it) commentsVisible = false
                     }
                 )
-                if (!playerFullscreen) {
+                if (!playerFullscreen && !inPictureInPictureMode) {
                     if (commentsVisible) {
                         YunoCommentsPanel(
                             videoId = video.id,
