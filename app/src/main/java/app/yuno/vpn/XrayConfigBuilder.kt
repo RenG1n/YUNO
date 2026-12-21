@@ -4,6 +4,8 @@ package app.yuno.vpn
 
 import org.json.JSONArray
 import org.json.JSONObject
+import java.net.InetAddress
+import java.net.URI
 
 /**
  * Converts an imported profile into a complete Xray-core TUN configuration.
@@ -76,6 +78,7 @@ object XrayConfigBuilder {
             ProxyProtocol.SOCKS5 -> setOf("socks")
             ProxyProtocol.TROJAN -> setOf("trojan")
             ProxyProtocol.HYSTERIA2 -> setOf("hysteria", "hysteria2", "hy2")
+            ProxyProtocol.WIREGUARD -> setOf("wireguard")
         }
         require(rawProtocol in acceptedProtocols) {
             "Протокол Xray JSON не совпадает с импортированным профилем."
@@ -87,10 +90,17 @@ object XrayConfigBuilder {
             ProxyProtocol.VLESS, ProxyProtocol.VMESS ->
                 settings.optJSONArray("vnext")?.optJSONObject(0)
                     ?: error("В Xray JSON отсутствует vnext.")
+            ProxyProtocol.WIREGUARD ->
+                settings.optJSONArray("peers")?.optJSONObject(0)
+                    ?: error("В Xray WireGuard JSON отсутствует peer.")
             else -> settings.optJSONArray("servers")?.optJSONObject(0) ?: settings
         }
-        val server = endpoint.optString("address").ifBlank { endpoint.optString("server") }
-        val port = endpoint.optInt("port", -1)
+        val (server, port) = if (config.protocol == ProxyProtocol.WIREGUARD) {
+            parseWireGuardEndpoint(endpoint.optString("endpoint"))
+        } else {
+            endpoint.optString("address").ifBlank { endpoint.optString("server") } to
+                endpoint.optInt("port", -1)
+        }
         require(server.equals(config.server, ignoreCase = true) && port == config.port) {
             "Адрес Xray JSON не совпадает с импортированным профилем."
         }
@@ -133,6 +143,17 @@ object XrayConfigBuilder {
                 "Метод шифрования Xray JSON не совпадает с импортированным профилем."
             }
         }
+        if (config.protocol == ProxyProtocol.WIREGUARD) {
+            val rawSecret = settings.optString("secretKey")
+            require(rawSecret.isNotBlank() && rawSecret == config.secretKey) {
+                "Приватный ключ Xray WireGuard не совпадает с импортированным профилем."
+            }
+            val publicKey = endpoint.optString("publicKey")
+            require(publicKey.isNotBlank() && publicKey == config.parameters["publicKey"]) {
+                "Публичный ключ WireGuard не совпадает с импортированным профилем."
+            }
+            validateWireGuardJsonSettings(settings)
+        }
 
         return outbound
             .put("tag", PROXY_TAG)
@@ -146,6 +167,7 @@ object XrayConfigBuilder {
         ProxyProtocol.SOCKS5 -> "socks"
         ProxyProtocol.TROJAN -> "trojan"
         ProxyProtocol.HYSTERIA2 -> "hysteria"
+        ProxyProtocol.WIREGUARD -> "wireguard"
     }
 
     private fun protocolSettings(config: ProxyConfig): JSONObject = when (config.protocol) {
@@ -215,11 +237,120 @@ object XrayConfigBuilder {
                 .put("port", config.port)
                 .put("password", password)
         }
+        ProxyProtocol.WIREGUARD -> wireGuardSettings(config)
+    }
+
+    private fun wireGuardSettings(config: ProxyConfig): JSONObject {
+        val secretKey = config.secretKey?.takeIf { it.isNotBlank() }
+            ?: error("В WireGuard отсутствует приватный ключ.")
+        val publicKey = config.parameters["publicKey"]?.takeIf { it.isNotBlank() }
+            ?: error("В WireGuard отсутствует publickey.")
+        val preSharedKey = config.parameters["preSharedKey"]?.takeIf { it.isNotBlank() }
+
+        val addresses = splitValues(config.parameters["address"] ?: "172.16.0.2/32")
+        require(addresses.isNotEmpty()) { "В WireGuard не указан локальный address." }
+        addresses.forEach { requireIpCidr(it, "address") }
+
+        val allowedIps = splitValues(config.parameters["allowedIPs"] ?: "0.0.0.0/0,::0/0")
+        require(allowedIps.isNotEmpty()) { "В WireGuard не указаны allowedIPs." }
+        allowedIps.forEach { requireIpCidr(it, "allowedIPs") }
+
+        val mtu = config.parameters["mtu"]?.toIntOrNull() ?: 1420
+        require(mtu in 576..9000) { "В WireGuard указан некорректный MTU." }
+
+        val peer = JSONObject()
+            .put("publicKey", publicKey)
+            .put("endpoint", formatWireGuardEndpoint(config.server, config.port))
+            .put("allowedIPs", JSONArray(allowedIps))
+        preSharedKey?.let { peer.put("preSharedKey", it) }
+        config.parameters["keepAlive"]?.toIntOrNull()?.let { keepAlive ->
+            require(keepAlive in 1..65535) { "В WireGuard указан некорректный keepAlive." }
+            peer.put("keepAlive", keepAlive)
+        }
+
+        val result = JSONObject()
+            .put("secretKey", secretKey)
+            .put("address", JSONArray(addresses))
+            .put("mtu", mtu)
+            .put("peers", JSONArray().put(peer))
+
+        config.parameters["reserved"]?.let { reserved ->
+            val bytes = splitValues(reserved).map { it.toIntOrNull() ?: -1 }
+            require(bytes.size == 3 && bytes.all { it in 0..255 }) {
+                "WireGuard reserved должен содержать ровно три числа от 0 до 255."
+            }
+            result.put(
+                "reserved",
+                java.util.Base64.getEncoder()
+                    .encodeToString(bytes.map(Int::toByte).toByteArray())
+            )
+        }
+        // Do not set remoteDNS: Xray defaults to literal IP addresses.
+        return result
+    }
+
+    private fun splitValues(value: String): List<String> =
+        value.split(',').map(String::trim).filter(String::isNotBlank)
+
+    private fun formatWireGuardEndpoint(host: String, port: Int): String {
+        require(port in 1..65535) { "Некорректный порт WireGuard." }
+        val safeHost = host.removePrefix("[").removeSuffix("]")
+        require(safeHost.isNotBlank() && !safeHost.any { it.isWhitespace() }) {
+            "Некорректный endpoint WireGuard."
+        }
+        return if (safeHost.contains(':')) "[$safeHost]:$port" else "$safeHost:$port"
+    }
+
+    private fun parseWireGuardEndpoint(value: String): Pair<String, Int> {
+        require(value.isNotBlank()) { "В Xray WireGuard JSON отсутствует endpoint." }
+        val uri = URI("udp://$value")
+        val host = uri.host?.removePrefix("[")?.removeSuffix("]")
+            ?: error("В Xray WireGuard JSON указан некорректный endpoint.")
+        val port = uri.port.takeIf { it in 1..65535 }
+            ?: error("В Xray WireGuard JSON указан некорректный endpoint port.")
+        return host to port
+    }
+
+    private fun isIpLiteral(value: String): Boolean {
+        if (value.isBlank() || !value.matches(Regex("[0-9a-fA-F:.]+"))) return false
+        return runCatching { InetAddress.getByName(value) }.getOrNull()?.let {
+            if (value.contains(':')) it.address.size == 16 else it.address.size == 4
+        } == true
+    }
+
+    private fun requireIpCidr(value: String, field: String) {
+        val parts = value.split('/', limit = 2)
+        require(parts.size <= 2 && isIpLiteral(parts[0])) {
+            "WireGuard $field должен содержать IP/CIDR, а не доменное имя."
+        }
+        if (parts.size == 2) {
+            val bits = if (parts[0].contains(':')) 128 else 32
+            val prefix = parts[1].toIntOrNull()
+            require(prefix != null && prefix in 0..bits) {
+                "Некорректный CIDR в WireGuard $field."
+            }
+        }
+    }
+
+    private fun validateWireGuardJsonSettings(settings: JSONObject) {
+        settings.optJSONArray("address")?.let { addresses ->
+            for (index in 0 until addresses.length()) {
+                requireIpCidr(addresses.getString(index), "address")
+            }
+        }
+        settings.optJSONArray("remoteDNS")?.let { dns ->
+            for (index in 0 until dns.length()) {
+                require(isIpLiteral(dns.getString(index))) {
+                    "WireGuard remoteDNS должен содержать только IP-адреса."
+                }
+            }
+        }
     }
 
     private fun streamSettings(config: ProxyConfig): JSONObject? {
         if (config.protocol == ProxyProtocol.SHADOWSOCKS ||
-            config.protocol == ProxyProtocol.SOCKS5) return null
+            config.protocol == ProxyProtocol.SOCKS5 ||
+            config.protocol == ProxyProtocol.WIREGUARD) return null
 
         if (config.protocol == ProxyProtocol.HYSTERIA2) {
             val tls = JSONObject()

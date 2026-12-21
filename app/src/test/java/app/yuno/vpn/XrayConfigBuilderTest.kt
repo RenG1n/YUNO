@@ -211,6 +211,125 @@ class XrayConfigBuilderTest {
     }
 
     @Test
+    fun wireGuardShareProfileBuildsXrayClientOutbound() {
+        val config = ProxyConfig(
+            id = "wireguard-share",
+            name = "WireGuard",
+            protocol = ProxyProtocol.WIREGUARD,
+            server = "wg.example",
+            port = 51820,
+            parameters = mapOf(
+                "publicKey" to "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "address" to "172.16.0.2/32",
+                "allowedIPs" to "0.0.0.0/0,::0/0",
+                "mtu" to "1500",
+                "reserved" to "1,22,33",
+                "keepAlive" to "25"
+            ),
+            rawConfig = "wireguard://private-key@wg.example:51820",
+            secretKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        )
+
+        val root = JSONObject(XrayConfigBuilder.build(config, "wlan0"))
+        val outbound = root.getJSONArray("outbounds").getJSONObject(0)
+        val settings = outbound.getJSONObject("settings")
+        val peer = settings.getJSONArray("peers").getJSONObject(0)
+
+        assertEquals("wireguard", outbound.getString("protocol"))
+        assertEquals(config.secretKey, settings.getString("secretKey"))
+        assertEquals("wg.example:51820", peer.getString("endpoint"))
+        assertEquals(2, peer.getJSONArray("allowedIPs").length())
+        assertEquals(1500, settings.getInt("mtu"))
+        assertEquals("AQID", settings.getString("reserved"))
+        assertEquals("25", peer.getString("keepAlive"))
+        assertFalse(settings.has("remoteDNS"))
+    }
+
+    @Test
+    fun importedWireGuardJsonPreservesFullPeerConfiguration() {
+        val raw = """
+            {
+              "tag": "wg-import",
+              "protocol": "wireguard",
+              "settings": {
+                "secretKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "address": ["172.16.0.2/32"],
+                "mtu": 1420,
+                "reserved": "AQID",
+                "peers": [{
+                  "publicKey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "preSharedKey": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+                  "endpoint": "wg.example:51820",
+                  "keepAlive": 30,
+                  "allowedIPs": ["0.0.0.0/0", "::0/0"]
+                }],
+                "remoteDNS": ["1.1.1.1", "2606:4700:4700::1111"]
+              }
+            }
+        """.trimIndent()
+        val config = ProxyConfig(
+            id = "wg-json",
+            name = "WireGuard JSON",
+            protocol = ProxyProtocol.WIREGUARD,
+            server = "wg.example",
+            port = 51820,
+            parameters = mapOf(
+                "publicKey" to "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            ),
+            rawConfig = raw,
+            secretKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        )
+
+        val root = JSONObject(XrayConfigBuilder.build(config, "wlan0"))
+        val settings = root.getJSONArray("outbounds").getJSONObject(0).getJSONObject("settings")
+        val peer = settings.getJSONArray("peers").getJSONObject(0)
+        assertEquals("cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc", peer.getString("preSharedKey"))
+        assertEquals(30, peer.getInt("keepAlive"))
+        assertEquals("AQID", settings.getString("reserved"))
+        assertEquals(2, peer.getJSONArray("allowedIPs").length())
+    }
+
+    @Test
+    fun wireGuardRejectsDomainNamesInInterfaceAddressesAndRemoteDns() {
+        val rawAddress = """
+            {
+              "tag": "wg-invalid-address",
+              "protocol": "wireguard",
+              "settings": {
+                "secretKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                "address": ["vpn.example"],
+                "peers": [{
+                  "publicKey": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                  "endpoint": "wg.example:51820"
+                }]
+              }
+            }
+        """.trimIndent()
+        val addressConfig = ProxyConfig(
+            id = "wg-domain-address",
+            name = "WireGuard invalid address",
+            protocol = ProxyProtocol.WIREGUARD,
+            server = "wg.example",
+            port = 51820,
+            parameters = mapOf(
+                "publicKey" to "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            ),
+            rawConfig = rawAddress,
+            secretKey = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        )
+        val addressFailure = runCatching { XrayConfigBuilder.build(addressConfig, "wlan0") }.exceptionOrNull()
+        assertTrue(addressFailure is IllegalArgumentException)
+
+        val rawDns = rawAddress.replace(
+            "\"address\": [\"vpn.example\"]",
+            "\"address\": [\"172.16.0.2/32\"], \"remoteDNS\": [\"resolver.example\"]"
+        )
+        val dnsConfig = addressConfig.copy(id = "wg-domain-dns", rawConfig = rawDns)
+        val dnsFailure = runCatching { XrayConfigBuilder.build(dnsConfig, "wlan0") }.exceptionOrNull()
+        assertTrue(dnsFailure is IllegalArgumentException)
+    }
+
+    @Test
     fun shareLinksStillUseSupportedGeneratedOutboundBuilder() {
         val config = ProxyConfig(
             id = "share-link",
