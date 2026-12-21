@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
 import app.yuno.data.YunoSearchHistoryStore
+import app.yuno.data.YunoPlaybackPreferences
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingStore
@@ -92,6 +93,7 @@ private fun YunoApp() {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val searchHistoryStore = remember(context) { YunoSearchHistoryStore(context) }
+    val playbackPreferences = remember(context) { YunoPlaybackPreferences(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
     val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
     val vpnRoutingStore = remember(context) { VpnRoutingStore(context) }
@@ -99,6 +101,7 @@ private fun YunoApp() {
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var recentSearches by remember(searchHistoryStore) { mutableStateOf(searchHistoryStore.all()) }
+    var autoPlayNext by remember(playbackPreferences) { mutableStateOf(playbackPreferences.autoPlayNext()) }
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
@@ -127,6 +130,11 @@ private fun YunoApp() {
     fun clearRecentSearches() {
         searchHistoryStore.clear()
         recentSearches = emptyList()
+    }
+
+    fun setAutoPlayNext(enabled: Boolean) {
+        playbackPreferences.setAutoPlayNext(enabled)
+        autoPlayNext = enabled
     }
 
     fun toggleSubscription(video: Video) {
@@ -170,7 +178,10 @@ private fun YunoApp() {
                         )
                         selectedVideo = null
                     }
-                }
+                },
+                autoPlayNext = autoPlayNext,
+                onAutoPlayNextChange = ::setAutoPlayNext,
+                onRelatedVideoClick = ::openVideo
             )
         } else if (selectedChannel != null) {
             val channel = selectedChannel!!

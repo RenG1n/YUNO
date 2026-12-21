@@ -14,10 +14,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -38,7 +42,12 @@ import app.yuno.data.model.Video
 fun YunoVideoInfoPanel(
     video: Video,
     modifier: Modifier = Modifier,
-    onChannelClick: (() -> Unit)? = null
+    onChannelClick: (() -> Unit)? = null,
+    relatedVideos: List<Video> = emptyList(),
+    relatedLoading: Boolean = false,
+    autoPlayNext: Boolean = false,
+    onAutoPlayNextChange: (Boolean) -> Unit = {},
+    onRelatedVideoClick: (Video) -> Unit = {}
 ) {
     var expanded by remember(video.id) { mutableStateOf(false) }
     Column(
@@ -95,6 +104,56 @@ fun YunoVideoInfoPanel(
                                 color = YunoVisual.Muted,
                                 style = MaterialTheme.typography.labelSmall
                             )
+                        }
+                    }
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Автовоспроизведение", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            "Следующее похожее видео запустится автоматически",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.labelSmall
+                        )
+                    }
+                    Switch(checked = autoPlayNext, onCheckedChange = onAutoPlayNextChange)
+                }
+            }
+            item {
+                Text("Следующее видео", fontWeight = FontWeight.SemiBold)
+                when {
+                    relatedLoading -> Text("Подбираем похожие видео…", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                    relatedVideos.isEmpty() -> Text("Пока нет доступных рекомендаций.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                    else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        items(relatedVideos.take(8), key = { "related:${it.id}" }) { related ->
+                            Column(
+                                modifier = Modifier.width(148.dp).clickable { onRelatedVideoClick(related) }
+                            ) {
+                                AsyncImage(
+                                    model = related.thumbnailUrl,
+                                    contentDescription = related.title,
+                                    modifier = Modifier.fillMaxWidth().height(78.dp).clip(RoundedCornerShape(10.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    related.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2
+                                )
+                                Text(
+                                    related.channelName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = YunoVisual.Muted,
+                                    maxLines = 1
+                                )
+                            }
                         }
                     }
                 }

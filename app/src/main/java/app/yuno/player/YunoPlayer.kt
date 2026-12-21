@@ -60,10 +60,13 @@ fun YunoPlayer(
     initialPositionMs: Long = 0L,
     onProgress: (Long, Long) -> Unit = { _, _ -> },
     onPlaybackError: (String) -> Unit = {},
+    onPlaybackEnded: () -> Unit = {},
     onFullscreenChanged: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val latestPlaybackError = rememberUpdatedState(onPlaybackError)
+    val latestPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
     var audioLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
     var textLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
 
@@ -80,7 +83,13 @@ fun YunoPlayer(
             }
             addListener(object : Player.Listener {
                 override fun onPlayerError(error: PlaybackException) {
-                    onPlaybackError(error.localizedMessage ?: "Не удалось воспроизвести видео")
+                    latestPlaybackError.value(error.localizedMessage ?: "Не удалось воспроизвести видео")
+                }
+
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    if (playbackState == Player.STATE_ENDED) {
+                        latestPlaybackEnded.value()
+                    }
                 }
 
                 override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {

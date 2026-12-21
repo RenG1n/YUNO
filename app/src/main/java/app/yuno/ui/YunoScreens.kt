@@ -386,7 +386,10 @@ fun YunoWatchScreen(
     resumePositionMs: Long = 0L,
     onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> },
     onVideoResolved: (Video) -> Unit = {},
-    onChannelClick: (Video) -> Unit = {}
+    onChannelClick: (Video) -> Unit = {},
+    autoPlayNext: Boolean = false,
+    onAutoPlayNextChange: (Boolean) -> Unit = {},
+    onRelatedVideoClick: (Video) -> Unit = {}
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -394,6 +397,20 @@ fun YunoWatchScreen(
     var retryCount by remember(video.id) { mutableStateOf(0) }
     var playerFullscreen by remember(video.id) { mutableStateOf(false) }
     var commentsVisible by remember(video.id) { mutableStateOf(false) }
+    var relatedVideos by remember(video.id) { mutableStateOf<List<Video>>(emptyList()) }
+    var relatedLoading by remember(video.id) { mutableStateOf(true) }
+
+    LaunchedEffect(video.id) {
+        relatedLoading = true
+        relatedVideos = emptyList()
+        when (val result = YunoVideoSource.getRelated(video.id)) {
+            is VideoSourceResult.Success -> {
+                relatedVideos = result.value.videos.filterNot { it.id == video.id }.distinctBy { it.id }
+            }
+            is VideoSourceResult.Failure -> Unit
+        }
+        relatedLoading = false
+    }
 
     LaunchedEffect(video.id, retryCount) {
         loading = true
@@ -459,6 +476,9 @@ fun YunoWatchScreen(
                     initialPositionMs = resumePositionMs,
                     onProgress = onPlaybackProgress,
                     onPlaybackError = { error = it },
+                    onPlaybackEnded = {
+                        if (autoPlayNext) relatedVideos.firstOrNull()?.let(onRelatedVideoClick)
+                    },
                     onFullscreenChanged = {
                         playerFullscreen = it
                         if (it) commentsVisible = false
@@ -477,7 +497,12 @@ fun YunoWatchScreen(
                             onChannelClick = {
                                 val active = resolvedVideo ?: video
                                 if (!active.channelUrl.isNullOrBlank()) onChannelClick(active)
-                            }
+                            },
+                            relatedVideos = relatedVideos,
+                            relatedLoading = relatedLoading,
+                            autoPlayNext = autoPlayNext,
+                            onAutoPlayNextChange = onAutoPlayNextChange,
+                            onRelatedVideoClick = onRelatedVideoClick
                         )
                     }
                 }
