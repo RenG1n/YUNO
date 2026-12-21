@@ -385,7 +385,8 @@ fun YunoWatchScreen(
     onBack: () -> Unit,
     resumePositionMs: Long = 0L,
     onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> },
-    onVideoResolved: (Video) -> Unit = {}
+    onVideoResolved: (Video) -> Unit = {},
+    onChannelClick: (Video) -> Unit = {}
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -472,7 +473,11 @@ fun YunoWatchScreen(
                     } else {
                         YunoVideoInfoPanel(
                             video = resolvedVideo ?: video,
-                            modifier = Modifier.weight(0.38f)
+                            modifier = Modifier.weight(0.38f),
+                            onChannelClick = {
+                                val active = resolvedVideo ?: video
+                                if (!active.channelUrl.isNullOrBlank()) onChannelClick(active)
+                            }
                         )
                     }
                 }

@@ -3,6 +3,7 @@
 
 package app.yuno.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -34,7 +35,11 @@ import coil.compose.AsyncImage
 import app.yuno.data.model.Video
 
 @Composable
-fun YunoVideoInfoPanel(video: Video, modifier: Modifier = Modifier) {
+fun YunoVideoInfoPanel(
+    video: Video,
+    modifier: Modifier = Modifier,
+    onChannelClick: (() -> Unit)? = null
+) {
     var expanded by remember(video.id) { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxWidth()
@@ -64,7 +69,11 @@ fun YunoVideoInfoPanel(video: Video, modifier: Modifier = Modifier) {
                 }
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth()
+                        .clickable(enabled = onChannelClick != null) { onChannelClick?.invoke() },
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     if (!video.channelAvatarUrl.isNullOrBlank()) {
                         AsyncImage(
                             model = video.channelAvatarUrl,

@@ -159,6 +159,17 @@ private fun YunoApp() {
                     libraryStore.updateVideoMetadata(resolved)
                     history = libraryStore.history()
                     saved = libraryStore.saved()
+                },
+                onChannelClick = { channelVideo ->
+                    val url = channelVideo.channelUrl
+                    if (!url.isNullOrBlank()) {
+                        selectedChannel = ChannelSubscription(
+                            url = url,
+                            name = channelVideo.channelName.ifBlank { "Канал YouTube" },
+                            avatarUrl = channelVideo.channelAvatarUrl
+                        )
+                        selectedVideo = null
+                    }
                 }
             )
         } else if (selectedChannel != null) {
