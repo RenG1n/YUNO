@@ -122,8 +122,7 @@ fun YunoHomeScreen(
             item {
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                        .clip(RoundedCornerShape(18.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFF39212C), CardSurface)))
+                        .yunoGlass(RoundedCornerShape(18.dp))
                         .padding(18.dp)
                 ) {
                     Text("Добро пожаловать в YUNO", fontWeight = FontWeight.Bold)
@@ -279,13 +278,13 @@ fun YunoSearchScreen(
 @Composable
 private fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-            .background(CardSurface).clickable(onClick = onClick).padding(10.dp),
+        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick).padding(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             Modifier.width(132.dp).height(84.dp).clip(RoundedCornerShape(11.dp))
-                .background(Color(0xFF30252C)),
+                .background(Brush.linearGradient(listOf(Color(0xFF44313B), Color(0xFF25232B)))),
             contentAlignment = Alignment.Center
         ) {
             if (!video.thumbnailUrl.isNullOrBlank()) {
