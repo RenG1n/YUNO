@@ -137,7 +137,7 @@ private fun YunoApp() {
                 onToggleSubscription = {
                     if (subscriptionStore.contains(channel.url)) subscriptionStore.unsubscribe(channel.url)
                     else subscriptionStore.subscribe(Video(
-                        id = "channel:\${channel.url}", title = channel.name, channelName = channel.name,
+                        id = "channel:${channel.url}", title = channel.name, channelName = channel.name,
                         thumbnailUrl = null, durationSeconds = null, viewCount = null,
                         channelUrl = channel.url, channelAvatarUrl = channel.avatarUrl
                     ))
