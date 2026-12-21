@@ -6,6 +6,7 @@ package app.yuno.player
 import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.border
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -22,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -31,6 +34,8 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.yuno.ui.YunoVisual
+import app.yuno.ui.yunoGlass
 
 @Composable
 fun YunoPlayer(
@@ -60,7 +65,7 @@ fun YunoPlayer(
         onDispose { player.release() }
     }
 
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.Top) {
+    Column(modifier.fillMaxSize().background(YunoVisual.Background), verticalArrangement = Arrangement.Top) {
         if (streamUrl.isNullOrBlank()) {
             Box(
                 Modifier.fillMaxWidth().height(230.dp)
@@ -75,23 +80,42 @@ fun YunoPlayer(
                 )
             }
         } else {
-            AndroidView(
-                modifier = Modifier.fillMaxWidth().height(230.dp),
-                factory = { viewContext ->
-                    PlayerView(viewContext).apply {
-                        this.player = player
-                        useController = true
-                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                    }
-                },
-                update = { it.player = player }
+            Box(
+                Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(18.dp))
+                    .border(
+                        1.dp,
+                        Brush.linearGradient(listOf(Color(0x55FFFFFF), Color(0x12FF557D))),
+                        RoundedCornerShape(18.dp)
+                    )
+            ) {
+                AndroidView(
+                    modifier = Modifier.fillMaxSize(),
+                    factory = { viewContext ->
+                        PlayerView(viewContext).apply {
+                            this.player = player
+                            useController = true
+                            resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                            setControllerShowTimeoutMs(3_500)
+                            setControllerHideOnTouch(true)
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                        }
+                    },
+                    update = { it.player = player }
+                )
+            }
+        }
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp)
+                .yunoGlass(RoundedCornerShape(16.dp)).padding(16.dp)
+        ) {
+            Text("СЕЙЧАС СМОТРИШЬ", color = YunoVisual.Accent, style = MaterialTheme.typography.labelSmall)
+            Text(
+                text = title,
+                modifier = Modifier.padding(top = 5.dp),
+                style = MaterialTheme.typography.titleLarge,
+                color = YunoVisual.Text
             )
         }
-        Text(
-            text = title,
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            style = MaterialTheme.typography.titleLarge
-        )
     }
 }
