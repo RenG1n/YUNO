@@ -6,8 +6,9 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Converts a single imported share link into a complete Xray-core TUN configuration.
- * Unknown transport/security options fail closed instead of silently changing semantics.
+ * Converts an imported profile into a complete Xray-core TUN configuration.
+ * Full Xray JSON outbounds are preserved; public share links are built from the
+ * supported protocol/transport fields and fail closed for unknown options.
  */
 object XrayConfigBuilder {
     fun build(config: ProxyConfig, physicalInterface: String): String {
@@ -15,11 +16,14 @@ object XrayConfigBuilder {
         require(config.port in 1..65535) { "Некорректный порт сервера." }
         require(physicalInterface.isNotBlank() && !physicalInterface.startsWith("tun")) { "Не удалось определить физический сетевой интерфейс Android." }
 
-        val outbound = JSONObject()
+        val importedOutbound = importedOutbound(config)
+        val outbound = importedOutbound ?: JSONObject()
             .put("tag", PROXY_TAG)
             .put("protocol", protocolName(config.protocol))
             .put("settings", protocolSettings(config))
-        streamSettings(config)?.let { outbound.put("streamSettings", it) }
+        if (importedOutbound == null) {
+            streamSettings(config)?.let { outbound.put("streamSettings", it) }
+        }
 
         val inbound = JSONObject()
             .put("tag", TUN_TAG)
@@ -52,6 +56,48 @@ object XrayConfigBuilder {
             .put("outbounds", outbounds)
             .put("routing", routing)
             .toString()
+    }
+
+    /**
+     * Xray JSON imports retain the complete outbound object. Reconstructing it
+     * from the small share-link model would discard valid Xray-only fields such
+     * as mux, sockopt, multiple servers, custom TLS and transport options.
+     */
+    private fun importedOutbound(config: ProxyConfig): JSONObject? {
+        val raw = config.rawConfig.trim()
+        if (!raw.startsWith("{")) return null
+
+        val outbound = JSONObject(raw)
+        val rawProtocol = outbound.optString("protocol").lowercase()
+        val acceptedProtocols = when (config.protocol) {
+            ProxyProtocol.VLESS -> setOf("vless")
+            ProxyProtocol.VMESS -> setOf("vmess")
+            ProxyProtocol.SHADOWSOCKS -> setOf("shadowsocks")
+            ProxyProtocol.SOCKS5 -> setOf("socks")
+            ProxyProtocol.TROJAN -> setOf("trojan")
+            ProxyProtocol.HYSTERIA2 -> setOf("hysteria", "hysteria2", "hy2")
+        }
+        require(rawProtocol in acceptedProtocols) {
+            "Протокол Xray JSON не совпадает с импортированным профилем."
+        }
+
+        val settings = outbound.optJSONObject("settings")
+            ?: error("В Xray JSON отсутствует settings.")
+        val endpoint = when (config.protocol) {
+            ProxyProtocol.VLESS, ProxyProtocol.VMESS ->
+                settings.optJSONArray("vnext")?.optJSONObject(0)
+                    ?: error("В Xray JSON отсутствует vnext.")
+            else -> settings.optJSONArray("servers")?.optJSONObject(0) ?: settings
+        }
+        val server = endpoint.optString("address").ifBlank { endpoint.optString("server") }
+        val port = endpoint.optInt("port", -1)
+        require(server.equals(config.server, ignoreCase = true) && port == config.port) {
+            "Адрес Xray JSON не совпадает с импортированным профилем."
+        }
+
+        return outbound
+            .put("tag", PROXY_TAG)
+            .put("protocol", protocolName(config.protocol))
     }
 
     private fun protocolName(protocol: ProxyProtocol): String = when (protocol) {

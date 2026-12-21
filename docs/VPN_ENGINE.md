@@ -20,6 +20,10 @@ builds an Android AAR with gomobile in GitHub Actions.
 
 The current parser supports public share links and ordinary Xray JSON outbound
 profiles/arrays for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2.
+When a JSON outbound is imported, YUNO retains the complete outbound object
+(including Xray-only fields such as mux, sockopt, multi-server lists and
+transport/TLS options) and only remaps its tag and canonical protocol name.
+Public URI links are still generated from the supported share-link fields.
 Encrypted Happ subscription containers (happ://crypto / happ://crypt) are
 not supported because their decryption format has not been implemented.
 
