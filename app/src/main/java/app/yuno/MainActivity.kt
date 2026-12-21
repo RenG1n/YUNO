@@ -47,11 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
+import app.yuno.data.YunoSubscriptionStore
 import app.yuno.data.model.Video
 import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoHomeScreen
 import app.yuno.ui.YunoLibraryScreen
 import app.yuno.ui.YunoSearchScreen
+import app.yuno.ui.YunoSubscriptionsScreen
 import app.yuno.ui.YunoWatchScreen
 import app.yuno.ui.YunoVisual
 import app.yuno.ui.yunoGlass
@@ -80,6 +82,8 @@ class MainActivity : ComponentActivity() {
 private fun YunoApp() {
     val context = LocalContext.current
     val libraryStore = remember(context) { YunoLibraryStore(context) }
+    val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
+    var subscriptions by remember(subscriptionStore) { mutableStateOf(subscriptionStore.all()) }
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
@@ -95,6 +99,15 @@ private fun YunoApp() {
     fun toggleSaved(video: Video) {
         libraryStore.toggleSaved(video)
         saved = libraryStore.saved()
+    }
+
+    fun toggleSubscription(video: Video) {
+        if (subscriptionStore.contains(video.channelUrl)) {
+            video.channelUrl?.let(subscriptionStore::unsubscribe)
+        } else {
+            subscriptionStore.subscribe(video)
+        }
+        subscriptions = subscriptionStore.all()
     }
 
     MaterialTheme(
@@ -148,7 +161,9 @@ private fun YunoApp() {
                             modifier = Modifier.weight(1f),
                             onVideoClick = ::openVideo,
                             isSaved = { video -> saved.any { it.id == video.id } },
-                            onToggleSaved = ::toggleSaved
+                            onToggleSaved = ::toggleSaved,
+                            isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
+                            onSubscribe = ::toggleSubscription
                         )
                         YunoDestination.SEARCH -> YunoSearchScreen(
                             query = searchQuery,
@@ -156,16 +171,22 @@ private fun YunoApp() {
                             modifier = Modifier.weight(1f),
                             onVideoClick = ::openVideo,
                             isSaved = { video -> saved.any { it.id == video.id } },
-                            onToggleSaved = ::toggleSaved
+                            onToggleSaved = ::toggleSaved,
+                            isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
+                            onSubscribe = ::toggleSubscription
                         )
                         YunoDestination.SHORTS -> YunoEmptyScreen(
                             title = "Shorts",
                             description = "Короткие видео подключим отдельным разделом.",
                             modifier = Modifier.weight(1f)
                         )
-                        YunoDestination.SUBSCRIPTIONS -> YunoEmptyScreen(
-                            title = "Подписки",
-                            description = "Здесь появятся новые видео выбранных каналов.",
+                        YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
+                            subscriptions = subscriptions,
+                            onUnsubscribe = { channel ->
+                                subscriptionStore.unsubscribe(channel.url)
+                                subscriptions = subscriptionStore.all()
+                            },
+                            onVideoClick = ::openVideo,
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.PROFILE -> YunoLibraryScreen(
