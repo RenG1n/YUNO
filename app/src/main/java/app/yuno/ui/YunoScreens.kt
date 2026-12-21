@@ -287,7 +287,7 @@ fun YunoSearchScreen(
 }
 
 @Composable
-private fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit) {
+fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick).padding(10.dp),
