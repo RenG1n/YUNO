@@ -33,6 +33,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -327,9 +328,12 @@ fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
     var loading by remember(video.id) { mutableStateOf(true) }
+    var retryCount by remember(video.id) { mutableStateOf(0) }
 
-    LaunchedEffect(video.id) {
+    LaunchedEffect(video.id, retryCount) {
         loading = true
+        error = null
+        resolvedVideo = null
         when (val result = YunoVideoSource.resolveStream(video.id)) {
             is VideoSourceResult.Success -> resolvedVideo = result.value
             is VideoSourceResult.Failure -> error = result.message
@@ -351,15 +355,19 @@ fun YunoWatchScreen(video: Video, onBack: () -> Unit) {
             loading -> Box(Modifier.fillMaxWidth().height(230.dp), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator(color = YunoAccent)
             }
-            error != null -> Text(
-                error.orEmpty(),
-                modifier = Modifier.padding(18.dp),
-                color = MutedText
-            )
+            error != null -> Column(
+                Modifier.fillMaxWidth().padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(error.orEmpty(), color = MutedText)
+                Spacer(Modifier.height(12.dp))
+                OutlinedButton(onClick = { retryCount++ }) { Text("Повторить") }
+            }
             resolvedVideo?.streamUrl != null -> YunoPlayer(
                 streamUrl = resolvedVideo?.streamUrl,
                 title = resolvedVideo?.title ?: video.title,
-                modifier = Modifier.fillMaxSize()
+                modifier = Modifier.fillMaxSize(),
+                onPlaybackError = { error = it }
             )
         }
     }
