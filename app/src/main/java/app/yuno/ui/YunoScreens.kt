@@ -65,55 +65,98 @@ private val CardSurface = Color(0xFF202027)
 private val MutedText = Color(0xFF9B9BA6)
 
 @Composable
-fun YunoHomeScreen(modifier: Modifier = Modifier) {
-    val categories = listOf("Все", "Музыка", "Игры", "Трансляции", "Подкасты")
-    var selectedCategory by remember { mutableStateOf("Все") }
+fun YunoHomeScreen(
+    history: List<Video>,
+    modifier: Modifier = Modifier,
+    onVideoClick: (Video) -> Unit,
+    isSaved: (Video) -> Boolean,
+    onToggleSaved: (Video) -> Unit
+) {
+    var related by remember { mutableStateOf<List<Video>>(emptyList()) }
+    var relatedError by remember { mutableStateOf<String?>(null) }
+    var loadingRelated by remember { mutableStateOf(false) }
+    val latestVideo = history.firstOrNull()
+
+    LaunchedEffect(latestVideo?.id) {
+        related = emptyList()
+        relatedError = null
+        if (latestVideo != null) {
+            loadingRelated = true
+            when (val result = YunoVideoSource.getRelated(latestVideo.id)) {
+                is VideoSourceResult.Success -> related = result.value
+                is VideoSourceResult.Failure -> relatedError = result.message
+            }
+            loadingRelated = false
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(bottom = 20.dp)
+        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(categories) { category ->
-                    FilterChip(
-                        selected = selectedCategory == category,
-                        onClick = { selectedCategory = category },
-                        label = { Text(category) }
-                    )
-                }
-            }
-        }
-        item {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 20.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text("Главная", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 Text(
-                    "YUNO",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(Modifier.height(5.dp))
-                Text(
-                    "Найди видео через поиск — результаты загружаются напрямую из YouTube.",
+                    "Продолжай смотреть и находи похожие видео.",
                     color = MutedText,
                     style = MaterialTheme.typography.bodyMedium
                 )
             }
         }
-        item {
-            Box(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF39212C), Color(0xFF202027))))
-                    .padding(18.dp)
-            ) {
-                Column {
-                    Text("Твоя видеотека", fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(6.dp))
-                    Text("Поиск и воспроизведение подключены. Выбери видео в разделе поиска.")
+        if (latestVideo != null) {
+            item {
+                Column(Modifier.padding(horizontal = 16.dp)) {
+                    Text("Продолжить просмотр", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    VideoResultCard(
+                        video = latestVideo,
+                        onClick = { onVideoClick(latestVideo) },
+                        saved = isSaved(latestVideo),
+                        onToggleSaved = { onToggleSaved(latestVideo) }
+                    )
                 }
+            }
+        } else {
+            item {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF39212C), CardSurface)))
+                        .padding(18.dp)
+                ) {
+                    Text("Добро пожаловать в YUNO", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(5.dp))
+                    Text("Найди первое видео через поиск. История и рекомендации появятся здесь.", color = MutedText)
+                }
+            }
+        }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Text("Похожие видео", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                when {
+                    latestVideo == null -> Text("Открой видео, чтобы получить рекомендации по теме.", color = MutedText)
+                    loadingRelated -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = YunoAccent)
+                        Spacer(Modifier.width(10.dp))
+                        Text("Загружаем рекомендации…", color = MutedText)
+                    }
+                    related.isNotEmpty() -> Unit
+                    relatedError != null -> Text(relatedError.orEmpty(), color = MutedText)
+                    else -> Text("Пока нет доступных рекомендаций для этого видео.", color = MutedText)
+                }
+            }
+        }
+        items(related, key = { "related:${it.id}" }) { video ->
+            Box(Modifier.padding(horizontal = 16.dp)) {
+                VideoResultCard(
+                    video = video,
+                    onClick = { onVideoClick(video) },
+                    saved = isSaved(video),
+                    onToggleSaved = { onToggleSaved(video) }
+                )
             }
         }
     }
