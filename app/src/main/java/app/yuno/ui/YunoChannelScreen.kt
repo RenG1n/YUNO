@@ -48,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.data.model.Video
+import app.yuno.data.model.VideoSearchPage
 import app.yuno.data.model.VideoSourceResult
 import kotlinx.coroutines.launch
 import app.yuno.data.source.YunoVideoSource
