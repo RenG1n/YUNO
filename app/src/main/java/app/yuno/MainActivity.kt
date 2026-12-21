@@ -138,7 +138,9 @@ private fun YunoApp() {
                             query = searchQuery,
                             onQueryChange = { searchQuery = it },
                             modifier = Modifier.weight(1f),
-                            onVideoClick = ::openVideo
+                            onVideoClick = ::openVideo,
+                            isSaved = { video -> saved.any { it.id == video.id } },
+                            onToggleSaved = ::toggleSaved
                         )
                         YunoDestination.SHORTS -> YunoEmptyScreen(
                             title = "Shorts",
