@@ -126,11 +126,12 @@ object YunoVideoSource : VideoSource {
     ): VideoSourceResult<PlaylistVideoPage> = withContext(Dispatchers.IO) {
         runCatching {
             initialize()
-            require(isYouTubePlaylistUrl(playlistUrl)) {
+            val normalizedUrl = normalizePlaylistUrl(playlistUrl)
+            require(isYouTubePlaylistUrl(normalizedUrl)) {
                 "Вставь ссылку YouTube-плейлиста с параметром list=."
             }
             if (cursor == null) {
-                val info = PlaylistInfo.getInfo(ServiceList.YouTube, playlistUrl)
+                val info = PlaylistInfo.getInfo(ServiceList.YouTube, normalizedUrl)
                 PlaylistVideoPage(
                     details = PlaylistDetails(
                         title = info.name.ifBlank { "Плейлист YouTube" },
@@ -147,7 +148,7 @@ object YunoVideoSource : VideoSource {
             } else {
                 val nextPage = PlaylistInfo.getMoreItems(
                     ServiceList.YouTube,
-                    playlistUrl,
+                    normalizedUrl,
                     cursor.toNewPipePage()
                 )
                 PlaylistVideoPage(
@@ -167,9 +168,19 @@ object YunoVideoSource : VideoSource {
         )
     }
 
+    private fun normalizePlaylistUrl(value: String): String {
+        val trimmed = value.trim()
+        return if (trimmed.startsWith("http://", true) || trimmed.startsWith("https://", true)) {
+            trimmed
+        } else {
+            "https://$trimmed"
+        }
+    }
+
     private fun isYouTubePlaylistUrl(value: String): Boolean {
         val uri = runCatching { android.net.Uri.parse(value.trim()) }.getOrNull()
             ?: return false
+        if (uri.scheme != "https" && uri.scheme != "http") return false
         val host = uri.host?.lowercase() ?: return false
         val isYouTubeHost = host == "youtube.com" ||
             host == "www.youtube.com" ||

@@ -51,7 +51,7 @@ class YunoSearchHistoryStore(context: Context) {
     private companion object {
         const val KEY_QUERIES = "recent_queries"
         const val MAX_QUERIES = 12
-        const val MAX_QUERY_LENGTH = 80
+        const val MAX_QUERY_LENGTH = 512
         const val MIN_QUERY_LENGTH = 2
     }
 }

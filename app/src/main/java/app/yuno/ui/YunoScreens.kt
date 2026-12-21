@@ -558,12 +558,17 @@ fun YunoWatchScreen(
         loading = true
         error = null
         resolvedVideo = null
-        when (val result = YunoVideoSource.resolveStream(video.id)) {
-            is VideoSourceResult.Success -> {
-                resolvedVideo = result.value
-                onVideoResolved(result.value)
+        if (retryCount == 0 && !video.streamUrl.isNullOrBlank()) {
+            resolvedVideo = video
+            onVideoResolved(video)
+        } else {
+            when (val result = YunoVideoSource.resolveStream(video.id)) {
+                is VideoSourceResult.Success -> {
+                    resolvedVideo = result.value
+                    onVideoResolved(result.value)
+                }
+                is VideoSourceResult.Failure -> error = result.message
             }
-            is VideoSourceResult.Failure -> error = result.message
         }
         loading = false
     }
