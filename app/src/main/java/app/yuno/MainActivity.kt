@@ -91,9 +91,13 @@ private fun YunoApp() {
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
 
-    fun openVideo(video: Video) {
+    fun recordVideo(video: Video) {
         libraryStore.addToHistory(video)
         history = libraryStore.history()
+    }
+
+    fun openVideo(video: Video) {
+        recordVideo(video)
         selectedVideo = video
     }
 
@@ -176,7 +180,7 @@ private fun YunoApp() {
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
                             onSubscribe = ::toggleSubscription
                         )
-                        YunoDestination.SHORTS -> YunoShortsScreen(modifier = Modifier.weight(1f))
+                        YunoDestination.SHORTS -> YunoShortsScreen(modifier = Modifier.weight(1f), onVideoSeen = ::recordVideo)
                         YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
                             subscriptions = subscriptions,
                             onUnsubscribe = { channel ->
