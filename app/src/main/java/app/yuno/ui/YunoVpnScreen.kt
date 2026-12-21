@@ -56,6 +56,7 @@ import app.yuno.vpn.ConfigImportResult
 import app.yuno.vpn.HappConfigParser
 import app.yuno.vpn.ProxyConfig
 import app.yuno.vpn.ProxyConfigStore
+import app.yuno.vpn.ProxyDiagnostics
 import app.yuno.vpn.VpnRoutingMode
 import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.XrayConfigBuilder
@@ -103,6 +104,9 @@ fun YunoVpnScreen(
         )
     }
     var vpnError by remember { mutableStateOf<String?>(null) }
+    var diagnosticMessage by remember { mutableStateOf<String?>(null) }
+    var diagnosticReachable by remember { mutableStateOf(false) }
+    var diagnosticBusy by remember { mutableStateOf(false) }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
@@ -125,9 +129,11 @@ fun YunoVpnScreen(
         onDispose { context.unregisterReceiver(receiver) }
     }
     val vpnBusy = vpnState == YunoVpnService.STATE_CONNECTING ||
+        vpnState == YunoVpnService.STATE_RECONNECTING ||
         vpnState == YunoVpnService.STATE_DISCONNECTING
     val vpnActive = vpnState == YunoVpnService.STATE_CONNECTED ||
-        vpnState == YunoVpnService.STATE_CONNECTING
+        vpnState == YunoVpnService.STATE_CONNECTING ||
+        vpnState == YunoVpnService.STATE_RECONNECTING
     val scope = rememberCoroutineScope()
     val vpnPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -320,6 +326,7 @@ fun YunoVpnScreen(
                 val stateLabel = when (vpnState) {
                     YunoVpnService.STATE_CONNECTING -> "Подключение…"
                     YunoVpnService.STATE_CONNECTED -> "Подключено"
+                    YunoVpnService.STATE_RECONNECTING -> "Восстановление соединения…"
                     YunoVpnService.STATE_DISCONNECTING -> "Отключение…"
                     YunoVpnService.STATE_ERROR -> "Ошибка подключения"
                     else -> "Отключено"
@@ -334,6 +341,48 @@ fun YunoVpnScreen(
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
                 Text("Статус подтверждается самим VPN-сервисом, а не фактом отправки команды.", color = YunoVisual.Muted)
+                diagnosticMessage?.let {
+                    Text(
+                        it,
+                        color = if (diagnosticReachable) YunoVisual.Accent else MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        enabled = !diagnosticBusy && selectedConfigId != null,
+                        onClick = {
+                            val selected = configs.firstOrNull { it.id == selectedConfigId }
+                            if (selected == null) {
+                                diagnosticReachable = false
+                                diagnosticMessage = "Сначала выбери сервер."
+                            } else {
+                                scope.launch {
+                                    diagnosticBusy = true
+                                    diagnosticMessage = "Проверяю доступность TCP-порта…"
+                                    try {
+                                        val result = ProxyDiagnostics.check(
+                                            selected,
+                                            context.getSystemService(ConnectivityManager::class.java)
+                                        )
+                                        diagnosticReachable = result.reachable
+                                        diagnosticMessage = if (result.reachable) {
+                                            "${result.message} Задержка: ${result.latencyMs} мс."
+                                        } else result.message
+                                    } catch (_: Exception) {
+                                        diagnosticReachable = false
+                                        diagnosticMessage = "Ошибка проверки сервера. Попробуй ещё раз."
+                                    } finally {
+                                        diagnosticBusy = false
+                                    }
+                                }
+                            }
+                        }
+                    ) {
+                        Text(if (diagnosticBusy) "Проверка…" else "Проверить сервер")
+                    }
+                    Text("Проверка TCP, не тест полного VPN-туннеля", color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = ::connectSelected, enabled = !vpnActive && !vpnBusy && configs.isNotEmpty()) {
                         Text(if (vpnBusy) "Подождите…" else "Подключить")
