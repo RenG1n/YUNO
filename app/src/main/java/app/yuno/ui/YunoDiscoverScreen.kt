@@ -63,7 +63,8 @@ fun YunoDiscoverScreen(
     isSaved: (Video) -> Boolean,
     onToggleSaved: (Video) -> Unit,
     isSubscribed: (Video) -> Boolean,
-    onSubscribe: (Video) -> Unit
+    onSubscribe: (Video) -> Unit,
+    onChannelClick: (Video) -> Unit = {}
 ) {
     var selected by rememberSaveable { mutableStateOf(0) }
     var refreshVersion by remember { mutableStateOf(0) }
@@ -133,7 +134,8 @@ fun YunoDiscoverScreen(
                         saved = isSaved(history.first()),
                         onToggleSaved = { onToggleSaved(history.first()) },
                         subscribed = isSubscribed(history.first()),
-                        onSubscribe = { onSubscribe(history.first()) }
+                        onSubscribe = { onSubscribe(history.first()) },
+                        onChannelClick = { onChannelClick(history.first()) }
                     )
                 }
             }
@@ -162,7 +164,8 @@ fun YunoDiscoverScreen(
                     saved = isSaved(video),
                     onToggleSaved = { onToggleSaved(video) },
                     subscribed = isSubscribed(video),
-                    onSubscribe = { onSubscribe(video) }
+                    onSubscribe = { onSubscribe(video) },
+                    onChannelClick = { onChannelClick(video) }
                 )
             }
         }
