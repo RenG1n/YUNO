@@ -6,7 +6,7 @@ Gradle and must remain covered by their respective licenses.
 
 | Component | Version | Purpose | License |
 |---|---:|---|---|
-| NewPipe Extractor | v0.27.2 | YouTube metadata, search and stream extraction | GPL-3.0-or-later |
+| NewPipe Extractor | v0.26.5 | YouTube metadata, search and stream extraction | GPL-3.0-or-later |
 | AndroidX Media3 | 1.5.1 | Audio/video playback (including HLS and DASH modules) | Apache-2.0 |
 | Jetpack Compose | BOM 2024.12.01 | Native Android UI | Apache-2.0 |
 | Coil | 2.7.0 | Thumbnail loading | Apache-2.0 |

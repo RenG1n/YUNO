@@ -43,7 +43,7 @@ dependencies {
     implementation("androidx.media3:media3-ui:1.5.1")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.27.2")
+    implementation("com.github.teamnewpipe:NewPipeExtractor:v0.26.5")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
