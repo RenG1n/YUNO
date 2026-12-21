@@ -34,6 +34,7 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -173,10 +174,18 @@ fun YunoVpnScreen(
         }
         try {
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
-            val activeNetwork = connectivity.activeNetwork
-            val physicalInterface = activeNetwork?.let { connectivity.getLinkProperties(it)?.interfaceName }
-                ?.takeIf { it.isNotBlank() && !it.startsWith("tun") }
-                ?: error("Не удалось определить активный физический интерфейс. Переключись на Wi-Fi или мобильную сеть и попробуй снова.")
+            val physicalInterface = connectivity.allNetworks.mapNotNull { network ->
+                val capabilities = connectivity.getNetworkCapabilities(network)
+                    ?: return@mapNotNull null
+                if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
+                    !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                ) return@mapNotNull null
+                val interfaceName = connectivity.getLinkProperties(network)?.interfaceName
+                    ?.takeIf { it.isNotBlank() && !it.startsWith("tun", ignoreCase = true) }
+                    ?: return@mapNotNull null
+                Triple(interfaceName, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED), network)
+            }.sortedByDescending { it.second }.firstOrNull()?.first
+                ?: error("Не удалось определить физическую сеть Wi-Fi или мобильной связи.")
             pendingConfigJson = XrayConfigBuilder.build(config, physicalInterface)
             pendingPackages = packages
             val prepareIntent = VpnService.prepare(context)
