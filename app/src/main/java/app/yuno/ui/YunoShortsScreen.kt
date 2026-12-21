@@ -53,10 +53,7 @@ import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 
 @Composable
-fun YunoShortsScreen(
-    modifier: Modifier = Modifier,
-    onVideoOpened: (Video) -> Unit
-) {
+fun YunoShortsScreen(modifier: Modifier = Modifier) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
