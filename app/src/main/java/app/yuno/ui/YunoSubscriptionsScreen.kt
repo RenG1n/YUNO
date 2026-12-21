@@ -2,6 +2,7 @@
 // Copyright (C) 2026 YUNO contributors
 package app.yuno.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -48,6 +49,7 @@ fun YunoSubscriptionsScreen(
     subscriptions: List<ChannelSubscription>,
     onUnsubscribe: (ChannelSubscription) -> Unit,
     onVideoClick: (Video) -> Unit,
+    onChannelClick: (ChannelSubscription) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var feed by remember { mutableStateOf<List<Video>>(emptyList()) }
@@ -102,7 +104,7 @@ fun YunoSubscriptionsScreen(
                         modifier = Modifier.size(44.dp).clip(CircleShape), contentScale = ContentScale.Crop
                     )
                     Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-                        Text(channel.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(channel.name, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clickable { onChannelClick(channel) })
                         Text("Канал YouTube", color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
                     }
                     IconButton(onClick = { onUnsubscribe(channel) }) {
