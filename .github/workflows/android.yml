@@ -41,7 +41,8 @@ jobs:
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
       - name: Install Android NDK
-        run: "$SDKMANAGER" --install "ndk;27.2.12479018"
+        run: |
+          "$SDKMANAGER" --install "ndk;27.2.12479018"
       - name: Build Xray Android library
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
