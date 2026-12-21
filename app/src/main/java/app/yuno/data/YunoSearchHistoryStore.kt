@@ -15,7 +15,7 @@ class YunoSearchHistoryStore(context: Context) {
         val raw = preferences.getString(KEY_QUERIES, null) ?: return emptyList()
         return runCatching {
             val array = JSONArray(raw)
-            buildList {
+            buildList<String> {
                 for (index in 0 until array.length()) {
                     val query = array.optString(index).trim()
                     if (query.isNotBlank() && none { it.equals(query, ignoreCase = true) }) add(query)
