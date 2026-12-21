@@ -27,5 +27,5 @@ gomobile init
 mkdir -p "${ROOT}/app/libs"
 cd "${ROOT}/xraybridge"
 go mod tidy
-gomobile bind -v -target=android -androidapi 23 -o "${ROOT}/app/libs/xray.aar" .
+gomobile bind -v -ldflags=-checklinkname=0 -target=android -androidapi 23 -o "${ROOT}/app/libs/xray.aar" .
 echo "Created app/libs/xray.aar"
