@@ -53,7 +53,7 @@ import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 
 @Composable
-fun YunoShortsScreen(modifier: Modifier = Modifier) {
+fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -119,7 +119,7 @@ fun YunoShortsScreen(modifier: Modifier = Modifier) {
                     key = { index -> videos[index].id }
                 ) { page ->
                     val video = videos[page]
-                    YunoShortClip(video = video, active = pagerState.currentPage == page)
+                    YunoShortClip(video = video, active = pagerState.currentPage == page, onVideoSeen = onVideoSeen)
                 }
                 Row(
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
@@ -137,7 +137,7 @@ fun YunoShortsScreen(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun YunoShortClip(video: Video, active: Boolean) {
+private fun YunoShortClip(video: Video, active: Boolean, onVideoSeen: (Video) -> Unit) {
     val context = LocalContext.current
     var streamUrl by remember(video.id) { mutableStateOf<String?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -145,6 +145,10 @@ private fun YunoShortClip(video: Video, active: Boolean) {
     var retry by remember(video.id) { mutableStateOf(0) }
     var paused by remember(video.id) { mutableStateOf(false) }
     var muted by remember(video.id) { mutableStateOf(false) }
+
+    LaunchedEffect(video.id, active) {
+        if (active) onVideoSeen(video)
+    }
 
     LaunchedEffect(video.id, retry, active) {
         if (!active) return@LaunchedEffect
