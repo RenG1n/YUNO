@@ -37,7 +37,7 @@ class ProxyConfigStore(context: Context) {
     }
 
     @Synchronized
-    fun import(configs: List<ProxyConfig>): Int {
+    fun saveImported(configs: List<ProxyConfig>): Int {
         if (configs.isEmpty()) return 0
         val merged = (all() + configs).distinctBy { it.id }
         val payload = JSONArray().apply {
