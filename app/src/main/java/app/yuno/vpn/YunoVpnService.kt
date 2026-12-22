@@ -143,11 +143,14 @@ class YunoVpnService : VpnService() {
             val iface = connectivity.getLinkProperties(network)?.interfaceName
                 ?.takeIf { it.isNotBlank() && !it.startsWith("tun", ignoreCase = true) }
                 ?: return@mapNotNull null
-            Triple(network, iface, caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED))
+            YunoNetworkCandidate(
+                network = network,
+                interfaceName = iface,
+                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            )
         }
-        return candidates.sortedByDescending { it.third }
-            .firstOrNull()
-            ?.let { it.first to it.second }
+        return YunoNetworkSelector.select(candidates, physicalInterfaceName)
+            ?.let { it.network to it.interfaceName }
     }
 
     private fun startNetworkMonitoring() {
