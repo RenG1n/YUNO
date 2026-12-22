@@ -403,7 +403,7 @@ fun YunoVpnScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
-                        enabled = !diagnosticBusy && selectedConfigId != null,
+                        enabled = !diagnosticBusy && selectedConfigId != null && !vpnActive,
                         onClick = {
                             val selected = configs.firstOrNull { it.id == selectedConfigId }
                             if (selected == null) {
@@ -434,7 +434,12 @@ fun YunoVpnScreen(
                     ) {
                         Text(if (diagnosticBusy) "Проверка…" else "Проверить сервер")
                     }
-                    Text("Проверка TCP, не тест полного VPN-туннеля", color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
+                    Text(
+                        if (vpnActive) "Прямая TCP-проверка отключена при активном маршруте."
+                        else "Проверка TCP напрямую, не тест полного VPN-туннеля.",
+                        color = YunoVisual.Muted,
+                        style = MaterialTheme.typography.labelSmall
+                    )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = ::connectSelected, enabled = !vpnActive && !vpnBusy && configs.isNotEmpty()) {
