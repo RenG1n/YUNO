@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -52,8 +53,22 @@ import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import androidx.compose.runtime.snapshotFlow
 
 private data class DiscoverCategory(val title: String, val query: String)
+
+private data class DiscoverPaginationSnapshot(
+    val lastVisibleIndex: Int,
+    val totalItemsCount: Int,
+    val cursor: ExtractorPageCursor?,
+    val loading: Boolean,
+    val loadingMore: Boolean,
+    val pageError: String?,
+    val initialError: String?,
+    val hasVideos: Boolean
+)
 
 private val discoverCategories = listOf(
     DiscoverCategory("Для вас", "популярные интересные видео"),
@@ -83,6 +98,7 @@ fun YunoDiscoverScreen(
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var pageError by remember { mutableStateOf<String?>(null) }
+    val feedListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(selected, refreshVersion) {
@@ -102,7 +118,56 @@ fun YunoDiscoverScreen(
         loading = false
     }
 
+    LaunchedEffect(selected) {
+        snapshotFlow {
+            val layout = feedListState.layoutInfo
+            DiscoverPaginationSnapshot(
+                lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index ?: -1,
+                totalItemsCount = layout.totalItemsCount,
+                cursor = nextPageCursor,
+                loading = loading,
+                loadingMore = loadingMore,
+                pageError = pageError,
+                initialError = error,
+                hasVideos = videos.isNotEmpty()
+            )
+        }.distinctUntilChanged().collect { state ->
+            if (
+                state.loading ||
+                state.loadingMore ||
+                state.initialError != null ||
+                state.pageError != null ||
+                !state.hasVideos ||
+                state.cursor == null ||
+                state.lastVisibleIndex < (state.totalItemsCount - 4).coerceAtLeast(0)
+            ) {
+                return@collect
+            }
+
+            val requestedCategory = selected
+            val categoryQuery = discoverCategories[requestedCategory].query
+            val token = state.cursor
+            loadingMore = true
+            pageError = null
+            try {
+                when (val result = YunoVideoSource.search(categoryQuery, token)) {
+                    is VideoSourceResult.Success -> if (selected == requestedCategory) {
+                        val known = videos.mapTo(mutableSetOf()) { it.id }
+                        videos = videos + result.value.videos.filter { known.add(it.id) }
+                        nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                    }
+                    is VideoSourceResult.Failure -> if (selected == requestedCategory) {
+                        pageError = result.message
+                    }
+                }
+            } finally {
+                if (selected == requestedCategory) loadingMore = false
+            }
+        }
+    }
+
     LazyColumn(
+        state = feedListState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -194,15 +259,25 @@ fun YunoDiscoverScreen(
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
-        if (!loading && error == null && videos.isNotEmpty() && nextPageCursor != null) {
+        if (loadingMore) {
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = YunoVisual.Accent)
+                    Text("  Загружаем новые видео…", color = YunoVisual.Muted)
+                }
+            }
+        }
+        if (pageError != null && nextPageCursor != null) {
             item {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    if (pageError != null) {
-                        Text(pageError.orEmpty(), color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
-                    }
+                    Text(pageError.orEmpty(), color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = {
                             val requestedCategory = selected
@@ -211,26 +286,25 @@ fun YunoDiscoverScreen(
                             scope.launch {
                                 loadingMore = true
                                 pageError = null
-                                when (val result = YunoVideoSource.search(categoryQuery, token)) {
-                                    is VideoSourceResult.Success -> {
-                                        if (selected == requestedCategory) {
+                                try {
+                                    when (val result = YunoVideoSource.search(categoryQuery, token)) {
+                                        is VideoSourceResult.Success -> if (selected == requestedCategory) {
                                             val known = videos.mapTo(mutableSetOf()) { it.id }
                                             videos = videos + result.value.videos.filter { known.add(it.id) }
-                                            nextPageCursor = result.value.nextPageCursor
+                                            nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                                        }
+                                        is VideoSourceResult.Failure -> if (selected == requestedCategory) {
+                                            pageError = result.message
                                         }
                                     }
-                                    is VideoSourceResult.Failure -> {
-                                        if (selected == requestedCategory) pageError = result.message
-                                    }
+                                } finally {
+                                    if (selected == requestedCategory) loadingMore = false
                                 }
-                                if (selected == requestedCategory) loadingMore = false
                             }
                         },
-                        modifier = Modifier.fillMaxWidth(),
                         enabled = !loadingMore
                     ) {
-                        if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        else Text(if (pageError != null) "Повторить загрузку" else "Загрузить ещё")
+                        Text("Повторить загрузку")
                     }
                 }
             }
