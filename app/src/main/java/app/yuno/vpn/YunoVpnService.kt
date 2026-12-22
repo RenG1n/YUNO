@@ -84,7 +84,7 @@ class YunoVpnService : VpnService() {
                     engineStarted = true
                     XrayRuntime.start(initialConfig, requireNotNull(tun).fd)
                     startNetworkMonitoring()
-                    updateNotification("VPN подключён")
+                    updateNotification("Xray запущен · трафик не проверен")
                     publishState(STATE_CONNECTED)
                 } catch (failure: Exception) {
                     stopNetworkMonitoring()
@@ -186,14 +186,14 @@ class YunoVpnService : VpnService() {
         if (interfaceName == physicalInterfaceName && engineStarted) {
             if (readPersistedState() == STATE_RECONNECTING) {
                 publishState(STATE_CONNECTED)
-                updateNotification("VPN подключён")
+                updateNotification("Xray запущен · трафик не проверен")
             }
             return
         }
 
         try {
             publishState(STATE_RECONNECTING, "Переподключение через новую сеть…")
-            updateNotification("Переподключение…")
+            updateNotification("Восстановление Xray…")
             val updatedConfig = withPhysicalInterface(requireNotNull(activeConfig), interfaceName)
             stopEngine()
             engineStarted = true
@@ -201,7 +201,7 @@ class YunoVpnService : VpnService() {
             activeConfig = updatedConfig
             physicalInterfaceName = interfaceName
             publishState(STATE_CONNECTED)
-            updateNotification("VPN подключён")
+            updateNotification("Xray запущен · трафик не проверен")
         } catch (failure: Exception) {
             stopEngine()
             val reason = failure.message?.take(180)?.ifBlank { null }
