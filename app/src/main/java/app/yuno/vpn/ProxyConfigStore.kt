@@ -39,7 +39,7 @@ class ProxyConfigStore(context: Context) {
     @Synchronized
     fun saveImported(configs: List<ProxyConfig>): Int {
         if (configs.isEmpty()) return 0
-        val merged = (all() + configs).distinctBy { it.id }
+        val merged = mergeImportedConfigs(all(), configs)
         val payload = JSONArray().apply {
             merged.forEach { put(it.toJson()) }
         }.toString()
@@ -144,3 +144,17 @@ class ProxyConfigStore(context: Context) {
         const val TAG_BITS = 128
     }
 }
+
+
+/**
+ * Merge imported profiles by stable ID. A newly imported profile replaces an
+ * older copy with the same ID so refreshed credentials and endpoint settings
+ * are not silently ignored.
+ */
+internal fun mergeImportedConfigs(
+    existing: List<ProxyConfig>,
+    imported: List<ProxyConfig>
+): List<ProxyConfig> = LinkedHashMap<String, ProxyConfig>().apply {
+    existing.forEach { put(it.id, it) }
+    imported.forEach { put(it.id, it) }
+}.values.toList()
