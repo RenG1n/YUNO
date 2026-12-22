@@ -3,6 +3,7 @@
 
 package app.yuno.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -62,8 +63,8 @@ fun YunoVideoInfoPanel(
     var expanded by remember(video.id) { mutableStateOf(false) }
     Column(
         modifier = modifier.fillMaxWidth()
-            .yunoGlass(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp)
+            .background(YunoVisual.Background)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
     ) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -173,50 +174,62 @@ fun YunoVideoInfoPanel(
                 when {
                     relatedLoading -> Text("Подбираем похожие видео…", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
                     relatedVideos.isEmpty() -> Text("Пока нет доступных рекомендаций.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
-                    else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(relatedVideos.take(8), key = { "related:${it.id}" }) { related ->
-                            Column(
-                                modifier = Modifier.width(148.dp).clickable { onRelatedVideoClick(related) }
+                    else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        relatedVideos.take(8).forEach { related ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth().clickable { onRelatedVideoClick(related) },
+                                verticalAlignment = Alignment.Top
                             ) {
                                 AsyncImage(
                                     model = related.thumbnailUrl,
                                     contentDescription = related.title,
-                                    modifier = Modifier.fillMaxWidth().height(78.dp).clip(RoundedCornerShape(10.dp)),
+                                    modifier = Modifier.size(width = 136.dp, height = 76.dp)
+                                        .clip(RoundedCornerShape(8.dp)),
                                     contentScale = ContentScale.Crop
                                 )
-                                Spacer(Modifier.height(5.dp))
-                                Text(
-                                    related.title,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    fontWeight = FontWeight.SemiBold,
-                                    maxLines = 2
-                                )
-                                Text(
-                                    related.channelName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = YunoVisual.Muted,
-                                    maxLines = 1
-                                )
+                                Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                                    Text(
+                                        related.title,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 2
+                                    )
+                                    Spacer(Modifier.height(5.dp))
+                                    Text(
+                                        related.channelName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = YunoVisual.Muted,
+                                        maxLines = 1
+                                    )
+                                }
                             }
                         }
                     }
                 }
             }
             item {
-                Text("Описание", fontWeight = FontWeight.SemiBold)
-                val description = video.description?.takeIf { it.isNotBlank() }
-                if (description == null) {
-                    Text("Описание не предоставлено.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
-                } else {
-                    Text(
-                        description,
-                        color = YunoVisual.Text,
-                        style = MaterialTheme.typography.bodySmall,
-                        maxLines = if (expanded) Int.MAX_VALUE else 5
-                    )
-                    if (description.length > 220) {
-                        TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
-                            Text(if (expanded) "Свернуть" else "Показать полностью", color = YunoVisual.Accent)
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(YunoVisual.Surface)
+                        .padding(12.dp)
+                ) {
+                    Text("Описание", fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(6.dp))
+                    val description = video.description?.takeIf { it.isNotBlank() }
+                    if (description == null) {
+                        Text("Описание не предоставлено.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                    } else {
+                        Text(
+                            description,
+                            color = YunoVisual.Text,
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = if (expanded) Int.MAX_VALUE else 5
+                        )
+                        if (description.length > 220) {
+                            TextButton(onClick = { expanded = !expanded }, contentPadding = PaddingValues(0.dp)) {
+                                Text(if (expanded) "Свернуть" else "Показать полностью", color = YunoVisual.Accent)
+                            }
                         }
                     }
                 }
