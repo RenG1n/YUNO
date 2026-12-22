@@ -262,6 +262,51 @@ fun YunoSearchScreen(
     }
 
     LaunchedEffect(query) {
+        snapshotFlow {
+            val layout = searchListState.layoutInfo
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            Triple(
+                lastVisible to layout.totalItemsCount,
+                playlistNextPage,
+                playlistLoadingMore to playlistMoreError
+            )
+        }.distinctUntilChanged().collect { state ->
+            val (position, cursor, flags) = state
+            val (isLoadingMore, currentError) = flags
+            val (lastVisible, totalItems) = position
+            if (
+                query.isBlank() ||
+                playlistDetails == null ||
+                isLoadingMore ||
+                currentError != null ||
+                cursor == null ||
+                lastVisible < (totalItems - 4).coerceAtLeast(0)
+            ) {
+                return@collect
+            }
+
+            val requestedUrl = query.trim()
+            val token = cursor
+            playlistLoadingMore = true
+            playlistMoreError = null
+            try {
+                when (val result = YunoVideoSource.getPlaylist(requestedUrl, token)) {
+                    is VideoSourceResult.Success -> if (query.trim() == requestedUrl) {
+                        val known = videos.mapTo(mutableSetOf()) { it.id }
+                        videos = videos + result.value.videos.filter { known.add(it.id) }
+                        playlistNextPage = result.value.nextPageCursor?.takeUnless { it == token }
+                    }
+                    is VideoSourceResult.Failure -> if (query.trim() == requestedUrl) {
+                        playlistMoreError = result.message
+                    }
+                }
+            } finally {
+                playlistLoadingMore = false
+            }
+        }
+    }
+
+    LaunchedEffect(query) {
         if (query.isBlank()) {
             videos = emptyList()
             nextPageCursor = null
@@ -400,6 +445,7 @@ fun YunoSearchScreen(
             }
             error != null -> Text(error.orEmpty(), color = MutedText)
             playlistDetails != null -> LazyColumn(
+                state = searchListState,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
@@ -446,41 +492,47 @@ fun YunoSearchScreen(
                         onChannelClick = { onChannelClick(video) }
                     )
                 }
-                if (playlistNextPage != null) {
+                if (playlistLoadingMore) {
                     item {
-                        Button(
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !playlistLoadingMore,
-                            onClick = {
-                                val cursor = playlistNextPage ?: return@Button
-                                val requestedUrl = query.trim()
-                                scope.launch {
-                                    playlistLoadingMore = true
-                                    playlistMoreError = null
-                                    when (val result = YunoVideoSource.getPlaylist(requestedUrl, cursor)) {
-                                        is VideoSourceResult.Success -> {
-                                            if (query.trim() == requestedUrl) {
-                                                val known = videos.mapTo(mutableSetOf()) { it.id }
-                                                videos = videos + result.value.videos.filter { known.add(it.id) }
-                                                playlistNextPage = result.value.nextPageCursor
+                        Row(
+                            Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = YunoAccent)
+                            Text("  Загружаем плейлист…", color = MutedText)
+                        }
+                    }
+                }
+                if (playlistMoreError != null && playlistNextPage != null) {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(playlistMoreError.orEmpty(), color = MutedText)
+                            TextButton(
+                                onClick = {
+                                    val cursor = playlistNextPage ?: return@TextButton
+                                    val requestedUrl = query.trim()
+                                    scope.launch {
+                                        playlistLoadingMore = true
+                                        playlistMoreError = null
+                                        try {
+                                            when (val result = YunoVideoSource.getPlaylist(requestedUrl, cursor)) {
+                                                is VideoSourceResult.Success -> if (query.trim() == requestedUrl) {
+                                                    val known = videos.mapTo(mutableSetOf()) { it.id }
+                                                    videos = videos + result.value.videos.filter { known.add(it.id) }
+                                                    playlistNextPage = result.value.nextPageCursor?.takeUnless { it == cursor }
+                                                }
+                                                is VideoSourceResult.Failure -> if (query.trim() == requestedUrl) {
+                                                    playlistMoreError = result.message
+                                                }
                                             }
-                                        }
-                                        is VideoSourceResult.Failure -> {
-                                            if (query.trim() == requestedUrl) playlistMoreError = result.message
+                                        } finally {
+                                            playlistLoadingMore = false
                                         }
                                     }
-                                    playlistLoadingMore = false
-                                }
-                            }
-                        ) {
-                            if (playlistLoadingMore) {
-                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-                            } else {
-                                Text("Загрузить ещё из плейлиста")
-                            }
-                        }
-                        if (playlistMoreError != null) {
-                            Text(playlistMoreError.orEmpty(), color = MutedText)
+                                },
+                                enabled = !playlistLoadingMore
+                            ) { Text("Повторить загрузку") }
                         }
                     }
                 }
