@@ -33,6 +33,37 @@ class YunoLocalProxyService : Service() {
     private var lastNetwork: Network? = null
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
+    private val xrayHealthCheck = object : Runnable {
+        override fun run() {
+            if (!engineStarted || activeConfig == null) return
+            val running = runCatching { YunoXrayRuntime.isRunning() }.getOrDefault(false)
+            if (!running) {
+                stopNetworkMonitoring()
+                activeConfig = null
+                lastNetwork = null
+                engineStarted = false
+                YunoProxyRouting.deactivateLocalProxy()
+                publishState(
+                    YunoVpnService.STATE_ERROR,
+                    "Ядро Xray неожиданно завершило работу. Локальный маршрут отключён."
+                )
+                updateNotification("Xray остановился")
+                stopForeground(true)
+                stopSelf()
+                return
+            }
+            handler.postDelayed(this, XRAY_HEALTH_CHECK_INTERVAL_MS)
+        }
+    }
+
+    private fun startXrayHealthCheck() {
+        handler.removeCallbacks(xrayHealthCheck)
+        handler.postDelayed(xrayHealthCheck, XRAY_HEALTH_CHECK_INTERVAL_MS)
+    }
+
+    private fun stopXrayHealthCheck() {
+        handler.removeCallbacks(xrayHealthCheck)
+    }
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
@@ -88,6 +119,7 @@ class YunoLocalProxyService : Service() {
             activeConfig = config
             YunoXrayRuntime.startLocalProxy(config)
             engineStarted = true
+            startXrayHealthCheck()
             lastNetwork = connectivity.activeNetwork
             startNetworkMonitoring()
 
@@ -99,6 +131,7 @@ class YunoLocalProxyService : Service() {
                 publishState(YunoVpnService.STATE_CONNECTED)
             }
         } catch (failure: Exception) {
+            stopXrayHealthCheck()
             stopNetworkMonitoring()
             activeConfig = null
             lastNetwork = null
@@ -115,6 +148,7 @@ class YunoLocalProxyService : Service() {
     }
 
     private fun stopProxy() {
+        stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
         lastNetwork = null
@@ -187,6 +221,7 @@ class YunoLocalProxyService : Service() {
             stopEngine()
             YunoXrayRuntime.startLocalProxy(config)
             engineStarted = true
+            startXrayHealthCheck()
             publishState(YunoVpnService.STATE_CONNECTED)
             updateNotification("Локальный маршрут активен · трафик не проверен")
         } catch (failure: Exception) {
@@ -261,6 +296,7 @@ class YunoLocalProxyService : Service() {
 
     override fun onDestroy() {
         val hadActiveRoute = activeConfig != null || engineStarted
+        stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
         lastNetwork = null
@@ -275,6 +311,7 @@ class YunoLocalProxyService : Service() {
         const val ACTION_STOP = "app.yuno.localproxy.action.STOP"
         const val EXTRA_CONFIG_JSON = "app.yuno.localproxy.extra.CONFIG_JSON"
         const val EXTRA_LOCAL_PROXY_PORT = "app.yuno.localproxy.extra.PORT"
+        private const val XRAY_HEALTH_CHECK_INTERVAL_MS = 2_500L
         private const val CHANNEL_ID = "yuno_local_proxy"
         private const val NOTIFICATION_ID = 7302
     }
