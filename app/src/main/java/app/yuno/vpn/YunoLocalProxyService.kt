@@ -83,13 +83,16 @@ class YunoLocalProxyService : Service() {
 
     private fun stopProxy() {
         if (!engineStarted) {
+            // Clear stale CONNECTED/CONNECTING state after process recreation too.
             val currentState = getSharedPreferences(
                 YunoVpnService.STATE_PREFS,
                 MODE_PRIVATE
             ).getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
-            if (currentState == YunoVpnService.STATE_ERROR) {
+            if (currentState != YunoVpnService.STATE_DISCONNECTED) {
+                YunoProxyRouting.deactivateLocalProxy()
                 publishState(YunoVpnService.STATE_DISCONNECTED)
             }
+            stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
             return
         }

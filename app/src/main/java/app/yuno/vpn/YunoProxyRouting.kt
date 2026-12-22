@@ -24,9 +24,6 @@ object YunoProxyRouting {
     @Volatile
     private var previousSelector: ProxySelector? = null
 
-    @Volatile
-    private var installed = false
-
     val proxySelector: ProxySelector = object : ProxySelector() {
         override fun select(uri: URI): List<Proxy> {
             activeProxy?.let { return listOf(it) }
@@ -46,20 +43,12 @@ object YunoProxyRouting {
 
     @Synchronized
     fun installProcessProxySelector(): Boolean {
-        if (ProxySelector.getDefault() === proxySelector) {
-            installed = true
-            return true
-        }
+        if (ProxySelector.getDefault() === proxySelector) return true
         previousSelector = ProxySelector.getDefault()
         return runCatching {
             ProxySelector.setDefault(proxySelector)
-            installed = ProxySelector.getDefault() === proxySelector
-            installed
+            ProxySelector.getDefault() === proxySelector
         }.getOrDefault(false)
-    }
-
-    fun isProcessProxySelectorInstalled(): Boolean =
-        installed && ProxySelector.getDefault() === proxySelector
 
     fun activateLocalProxy(port: Int) {
         require(port in 1..65535) { "Некорректный локальный SOCKS-порт." }

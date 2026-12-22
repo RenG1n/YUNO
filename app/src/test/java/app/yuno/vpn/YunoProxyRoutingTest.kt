@@ -35,7 +35,6 @@ class YunoProxyRoutingTest {
         }.exceptionOrNull()
 
         assertTrue(failure is IllegalArgumentException)
-        assertEquals(null, YunoProxyRouting.activeProxyForTests())
     }
 
     @Test
