@@ -210,9 +210,8 @@ object XrayConfigBuilder {
             val tls = JSONObject()
                 .put("serverName", config.parameters["sni"]?.ifBlank { config.server } ?: config.server)
                 .put("alpn", stringArray(config.parameters["alpn"] ?: "h3"))
-            config.parameters["insecure"]?.let {
-                tls.put("allowInsecure", it == "1" || it.equals("true", true))
-            }
+            // Current Xray rejects allowInsecure=true. Keep certificate
+            // verification enabled even when an imported profile requests bypass.
             val hysteria = JSONObject().put("version", 2)
                 .put("auth", config.password.orEmpty())
             val stream = JSONObject()
@@ -303,8 +302,8 @@ object XrayConfigBuilder {
             config.parameters["sid"]?.takeIf { it.isNotBlank() }?.let { settings.put("shortId", it) }
             config.parameters["spx"]?.takeIf { it.isNotBlank() }?.let { settings.put("spiderX", it) }
         } else {
-            settings.put("allowInsecure", config.parameters["allowInsecure"] == "1" ||
-                config.parameters["insecure"] == "1")
+            // Xray-core removed allowInsecure=true. Never emit the removed
+            // field; certificate verification remains enabled by default.
         }
         return settings
     }
