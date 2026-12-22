@@ -82,12 +82,14 @@ fun YunoDiscoverScreen(
     var loadingMore by remember { mutableStateOf(false) }
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    var pageError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(selected, refreshVersion) {
         loading = true
         loadingMore = false
         error = null
+        pageError = null
         videos = emptyList()
         nextPageCursor = null
         when (val result = YunoVideoSource.search(discoverCategories[selected].query)) {
@@ -194,33 +196,42 @@ fun YunoDiscoverScreen(
         }
         if (!loading && error == null && videos.isNotEmpty() && nextPageCursor != null) {
             item {
-                Button(
-                    onClick = {
-                        val requestedCategory = selected
-                        val categoryQuery = discoverCategories[requestedCategory].query
-                        val token = nextPageCursor ?: return@Button
-                        scope.launch {
-                            loadingMore = true
-                            when (val result = YunoVideoSource.search(categoryQuery, token)) {
-                                is VideoSourceResult.Success -> {
-                                    if (selected == requestedCategory) {
-                                        val known = videos.mapTo(mutableSetOf()) { it.id }
-                                        videos = videos + result.value.videos.filter { known.add(it.id) }
-                                        nextPageCursor = result.value.nextPageCursor
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (pageError != null) {
+                        Text(pageError.orEmpty(), color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Button(
+                        onClick = {
+                            val requestedCategory = selected
+                            val categoryQuery = discoverCategories[requestedCategory].query
+                            val token = nextPageCursor ?: return@Button
+                            scope.launch {
+                                loadingMore = true
+                                pageError = null
+                                when (val result = YunoVideoSource.search(categoryQuery, token)) {
+                                    is VideoSourceResult.Success -> {
+                                        if (selected == requestedCategory) {
+                                            val known = videos.mapTo(mutableSetOf()) { it.id }
+                                            videos = videos + result.value.videos.filter { known.add(it.id) }
+                                            nextPageCursor = result.value.nextPageCursor
+                                        }
+                                    }
+                                    is VideoSourceResult.Failure -> {
+                                        if (selected == requestedCategory) pageError = result.message
                                     }
                                 }
-                                is VideoSourceResult.Failure -> {
-                                    if (selected == requestedCategory) error = result.message
-                                }
+                                if (selected == requestedCategory) loadingMore = false
                             }
-                            if (selected == requestedCategory) loadingMore = false
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                    enabled = !loadingMore
-                ) {
-                    if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                    else Text("Загрузить ещё")
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !loadingMore
+                    ) {
+                        if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        else Text(if (pageError != null) "Повторить загрузку" else "Загрузить ещё")
+                    }
                 }
             }
         }
