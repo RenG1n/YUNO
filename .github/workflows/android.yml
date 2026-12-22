@@ -66,6 +66,7 @@ jobs:
           retention-days: 7
       - name: Bind Xray Android library
         run: |
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
           cd xraybridge
           gomobile bind -v -ldflags='-s -w -checklinkname=0' -target=android -androidapi 23 -o ../app/libs/xray.aar .
       - name: Set up Gradle
