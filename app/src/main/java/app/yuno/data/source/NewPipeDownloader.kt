@@ -6,6 +6,9 @@ package app.yuno.data.source
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -42,9 +45,7 @@ internal class YunoNewPipeDownloader : Downloader() {
             } else {
                 connection.inputStream
             }
-            val responseBody = responseStream?.bufferedReader(Charsets.UTF_8)?.use {
-                it.readText()
-            } ?: ""
+            val responseBody = responseStream.useBoundedText(MAX_RESPONSE_BYTES)
 
             val headers = connection.headerFields
                 .filterKeys { it != null }
@@ -61,5 +62,28 @@ internal class YunoNewPipeDownloader : Downloader() {
         } finally {
             connection.disconnect()
         }
+    }
+
+    private fun InputStream?.useBoundedText(maxBytes: Int): String {
+        if (this == null) return ""
+        return use { stream ->
+            val output = ByteArrayOutputStream()
+            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+            var total = 0
+            while (true) {
+                val count = stream.read(buffer)
+                if (count < 0) break
+                total += count
+                if (total > maxBytes) {
+                    throw IOException("NewPipe response exceeds the $maxBytes byte safety limit.")
+                }
+                output.write(buffer, 0, count)
+            }
+            String(output.toByteArray(), Charsets.UTF_8)
+        }
+    }
+
+    private companion object {
+        const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
     }
 }
