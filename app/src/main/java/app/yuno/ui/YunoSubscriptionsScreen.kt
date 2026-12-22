@@ -113,12 +113,11 @@ fun YunoSubscriptionsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text("Подписки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                IconButton(onClick = { refreshVersion++ }, enabled = !loading && subscriptions.isNotEmpty()) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Обновить подписки", tint = YunoVisual.Accent)
-                }
-            }
+            Text(
+                "Подписки",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold
+            )
             Text("Локальная лента каналов, на которые ты подписался в YUNO.", color = YunoVisual.Muted)
         }
         if (subscriptions.isEmpty()) {
