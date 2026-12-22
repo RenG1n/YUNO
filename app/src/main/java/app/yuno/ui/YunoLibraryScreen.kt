@@ -133,19 +133,28 @@ fun YunoLibraryScreen(
 @Composable
 private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(8.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
             model = video.thumbnailUrl,
             contentDescription = video.title,
-            modifier = Modifier.size(width = 112.dp, height = 72.dp).clip(RoundedCornerShape(9.dp)),
+            modifier = Modifier.size(width = 112.dp, height = 63.dp).clip(RoundedCornerShape(8.dp)),
             contentScale = ContentScale.Crop
         )
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text(video.title, maxLines = 2, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
-            Text(video.channelName.ifBlank { "YouTube" }, maxLines = 1, color = LibraryMuted, style = MaterialTheme.typography.labelSmall)
+            Text(
+                buildString {
+                    append(video.channelName.ifBlank { "YouTube" })
+                    video.viewCount?.let { append(" · ").append(formatLibraryCount(it)) }
+                    video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                },
+                maxLines = 2,
+                color = LibraryMuted,
+                style = MaterialTheme.typography.labelSmall
+            )
         }
         action()
     }
@@ -162,4 +171,11 @@ private fun LibraryEmpty(title: String, description: String) {
         Text(title, fontWeight = FontWeight.SemiBold)
         Text(description, color = LibraryMuted, style = MaterialTheme.typography.bodySmall)
     }
+}
+
+private fun formatLibraryCount(value: Long): String = when {
+    value >= 1_000_000_000 -> "%.1f млрд".format(value / 1_000_000_000.0)
+    value >= 1_000_000 -> "%.1f млн".format(value / 1_000_000.0)
+    value >= 1_000 -> "%.1f тыс.".format(value / 1_000.0)
+    else -> value.toString()
 }
