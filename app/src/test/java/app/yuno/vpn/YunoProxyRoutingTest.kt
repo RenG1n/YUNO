@@ -66,6 +66,43 @@ class YunoProxyRoutingTest {
     }
 
     @Test
+    fun okHttpDoesNotReuseAnOldDirectConnectionAfterProxyActivation() {
+        val directServer = KeepAliveHttpServer()
+        FakeSocks5Server().use { socks ->
+            val previousSelector = ProxySelector.getDefault()
+            val client = OkHttpClient.Builder()
+                .proxySelector(YunoProxyRouting.proxySelector)
+                .dns { listOf(InetAddress.getByName("127.0.0.1")) }
+                .build()
+            val url = "http://cache.example:${directServer.port}/image.jpg"
+
+            try {
+                YunoProxyRouting.deactivateLocalProxy()
+                client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                    assertEquals(200, response.code)
+                    assertEquals("ok", response.body?.string())
+                }
+                assertEquals(1, directServer.requestCount())
+
+                YunoProxyRouting.activateLocalProxy(socks.port)
+                client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+                    assertEquals(200, response.code)
+                    assertEquals("ok", response.body?.string())
+                }
+
+                // The next request must reach the active SOCKS endpoint rather
+                // than reuse an idle direct socket from the previous route.
+                assertEquals("cache.example", socks.requestedHost())
+                assertEquals(1, directServer.requestCount())
+            } finally {
+                YunoProxyRouting.deactivateLocalProxy()
+                ProxySelector.setDefault(previousSelector)
+                directServer.close()
+            }
+        }
+    }
+
+    @Test
     fun okHttpActuallyConnectsThroughTheLocalSocksProxy() {
         FakeSocks5Server().use { socks ->
             YunoProxyRouting.activateLocalProxy(socks.port)
@@ -152,6 +189,65 @@ class YunoProxyRoutingTest {
                 YunoProxyRouting.deactivateLocalProxy()
                 ProxySelector.setDefault(previousSelector)
             }
+        }
+    }
+
+    /** HTTP/1.1 server that keeps connections open to expose pool reuse. */
+    private class KeepAliveHttpServer : Closeable {
+        private val server = ServerSocket(
+            0,
+            4,
+            InetAddress.getByName("127.0.0.1")
+        )
+        private val requests = java.util.concurrent.atomic.AtomicInteger()
+        @Volatile private var activeSocket: java.net.Socket? = null
+        private val worker = Thread(::serve, "yuno-test-keepalive-http").apply {
+            isDaemon = true
+            start()
+        }
+
+        val port: Int
+            get() = server.localPort
+
+        fun requestCount(): Int = requests.get()
+
+        private fun serve() {
+            try {
+                while (!server.isClosed) {
+                    server.accept().use { socket ->
+                        activeSocket = socket
+                        socket.soTimeout = 5_000
+                        val input = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1)
+                        val output = socket.getOutputStream()
+                        while (true) {
+                            val requestLine = input.readLine() ?: break
+                            if (requestLine.isBlank()) continue
+                            while (input.readLine()?.isNotEmpty() == true) {
+                                // Consume request headers.
+                            }
+                            requests.incrementAndGet()
+                            output.write(
+                                (
+                                    "HTTP/1.1 200 OK\r\n" +
+                                        "Content-Length: 2\r\n" +
+                                        "Connection: keep-alive\r\n\r\n" +
+                                        "ok"
+                                ).toByteArray(Charsets.ISO_8859_1)
+                            )
+                            output.flush()
+                        }
+                        activeSocket = null
+                    }
+                }
+            } catch (_: Exception) {
+                // close() ends the accept/read loops.
+            }
+        }
+
+        override fun close() {
+            runCatching { activeSocket?.close() }
+            runCatching { server.close() }
+            worker.join(1_000)
         }
     }
 
