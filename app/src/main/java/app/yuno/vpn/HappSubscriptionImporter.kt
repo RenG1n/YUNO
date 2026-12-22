@@ -25,7 +25,7 @@ object HappSubscriptionImporter {
         }
 
         var connection: HttpURLConnection? = null
-        try {
+        return try {
             var redirectCount = 0
             while (true) {
                 val activeConnection = URL(currentUri.toASCIIString()).openConnection() as? HttpURLConnection
