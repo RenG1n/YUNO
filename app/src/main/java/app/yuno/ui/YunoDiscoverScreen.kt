@@ -118,7 +118,7 @@ fun YunoDiscoverScreen(
         loading = false
     }
 
-    LaunchedEffect(selected) {
+    LaunchedEffect(selected, refreshVersion) {
         snapshotFlow {
             val layout = feedListState.layoutInfo
             DiscoverPaginationSnapshot(
