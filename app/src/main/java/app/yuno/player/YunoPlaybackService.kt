@@ -35,7 +35,9 @@ class YunoPlaybackService : MediaSessionService() {
         super.onCreate()
         libraryStore = YunoLibraryStore(applicationContext)
 
-        val player = ExoPlayer.Builder(this).build().apply {
+        val player = ExoPlayer.Builder(this)
+            .setHandleAudioBecomingNoisy(true)
+            .build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             // Keep streaming alive while the screen is off. MediaSessionService
@@ -74,10 +76,10 @@ class YunoPlaybackService : MediaSessionService() {
     override fun onDestroy() {
         progressHandler.removeCallbacks(saveProgressRunnable)
         savePlaybackProgress()
-        playbackPlayer?.release()
-        playbackPlayer = null
         mediaSession?.release()
         mediaSession = null
+        playbackPlayer?.release()
+        playbackPlayer = null
         super.onDestroy()
     }
 
