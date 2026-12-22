@@ -8,6 +8,7 @@ import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -144,11 +147,91 @@ private fun YunoApp(
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var recentSearches by remember(searchHistoryStore) { mutableStateOf(searchHistoryStore.all()) }
     var autoPlayNext by remember(playbackPreferences) { mutableStateOf(playbackPreferences.autoPlayNext()) }
-    var destination by remember { mutableStateOf(YunoDestination.HOME) }
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedVideo by remember { mutableStateOf<Video?>(null) }
-    var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
+    val destinationSaver = remember {
+        Saver<YunoDestination, String>(
+            save = { it.name },
+            restore = { saved -> runCatching { YunoDestination.valueOf(saved) }.getOrDefault(YunoDestination.HOME) }
+        )
+    }
+    val videoSaver = remember {
+        Saver<Video?, Bundle>(
+            save = { video ->
+                Bundle().apply {
+                    video?.let {
+                        putString("id", it.id)
+                        putString("title", it.title)
+                        putString("channelName", it.channelName)
+                        putString("thumbnailUrl", it.thumbnailUrl)
+                        putLong("durationSeconds", it.durationSeconds ?: Long.MIN_VALUE)
+                        putLong("viewCount", it.viewCount ?: Long.MIN_VALUE)
+                        putString("streamUrl", it.streamUrl)
+                        putString("channelUrl", it.channelUrl)
+                        putString("channelAvatarUrl", it.channelAvatarUrl)
+                        putLong("uploadTimestampMs", it.uploadTimestampMs ?: Long.MIN_VALUE)
+                        putString("uploadDateText", it.uploadDateText)
+                        putBoolean("isShortForm", it.isShortForm)
+                        putString("description", it.description)
+                        putLong("likeCount", it.likeCount ?: Long.MIN_VALUE)
+                        putLong("uploaderSubscriberCount", it.uploaderSubscriberCount ?: Long.MIN_VALUE)
+                        putBoolean("uploaderVerified", it.uploaderVerified)
+                    }
+                }
+            },
+            restore = { state ->
+                val id = state.getString("id")
+                if (id.isNullOrBlank()) null else Video(
+                    id = id,
+                    title = state.getString("title").orEmpty(),
+                    channelName = state.getString("channelName").orEmpty(),
+                    thumbnailUrl = state.getString("thumbnailUrl"),
+                    durationSeconds = state.getLong("durationSeconds").takeUnless { it == Long.MIN_VALUE },
+                    viewCount = state.getLong("viewCount").takeUnless { it == Long.MIN_VALUE },
+                    streamUrl = state.getString("streamUrl"),
+                    channelUrl = state.getString("channelUrl"),
+                    channelAvatarUrl = state.getString("channelAvatarUrl"),
+                    uploadTimestampMs = state.getLong("uploadTimestampMs").takeUnless { it == Long.MIN_VALUE },
+                    uploadDateText = state.getString("uploadDateText"),
+                    isShortForm = state.getBoolean("isShortForm"),
+                    description = state.getString("description"),
+                    likeCount = state.getLong("likeCount").takeUnless { it == Long.MIN_VALUE },
+                    uploaderSubscriberCount = state.getLong("uploaderSubscriberCount").takeUnless { it == Long.MIN_VALUE },
+                    uploaderVerified = state.getBoolean("uploaderVerified")
+                )
+            }
+        )
+    }
+    val channelSaver = remember {
+        Saver<ChannelSubscription?, Bundle>(
+            save = { channel ->
+                Bundle().apply {
+                    channel?.let {
+                        putString("url", it.url)
+                        putString("name", it.name)
+                        putString("avatarUrl", it.avatarUrl)
+                    }
+                }
+            },
+            restore = { state ->
+                val url = state.getString("url")
+                val name = state.getString("name")
+                if (url.isNullOrBlank() || name.isNullOrBlank()) null
+                else ChannelSubscription(url, name, state.getString("avatarUrl"))
+            }
+        )
+    }
+    var destination by rememberSaveable(stateSaver = destinationSaver) { mutableStateOf(YunoDestination.HOME) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedVideo by rememberSaveable(stateSaver = videoSaver) { mutableStateOf<Video?>(null) }
+    var selectedChannel by rememberSaveable(stateSaver = channelSaver) { mutableStateOf<ChannelSubscription?>(null) }
     var pendingVpnImportText by remember { mutableStateOf<String?>(null) }
+
+    BackHandler(enabled = selectedVideo != null || selectedChannel != null || destination != YunoDestination.HOME) {
+        when {
+            selectedVideo != null -> selectedVideo = null
+            selectedChannel != null -> selectedChannel = null
+            else -> destination = YunoDestination.HOME
+        }
+    }
 
     androidx.compose.runtime.LaunchedEffect(sharedImportText) {
         sharedImportText?.takeIf { it.isNotBlank() }?.let { importText ->
