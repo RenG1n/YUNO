@@ -67,7 +67,7 @@ fun YunoPlayer(
     modifier: Modifier = Modifier,
     initialPositionMs: Long = 0L,
     restartKey: Int = 0,
-    onProgress: (Long, Long) -> Unit = { _, _ -> },
+    onProgress: (String, Long, Long) -> Unit = { _, _, _ -> },
     onPlaybackError: (String) -> Unit = {},
     onPlaybackEnded: () -> Unit = {},
     onFullscreenChanged: (Boolean) -> Unit = {},
@@ -112,6 +112,19 @@ fun YunoPlayer(
                         .build()
                 )
                 .build()
+            // Save the outgoing item before replacing it. The player is shared by
+            // multiple screens, so its current item may outlive this composable.
+            if (currentItem != null) {
+                val previousPosition = activePlayer.currentPosition.coerceAtLeast(0L)
+                val previousDuration = activePlayer.duration.takeIf { it > 0L } ?: 0L
+                if (previousPosition > 0L && previousDuration > 0L) {
+                    latestProgressCallback.value(
+                        currentItem.mediaId,
+                        previousPosition,
+                        previousDuration
+                    )
+                }
+            }
             activePlayer.setMediaItem(item, initialPositionMs.coerceAtLeast(0L))
             activePlayer.prepare()
             activePlayer.play()
@@ -156,10 +169,11 @@ fun YunoPlayer(
         }
         activePlayer.addListener(listener)
         onDispose {
+            val itemId = activePlayer.currentMediaItem?.mediaId
             val position = activePlayer.currentPosition.coerceAtLeast(0L)
-            if (position > 0L) {
-                val duration = activePlayer.duration.takeIf { it > 0L } ?: 0L
-                latestProgressCallback.value(position, duration)
+            val duration = activePlayer.duration.takeIf { it > 0L } ?: 0L
+            if (!itemId.isNullOrBlank() && position > 0L && duration > 0L) {
+                latestProgressCallback.value(itemId, position, duration)
             }
             activePlayer.removeListener(listener)
         }
@@ -168,10 +182,11 @@ fun YunoPlayer(
     LaunchedEffect(activePlayer, videoId) {
         while (true) {
             delay(5_000L)
+            val itemId = activePlayer.currentMediaItem?.mediaId
             val position = activePlayer.currentPosition.coerceAtLeast(0L)
-            if (position > 0L) {
-                val duration = activePlayer.duration.takeIf { it > 0L } ?: 0L
-                latestProgressCallback.value(position, duration)
+            val duration = activePlayer.duration.takeIf { it > 0L } ?: 0L
+            if (!itemId.isNullOrBlank() && position > 0L && duration > 0L) {
+                latestProgressCallback.value(itemId, position, duration)
             }
         }
     }
