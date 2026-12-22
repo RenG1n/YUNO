@@ -62,7 +62,8 @@ fun YunoShortsScreen(
     onVideoSeen: (Video) -> Unit,
     onVideoClick: (Video) -> Unit = {},
     isSubscribed: (Video) -> Boolean = { false },
-    onToggleSubscription: (Video) -> Unit = {}
+    onToggleSubscription: (Video) -> Unit = {},
+    onChannelClick: (Video) -> Unit = {}
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -131,7 +132,8 @@ fun YunoShortsScreen(
                         onVideoSeen = onVideoSeen,
                         subscribed = isSubscribed(video),
                         onToggleSubscription = { onToggleSubscription(video) },
-                        onOpenVideo = { onVideoClick(video) }
+                        onOpenVideo = { onVideoClick(video) },
+                        onChannelClick = { onChannelClick(video) }
                     )
                 }
                 Row(
@@ -156,7 +158,8 @@ private fun YunoShortClip(
     onVideoSeen: (Video) -> Unit,
     subscribed: Boolean,
     onToggleSubscription: () -> Unit,
-    onOpenVideo: () -> Unit
+    onOpenVideo: () -> Unit,
+    onChannelClick: () -> Unit
 ) {
     val context = LocalContext.current
     var streamUrl by remember(video.id) { mutableStateOf<String?>(null) }
@@ -241,7 +244,12 @@ private fun YunoShortClip(
         ) {
             Text(video.title, color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
             Spacer(Modifier.height(6.dp))
-            Text(video.channelName, color = Color.White.copy(alpha = 0.82f), style = MaterialTheme.typography.bodyMedium)
+            Text(
+                video.channelName,
+                color = Color.White.copy(alpha = 0.82f),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.clickable(enabled = !video.channelUrl.isNullOrBlank()) { onChannelClick() }
+            )
             Text("Короткое видео · ${video.durationSeconds ?: 0} сек.", color = Color.White.copy(alpha = 0.65f), style = MaterialTheme.typography.labelSmall)
         }
 
