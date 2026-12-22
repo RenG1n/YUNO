@@ -16,6 +16,9 @@ builds an Android AAR with gomobile in GitHub Actions.
   applications are not included in this route.
 - The Media3 player uses OkHttpDataSource with the same dynamic ProxySelector,
   so HLS/DASH/progressive playback follows the selected YUNO route as well.
+- Coil image requests and Media3 playback share one OkHttp client. When the
+  local route changes, active calls are cancelled and pooled sockets are evicted;
+  the current media item is re-prepared at its previous position.
 - Xray outbound sockets are bound to a physical network interface to avoid
   routing Xray's own connections back into the VPN tunnel.
 - Network callbacks track non-VPN physical networks and attempt to restart
