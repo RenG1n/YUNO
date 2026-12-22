@@ -13,6 +13,15 @@ import android.util.Rational
 import androidx.activity.compose.BackHandler
 import java.util.Locale
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Forward10
+import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -33,6 +42,8 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -162,6 +173,32 @@ fun YunoPlayer(
     var subtitlesEnabled by remember(activePlayer) { mutableStateOf(true) }
     var selectedQuality by remember(activePlayer) { mutableStateOf<Int?>(null) }
     var fullscreen by remember(activePlayer) { mutableStateOf(false) }
+    var controlsVisible by remember(activePlayer, videoId) { mutableStateOf(true) }
+    var uiIsPlaying by remember(activePlayer) { mutableStateOf(activePlayer.isPlaying) }
+    var uiIsBuffering by remember(activePlayer) { mutableStateOf(activePlayer.playbackState == Player.STATE_BUFFERING) }
+    var uiPositionMs by remember(activePlayer) { mutableStateOf(activePlayer.currentPosition.coerceAtLeast(0L)) }
+    var uiDurationMs by remember(activePlayer) { mutableStateOf(activePlayer.duration.takeIf { it > 0L } ?: 0L) }
+    var seekPreviewMs by remember(activePlayer) { mutableStateOf<Long?>(null) }
+    val overlayInteraction = remember(activePlayer, videoId) { MutableInteractionSource() }
+
+    LaunchedEffect(activePlayer) {
+        while (true) {
+            uiPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+            uiDurationMs = activePlayer.duration.takeIf { it > 0L } ?: 0L
+            uiIsPlaying = activePlayer.isPlaying
+            uiIsBuffering = activePlayer.playbackState == Player.STATE_BUFFERING
+            delay(300L)
+        }
+    }
+
+    val anySettingsMenuExpanded = settingsMenuExpanded || speedMenuExpanded ||
+        qualityMenuExpanded || audioMenuExpanded || textMenuExpanded
+    LaunchedEffect(controlsVisible, uiIsPlaying, anySettingsMenuExpanded) {
+        if (controlsVisible && uiIsPlaying && !anySettingsMenuExpanded) {
+            delay(4_000L)
+            controlsVisible = false
+        }
+    }
 
     BackHandler(enabled = fullscreen) { fullscreen = false }
     androidx.compose.runtime.LaunchedEffect(fullscreen) { onFullscreenChanged(fullscreen) }
@@ -300,157 +337,226 @@ fun YunoPlayer(
                         PlayerView(viewContext).apply {
                             this.player = activePlayer
                             keepScreenOn = true
-                            useController = true
+                            useController = false
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                            setControllerShowTimeoutMs(3_500)
-                            setControllerHideOnTouch(true)
-                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_NEVER)
                         }
                     },
                     update = { it.player = activePlayer }
                 )
-                Row(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Box(
+                    Modifier.fillMaxSize().clickable(
+                        interactionSource = overlayInteraction,
+                        indication = null
+                    ) { controlsVisible = !controlsVisible }
                 ) {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && hostActivity != null) {
-                        TextButton(
-                            onClick = {
-                                val builder = PictureInPictureParams.Builder()
-                                    .setAspectRatio(Rational(16, 9))
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                    builder.setAutoEnterEnabled(true)
-                                    builder.setSeamlessResizeEnabled(true)
-                                }
-                                hostActivity.enterPictureInPictureMode(builder.build())
+                    if (controlsVisible) {
+                        Box(
+                            Modifier.fillMaxSize().background(
+                                Brush.verticalGradient(
+                                    listOf(
+                                        Color.Black.copy(alpha = 0.62f),
+                                        Color.Transparent,
+                                        Color.Black.copy(alpha = 0.72f)
+                                    )
+                                )
+                            )
+                        )
+                        Row(
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && hostActivity != null) {
+                                TextButton(
+                                    onClick = {
+                                        val builder = PictureInPictureParams.Builder()
+                                            .setAspectRatio(Rational(16, 9))
+                                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                            builder.setAutoEnterEnabled(true)
+                                            builder.setSeamlessResizeEnabled(true)
+                                        }
+                                        hostActivity.enterPictureInPictureMode(builder.build())
+                                    }
+                                ) { Text("PiP", color = Color.White) }
                             }
-                        ) { Text("PiP", color = Color.White) }
+                            IconButton(onClick = { fullscreen = true }) {
+                                Icon(Icons.Filled.Fullscreen, contentDescription = "На весь экран", tint = Color.White)
+                            }
+                            Box {
+                                IconButton(onClick = { settingsMenuExpanded = true }) {
+                                    Icon(Icons.Filled.MoreVert, contentDescription = "Настройки видео", tint = Color.White)
+                                }
+                                DropdownMenu(expanded = settingsMenuExpanded, onDismissRequest = { settingsMenuExpanded = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Скорость · ${speed}×") },
+                                        onClick = { settingsMenuExpanded = false; speedMenuExpanded = true }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(selectedQuality?.let { "Качество · до ${it}p" } ?: "Качество · Авто") },
+                                        onClick = { settingsMenuExpanded = false; qualityMenuExpanded = true }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text("Аудиодорожка") },
+                                        onClick = { settingsMenuExpanded = false; audioMenuExpanded = true }
+                                    )
+                                    DropdownMenuItem(
+                                        text = { Text(if (subtitlesEnabled) "Субтитры · Вкл." else "Субтитры · Выкл.") },
+                                        onClick = { settingsMenuExpanded = false; textMenuExpanded = true }
+                                    )
+                                }
+                                DropdownMenu(expanded = speedMenuExpanded, onDismissRequest = { speedMenuExpanded = false }) {
+                                    listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
+                                        DropdownMenuItem(
+                                            text = { Text(if (value == 1f) "Обычная · 1×" else "${value}×") },
+                                            onClick = {
+                                                speed = value
+                                                activePlayer.setPlaybackSpeed(value)
+                                                speedMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Автоматически") },
+                                        onClick = {
+                                            selectedQuality = null
+                                            activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                                .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE).build()
+                                            qualityMenuExpanded = false
+                                        }
+                                    )
+                                    listOf(2160, 1440, 1080, 720, 480, 360).forEach { height ->
+                                        DropdownMenuItem(
+                                            text = { Text("${height}p") },
+                                            onClick = {
+                                                selectedQuality = height
+                                                activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                                    .setMaxVideoSize(Int.MAX_VALUE, height).build()
+                                                qualityMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                }
+                                DropdownMenu(expanded = audioMenuExpanded, onDismissRequest = { audioMenuExpanded = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Автоматически") },
+                                        onClick = {
+                                            activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                                .setPreferredAudioLanguage(null).build()
+                                            audioMenuExpanded = false
+                                        }
+                                    )
+                                    audioLanguages.forEach { language ->
+                                        DropdownMenuItem(
+                                            text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
+                                            onClick = {
+                                                activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                                    .setPreferredAudioLanguage(language).build()
+                                                audioMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                    if (audioLanguages.isEmpty()) {
+                                        DropdownMenuItem(text = { Text("Нет доступных вариантов") }, onClick = { audioMenuExpanded = false })
+                                    }
+                                }
+                                DropdownMenu(expanded = textMenuExpanded, onDismissRequest = { textMenuExpanded = false }) {
+                                    DropdownMenuItem(
+                                        text = { Text("Выключить") },
+                                        onClick = {
+                                            subtitlesEnabled = false
+                                            activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                                            textMenuExpanded = false
+                                        }
+                                    )
+                                    textLanguages.forEach { language ->
+                                        DropdownMenuItem(
+                                            text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
+                                            onClick = {
+                                                subtitlesEnabled = true
+                                                activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                                                    .setPreferredTextLanguage(language).build()
+                                                textMenuExpanded = false
+                                            }
+                                        )
+                                    }
+                                    if (textLanguages.isEmpty()) {
+                                        DropdownMenuItem(text = { Text("Нет доступных дорожек") }, onClick = { textMenuExpanded = false })
+                                    }
+                                }
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.align(Alignment.Center),
+                            horizontalArrangement = Arrangement.spacedBy(24.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            IconButton(onClick = {
+                                activePlayer.seekTo((activePlayer.currentPosition - 10_000L).coerceAtLeast(0L))
+                                controlsVisible = true
+                            }) {
+                                Icon(Icons.Filled.Replay10, contentDescription = "Назад на 10 секунд", tint = Color.White, modifier = Modifier.size(34.dp))
+                            }
+                            Box(
+                                Modifier.size(58.dp).clip(CircleShape).background(Color.White)
+                                    .clickable {
+                                        if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
+                                        controlsVisible = true
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    if (uiIsPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                                    contentDescription = if (uiIsPlaying) "Пауза" else "Воспроизвести",
+                                    tint = Color.Black,
+                                    modifier = Modifier.size(34.dp)
+                                )
+                            }
+                            IconButton(onClick = {
+                                val maxPosition = activePlayer.duration.takeIf { it > 0L } ?: Long.MAX_VALUE
+                                activePlayer.seekTo((activePlayer.currentPosition + 10_000L).coerceAtMost(maxPosition))
+                                controlsVisible = true
+                            }) {
+                                Icon(Icons.Filled.Forward10, contentDescription = "Вперёд на 10 секунд", tint = Color.White, modifier = Modifier.size(34.dp))
+                            }
+                        }
                     }
-                    TextButton(onClick = { fullscreen = true }) { Text("⛶", color = Color.White) }
-                    Box {
-                        IconButton(onClick = { settingsMenuExpanded = true }) {
-                            Icon(Icons.Filled.MoreVert, contentDescription = "Настройки видео", tint = Color.White)
-                        }
-                        DropdownMenu(
-                            expanded = settingsMenuExpanded,
-                            onDismissRequest = { settingsMenuExpanded = false }
+                    if (uiIsBuffering) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.align(Alignment.Center).size(28.dp),
+                            color = Color.White,
+                            strokeWidth = 2.dp
+                        )
+                    }
+                    if (controlsVisible) {
+                        Column(
+                            modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
                         ) {
-                            DropdownMenuItem(
-                                text = { Text("Скорость · ${speed}×") },
-                                onClick = { settingsMenuExpanded = false; speedMenuExpanded = true }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(selectedQuality?.let { "Качество · до ${it}p" } ?: "Качество · Авто") },
-                                onClick = { settingsMenuExpanded = false; qualityMenuExpanded = true }
-                            )
-                            DropdownMenuItem(
-                                text = { Text("Аудиодорожка") },
-                                onClick = { settingsMenuExpanded = false; audioMenuExpanded = true }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(if (subtitlesEnabled) "Субтитры · Вкл." else "Субтитры · Выкл.") },
-                                onClick = { settingsMenuExpanded = false; textMenuExpanded = true }
-                            )
-                        }
-                        DropdownMenu(
-                            expanded = speedMenuExpanded,
-                            onDismissRequest = { speedMenuExpanded = false }
-                        ) {
-                            listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
-                                DropdownMenuItem(
-                                    text = { Text(if (value == 1f) "Обычная · 1×" else "${value}×") },
-                                    onClick = {
-                                        speed = value
-                                        activePlayer.setPlaybackSpeed(value)
-                                        speedMenuExpanded = false
-                                    }
+                            val sliderMax = uiDurationMs.coerceAtLeast(1L).toFloat()
+                            val displayedPosition = (seekPreviewMs ?: uiPositionMs)
+                                .coerceIn(0L, uiDurationMs.coerceAtLeast(1L)).toFloat()
+                            Slider(
+                                value = displayedPosition,
+                                onValueChange = { seekPreviewMs = it.toLong() },
+                                onValueChangeFinished = {
+                                    seekPreviewMs?.let { target -> activePlayer.seekTo(target) }
+                                    seekPreviewMs = null
+                                },
+                                enabled = uiDurationMs > 0L,
+                                valueRange = 0f..sliderMax,
+                                colors = SliderDefaults.colors(
+                                    thumbColor = Color.White,
+                                    activeTrackColor = YunoVisual.Accent,
+                                    inactiveTrackColor = Color.White.copy(alpha = 0.42f)
                                 )
-                            }
-                        }
-                        DropdownMenu(
-                            expanded = qualityMenuExpanded,
-                            onDismissRequest = { qualityMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Автоматически") },
-                                onClick = {
-                                    selectedQuality = null
-                                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
-                                        .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE).build()
-                                    qualityMenuExpanded = false
-                                }
                             )
-                            listOf(2160, 1440, 1080, 720, 480, 360).forEach { height ->
-                                DropdownMenuItem(
-                                    text = { Text("${height}p") },
-                                    onClick = {
-                                        selectedQuality = height
-                                        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
-                                            .setMaxVideoSize(Int.MAX_VALUE, height).build()
-                                        qualityMenuExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                        DropdownMenu(
-                            expanded = audioMenuExpanded,
-                            onDismissRequest = { audioMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Автоматически") },
-                                onClick = {
-                                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
-                                        .setPreferredAudioLanguage(null).build()
-                                    audioMenuExpanded = false
-                                }
-                            )
-                            audioLanguages.forEach { language ->
-                                DropdownMenuItem(
-                                    text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
-                                    onClick = {
-                                        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
-                                            .setPreferredAudioLanguage(language).build()
-                                        audioMenuExpanded = false
-                                    }
-                                )
-                            }
-                            if (audioLanguages.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("Нет доступных вариантов") },
-                                    onClick = { audioMenuExpanded = false }
-                                )
-                            }
-                        }
-                        DropdownMenu(
-                            expanded = textMenuExpanded,
-                            onDismissRequest = { textMenuExpanded = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text("Выключить") },
-                                onClick = {
-                                    subtitlesEnabled = false
-                                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
-                                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
-                                    textMenuExpanded = false
-                                }
-                            )
-                            textLanguages.forEach { language ->
-                                DropdownMenuItem(
-                                    text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
-                                    onClick = {
-                                        subtitlesEnabled = true
-                                        activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
-                                            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
-                                            .setPreferredTextLanguage(language).build()
-                                        textMenuExpanded = false
-                                    }
-                                )
-                            }
-                            if (textLanguages.isEmpty()) {
-                                DropdownMenuItem(
-                                    text = { Text("Нет доступных дорожек") },
-                                    onClick = { textMenuExpanded = false }
-                                )
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(formatPlayerTime(seekPreviewMs ?: uiPositionMs), color = Color.White, style = MaterialTheme.typography.labelSmall)
+                                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                                Text(formatPlayerTime(uiDurationMs), color = Color.White.copy(alpha = 0.76f), style = MaterialTheme.typography.labelSmall)
                             }
                         }
                     }
@@ -462,6 +568,15 @@ fun YunoPlayer(
     }
 }
 
+
+private fun formatPlayerTime(positionMs: Long): String {
+    val totalSeconds = positionMs.coerceAtLeast(0L) / 1_000L
+    val hours = totalSeconds / 3_600L
+    val minutes = (totalSeconds % 3_600L) / 60L
+    val seconds = totalSeconds % 60L
+    return if (hours > 0L) "%d:%02d:%02d".format(hours, minutes, seconds)
+    else "%d:%02d".format(minutes, seconds)
+}
 
 private fun Context.findActivity(): Activity? {
     var current: Context = this
