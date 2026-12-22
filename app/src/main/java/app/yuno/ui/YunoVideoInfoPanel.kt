@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -49,6 +50,7 @@ fun YunoVideoInfoPanel(
     onChannelClick: (() -> Unit)? = null,
     subscribed: Boolean = false,
     onToggleSubscription: (() -> Unit)? = null,
+    onShareVideo: (() -> Unit)? = null,
     relatedVideos: List<Video> = emptyList(),
     relatedLoading: Boolean = false,
     autoPlayNext: Boolean = false,
@@ -126,6 +128,14 @@ fun YunoVideoInfoPanel(
                             Text(if (subscribed) "Вы подписаны" else "Подписаться")
                         }
                     }
+                }
+                TextButton(
+                    onClick = { onShareVideo?.invoke() },
+                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Поделиться")
                 }
             }
             item {
