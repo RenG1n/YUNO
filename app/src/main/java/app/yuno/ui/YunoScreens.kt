@@ -734,17 +734,21 @@ fun YunoWatchScreen(
     var commentsVisible by remember(video.id) { mutableStateOf(false) }
     var relatedVideos by remember(video.id) { mutableStateOf<List<Video>>(emptyList()) }
     var relatedLoading by remember(video.id) { mutableStateOf(true) }
+    var relatedError by remember(video.id) { mutableStateOf<String?>(null) }
+    var relatedRetryCount by remember(video.id) { mutableStateOf(0) }
 
-    LaunchedEffect(video.id) {
+    LaunchedEffect(video.id, relatedRetryCount) {
         relatedLoading = true
         relatedVideos = emptyList()
-        when (val result = YunoVideoSource.getRelated(video.id)) {
-            is VideoSourceResult.Success -> {
-                relatedVideos = result.value
+        relatedError = null
+        try {
+            when (val result = YunoVideoSource.getRelated(video.id)) {
+                is VideoSourceResult.Success -> relatedVideos = result.value
+                is VideoSourceResult.Failure -> relatedError = result.message
             }
-            is VideoSourceResult.Failure -> Unit
+        } finally {
+            relatedLoading = false
         }
-        relatedLoading = false
     }
 
     LaunchedEffect(video.id, retryCount) {
@@ -853,6 +857,8 @@ fun YunoWatchScreen(
                             onCommentsClick = { commentsVisible = true },
                             relatedVideos = relatedVideos,
                             relatedLoading = relatedLoading,
+                            relatedError = relatedError,
+                            onRetryRelated = { relatedRetryCount++ },
                             autoPlayNext = autoPlayNext,
                             onAutoPlayNextChange = onAutoPlayNextChange,
                             onRelatedVideoClick = onRelatedVideoClick
