@@ -49,6 +49,7 @@ object YunoProxyRouting {
             ProxySelector.setDefault(proxySelector)
             ProxySelector.getDefault() === proxySelector
         }.getOrDefault(false)
+    }
 
     fun activateLocalProxy(port: Int) {
         require(port in 1..65535) { "Некорректный локальный SOCKS-порт." }
