@@ -6,6 +6,7 @@ package app.yuno.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -464,13 +465,12 @@ fun YunoSearchScreen(
 
 @Composable
 fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit, onChannelClick: (() -> Unit)? = null) {
-    Row(
-        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick).padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Box(
-            Modifier.width(132.dp).height(84.dp).clip(RoundedCornerShape(11.dp))
+            Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(12.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF44313B), Color(0xFF25232B)))),
             contentAlignment = Alignment.Center
         ) {
@@ -484,37 +484,77 @@ fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleS
             } else {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = YunoAccent)
             }
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(video.title, fontWeight = FontWeight.SemiBold, maxLines = 2)
-            Spacer(Modifier.height(5.dp))
-            Text(video.channelName.ifBlank { "YouTube" }, color = MutedText, maxLines = 1, modifier = if (onChannelClick != null && !video.channelUrl.isNullOrBlank()) Modifier.clickable { onChannelClick() } else Modifier)
-            val details = listOfNotNull(
-                video.durationSeconds?.let(::formatDuration),
-                video.viewCount?.let(::formatViews),
-                video.uploadDateText?.takeIf { it.isNotBlank() }
-            ).joinToString(" • ")
-            if (details.isNotBlank()) {
-                Spacer(Modifier.height(3.dp))
-                Text(details, color = MutedText, style = MaterialTheme.typography.labelSmall)
-            }
-        }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            IconButton(onClick = onToggleSaved) {
-                Icon(
-                    if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                    contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео",
-                    tint = if (saved) YunoAccent else MutedText
+            video.durationSeconds?.let { duration ->
+                Text(
+                    formatDuration(duration),
+                    color = Color.White,
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(7.dp)
+                        .clip(RoundedCornerShape(4.dp))
+                        .background(Color(0xCC000000))
+                        .padding(horizontal = 5.dp, vertical = 2.dp)
                 )
             }
-            if (!video.channelUrl.isNullOrBlank()) {
-                IconButton(onClick = onSubscribe) {
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 4.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            if (!video.channelAvatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = video.channelAvatarUrl,
+                    contentDescription = video.channelName,
+                    modifier = Modifier.size(38.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    Modifier.size(38.dp).clip(CircleShape).background(CardSurface),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = MutedText)
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 10.dp)) {
+                Text(
+                    video.title,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    buildString {
+                        append(video.channelName.ifBlank { "YouTube" })
+                        video.viewCount?.let { append(" · ").append(formatViews(it)) }
+                        video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                    },
+                    color = MutedText,
+                    maxLines = 2,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = if (onChannelClick != null && !video.channelUrl.isNullOrBlank()) {
+                        Modifier.clickable { onChannelClick() }
+                    } else Modifier
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                IconButton(onClick = onToggleSaved, modifier = Modifier.size(38.dp)) {
                     Icon(
-                        if (subscribed) Icons.Filled.PersonRemove else Icons.Filled.PersonAddAlt1,
-                        contentDescription = if (subscribed) "Канал уже в подписках" else "Подписаться на канал",
-                        tint = if (subscribed) YunoAccent else MutedText
+                        if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео",
+                        tint = if (saved) YunoAccent else MutedText
                     )
+                }
+                if (!video.channelUrl.isNullOrBlank()) {
+                    IconButton(onClick = onSubscribe, modifier = Modifier.size(38.dp)) {
+                        Icon(
+                            if (subscribed) Icons.Filled.PersonRemove else Icons.Filled.PersonAddAlt1,
+                            contentDescription = if (subscribed) "Отписаться от канала" else "Подписаться на канал",
+                            tint = if (subscribed) YunoAccent else MutedText
+                        )
+                    }
                 }
             }
         }
