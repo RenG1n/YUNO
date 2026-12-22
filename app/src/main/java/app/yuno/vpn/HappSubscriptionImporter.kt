@@ -14,7 +14,7 @@ import java.net.URL
  * private subscription decryption flow and are not treated as plain URLs.
  */
 object HappSubscriptionImporter {
-    suspend fun fetch(urlText: String): ConfigImportResult = withContext(Dispatchers.IO) {
+    suspend fun fetch(urlText: String): ConfigImportResult = withContext<ConfigImportResult>(Dispatchers.IO) {
         var currentUri = runCatching { URI(urlText.trim()) }.getOrNull()
             ?: return@withContext ConfigImportResult.Failure("Некорректная ссылка подписки.")
         if (!isSafeHttpsUri(currentUri)) {
