@@ -297,7 +297,10 @@ private fun YunoApp(
             primary = YunoRed,
             secondary = YunoPink,
             background = YunoBackground,
-            surface = YunoSurface
+            surface = YunoSurface,
+            onBackground = YunoVisual.Text,
+            onSurface = YunoVisual.Text,
+            onSurfaceVariant = YunoVisual.Muted
         )
     ) {
         if (selectedVideo != null) {
