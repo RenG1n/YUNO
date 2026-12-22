@@ -155,6 +155,56 @@ class XrayConfigBuilderTest {
         assertTrue(failure?.message.orEmpty().contains("не поддерживается"))
     }
 
+    @Test
+    fun buildsVmessWithAlterIdAndSecurity() {
+        val result = XrayConfigBuilder.build(
+            config(
+                raw = "",
+                protocol = ProxyProtocol.VMESS,
+                parameters = mapOf("aid" to "3", "scy" to "aes-128-gcm")
+            ),
+            "wlan0"
+        )
+        val user = JSONObject(result).getJSONArray("outbounds")
+            .getJSONObject(0).getJSONObject("settings")
+            .getJSONArray("vnext").getJSONObject(0)
+            .getJSONArray("users").getJSONObject(0)
+        assertEquals(3, user.getInt("alterId"))
+        assertEquals("aes-128-gcm", user.getString("security"))
+    }
+
+    @Test
+    fun buildsTrojanPasswordAndEndpoint() {
+        val result = XrayConfigBuilder.build(
+            config(raw = "", protocol = ProxyProtocol.TROJAN, password = "trojan-secret"),
+            "wlan0"
+        )
+        val server = JSONObject(result).getJSONArray("outbounds")
+            .getJSONObject(0).getJSONObject("settings")
+            .getJSONArray("servers").getJSONObject(0)
+        assertEquals("edge.example.net", server.getString("address"))
+        assertEquals(443, server.getInt("port"))
+        assertEquals("trojan-secret", server.getString("password"))
+    }
+
+    @Test
+    fun buildsShadowsocksMethodAndPassword() {
+        val result = XrayConfigBuilder.build(
+            config(
+                raw = "",
+                protocol = ProxyProtocol.SHADOWSOCKS,
+                password = "ss-secret",
+                parameters = emptyMap()
+            ).copy(method = "2022-blake3-aes-128-gcm"),
+            "wlan0"
+        )
+        val server = JSONObject(result).getJSONArray("outbounds")
+            .getJSONObject(0).getJSONObject("settings")
+            .getJSONArray("servers").getJSONObject(0)
+        assertEquals("2022-blake3-aes-128-gcm", server.getString("method"))
+        assertEquals("ss-secret", server.getString("password"))
+    }
+
     private fun config(
         raw: String,
         protocol: ProxyProtocol = ProxyProtocol.VLESS,
