@@ -21,6 +21,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -202,12 +206,41 @@ fun YunoSearchScreen(
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
+    var pageError by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
+    val searchListState = rememberLazyListState()
     var playlistDetails by remember { mutableStateOf<PlaylistDetails?>(null) }
     var playlistNextPage by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var playlistLoadingMore by remember { mutableStateOf(false) }
     var playlistMoreError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+
+    LaunchedEffect(query, nextPageCursor, loadingMore, playlistDetails, videos.size, pageError) {
+        if (query.isBlank() || playlistDetails != null || pageError != null || loadingMore || nextPageCursor == null) {
+            return@LaunchedEffect
+        }
+        snapshotFlow {
+            val layout = searchListState.layoutInfo
+            val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
+            lastVisible >= (layout.totalItemsCount - 4).coerceAtLeast(0)
+        }.distinctUntilChanged().collect { nearEnd ->
+            if (nearEnd && nextPageCursor != null && !loadingMore && pageError == null) {
+                val requestedQuery = query
+                val token = nextPageCursor ?: return@collect
+                loadingMore = true
+                pageError = null
+                when (val result = YunoVideoSource.search(requestedQuery, token)) {
+                    is VideoSourceResult.Success -> if (query == requestedQuery) {
+                        val knownIds = videos.mapTo(mutableSetOf()) { it.id }
+                        videos = videos + result.value.videos.filter { knownIds.add(it.id) }
+                        nextPageCursor = result.value.nextPageCursor
+                    }
+                    is VideoSourceResult.Failure -> if (query == requestedQuery) pageError = result.message
+                }
+                loadingMore = false
+            }
+        }
+    }
 
     LaunchedEffect(query) {
         if (query.isBlank()) {
@@ -216,6 +249,8 @@ fun YunoSearchScreen(
             playlistDetails = null
             playlistNextPage = null
             playlistMoreError = null
+            pageError = null
+            loadingMore = false
             error = null
             loading = false
         } else {
@@ -223,6 +258,8 @@ fun YunoSearchScreen(
             delay(450)
             loading = true
             error = null
+            pageError = null
+            loadingMore = false
             videos = emptyList()
             nextPageCursor = null
             playlistDetails = null
@@ -430,46 +467,47 @@ fun YunoSearchScreen(
                 }
             }
             else -> LazyColumn(
+                state = searchListState,
                 verticalArrangement = Arrangement.spacedBy(14.dp),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(videos, key = { it.id }) { video ->
                     VideoResultCard(video = video, onClick = { onVideoClick(video) }, saved = isSaved(video), onToggleSaved = { onToggleSaved(video) }, subscribed = isSubscribed(video), onSubscribe = { onSubscribe(video) }, onChannelClick = { onChannelClick(video) })
                 }
-                if (nextPageCursor != null) {
+                if (loadingMore) {
                     item {
-                        Button(
-                            onClick = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Text("  Загружаем видео…", color = MutedText)
+                        }
+                    }
+                }
+                if (pageError != null) {
+                    item {
+                        Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                            Text(pageError.orEmpty(), color = MutedText)
+                            TextButton(onClick = {
                                 val requestedQuery = query
-                                val token = nextPageCursor ?: return@Button
+                                val token = nextPageCursor ?: return@TextButton
+                                if (loadingMore) return@TextButton
                                 scope.launch {
                                     loadingMore = true
+                                    pageError = null
                                     when (val result = YunoVideoSource.search(requestedQuery, token)) {
-                                        is VideoSourceResult.Success -> {
-                                            if (query == requestedQuery) {
-                                                val knownIds = videos.mapTo(mutableSetOf()) { it.id }
-                                                videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                                                nextPageCursor = result.value.nextPageCursor
-                                            }
+                                        is VideoSourceResult.Success -> if (query == requestedQuery) {
+                                            val knownIds = videos.mapTo(mutableSetOf()) { it.id }
+                                            videos = videos + result.value.videos.filter { knownIds.add(it.id) }
+                                            nextPageCursor = result.value.nextPageCursor
                                         }
-                                        is VideoSourceResult.Failure -> {
-                                            if (query == requestedQuery) error = result.message
-                                        }
+                                        is VideoSourceResult.Failure -> if (query == requestedQuery) pageError = result.message
                                     }
                                     loadingMore = false
                                 }
-                            },
-                            modifier = Modifier.fillMaxWidth(),
-                            enabled = !loadingMore
-                        ) {
-                            if (loadingMore) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp
-                                )
-                            } else {
-                                Text("Загрузить ещё")
-                            }
+                            }) { Text("Повторить загрузку") }
                         }
                     }
                 }
