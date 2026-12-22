@@ -231,14 +231,17 @@ object XrayConfigBuilder {
             return stream
         }
 
-        val network = when (
-            config.parameters["type"] ?: config.parameters["net"] ?: "tcp"
-        ) {
-            "tcp", "ws", "grpc", "httpupgrade", "http" ->
-                config.parameters["type"] ?: config.parameters["net"] ?: "tcp"
-            else -> error("Транспорт «${config.parameters["type"] ?: config.parameters["net"]}» пока не поддерживается.")
+        val requestedNetwork = config.parameters["type"] ?: config.parameters["net"] ?: "tcp"
+        val network = when (requestedNetwork.lowercase()) {
+            "tcp", "raw" -> "raw"
+            "ws", "grpc", "httpupgrade", "xhttp" -> requestedNetwork.lowercase()
+            "http", "h2", "h3" -> error(
+                "Транспорт HTTP/2 удалён из этой версии Xray. Используй XHTTP только если сервер его поддерживает."
+            )
+            else -> error("Транспорт «$requestedNetwork» пока не поддерживается.")
         }
-        val stream = JSONObject().put("network", if (network == "http") "http" else network)
+        // Xray's current config schema prefers the method field; network is legacy.
+        val stream = JSONObject().put("method", network)
         val security = config.parameters["security"]
             ?: config.parameters["tls"]?.let { if (it == "tls" || it == "true") "tls" else "none" }
             ?: "none"
@@ -270,14 +273,15 @@ object XrayConfigBuilder {
             "httpupgrade" -> stream.put("httpupgradeSettings", JSONObject()
                 .put("path", config.parameters["path"] ?: "/")
                 .put("host", config.parameters["host"].orEmpty()))
-            "http" -> stream.put("httpSettings", JSONObject()
+            "xhttp" -> stream.put("xhttpSettings", JSONObject()
                 .put("path", config.parameters["path"] ?: "/")
-                .put("host", stringArray(config.parameters["host"].orEmpty())))
-            "tcp" -> {
+                .put("host", config.parameters["host"].orEmpty())
+                .put("mode", config.parameters["mode"]?.ifBlank { "auto" } ?: "auto"))
+            "raw" -> {
                 if (config.parameters["headerType"].equals("http", true)) {
                     val headers = JSONObject()
                     config.parameters["host"]?.let { headers.put("Host", stringArray(it)) }
-                    stream.put("tcpSettings", JSONObject().put("header",
+                    stream.put("rawSettings", JSONObject().put("header",
                         JSONObject().put("type", "http").put("request",
                             JSONObject().put("path", stringArray(config.parameters["path"] ?: "/"))
                                 .put("headers", headers))))
