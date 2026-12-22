@@ -158,12 +158,12 @@ class YunoProxyRoutingTest {
                     input.readUnsignedByte() // reserved
                     val addressType = input.readUnsignedByte()
                     val destinationHost = when (addressType) {
-                        1 -> InetAddress.getByAddress(ByteArray(4).also(input::readFully)).hostAddress
+                        1 -> InetAddress.getByAddress(readBytes(input, 4)).hostAddress
                         3 -> {
                             val length = input.readUnsignedByte()
-                            String(ByteArray(length).also(input::readFully), Charsets.UTF_8)
+                            String(readBytes(input, length), Charsets.UTF_8)
                         }
-                        4 -> InetAddress.getByAddress(ByteArray(16).also(input::readFully)).hostAddress
+                        4 -> InetAddress.getByAddress(readBytes(input, 16)).hostAddress
                         else -> error("Unsupported SOCKS5 address type: $addressType")
                     }
                     input.readUnsignedShort() // destination port
@@ -194,10 +194,12 @@ class YunoProxyRoutingTest {
                     }
 
                     output.write(
-                        "HTTP/1.1 200 OK\r\n" +
-                            "Content-Length: 2\r\n" +
-                            "Connection: close\r\n\r\n" +
-                            "ok".toByteArray(Charsets.UTF_8)
+                        (
+                            "HTTP/1.1 200 OK\r\n" +
+                                "Content-Length: 2\r\n" +
+                                "Connection: close\r\n\r\n" +
+                                "ok"
+                        ).toByteArray(Charsets.UTF_8)
                     )
                     output.flush()
                 }
@@ -206,6 +208,12 @@ class YunoProxyRoutingTest {
             } finally {
                 runCatching { server.close() }
             }
+        }
+
+        private fun readBytes(input: DataInputStream, length: Int): ByteArray {
+            val bytes = ByteArray(length)
+            input.readFully(bytes)
+            return bytes
         }
 
         override fun close() {
