@@ -97,17 +97,23 @@ fun YunoHomeScreen(
     var related by remember { mutableStateOf<List<Video>>(emptyList()) }
     var relatedError by remember { mutableStateOf<String?>(null) }
     var loadingRelated by remember { mutableStateOf(false) }
+    var relatedRetryVersion by remember { mutableStateOf(0) }
     val latestVideo = history.firstOrNull()
 
-    LaunchedEffect(latestVideo?.id) {
+    LaunchedEffect(latestVideo?.id, relatedRetryVersion) {
         related = emptyList()
         relatedError = null
         if (latestVideo != null) {
             loadingRelated = true
-            when (val result = YunoVideoSource.getRelated(latestVideo.id)) {
-                is VideoSourceResult.Success -> related = result.value
-                is VideoSourceResult.Failure -> relatedError = result.message
+            try {
+                when (val result = YunoVideoSource.getRelated(latestVideo.id)) {
+                    is VideoSourceResult.Success -> related = result.value
+                    is VideoSourceResult.Failure -> relatedError = result.message
+                }
+            } finally {
+                loadingRelated = false
             }
+        } else {
             loadingRelated = false
         }
     }
@@ -167,7 +173,13 @@ fun YunoHomeScreen(
                         Text("Загружаем рекомендации…", color = MutedText)
                     }
                     related.isNotEmpty() -> Unit
-                    relatedError != null -> Text(relatedError.orEmpty(), color = MutedText)
+                    relatedError != null -> Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(relatedError.orEmpty(), color = MutedText)
+                        TextButton(
+                            onClick = { relatedRetryVersion++ },
+                            enabled = !loadingRelated
+                        ) { Text("Повторить загрузку рекомендаций") }
+                    }
                     else -> Text("Пока нет доступных рекомендаций для этого видео.", color = MutedText)
                 }
             }
