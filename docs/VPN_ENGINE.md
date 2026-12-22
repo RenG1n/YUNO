@@ -29,10 +29,16 @@ time. Hysteria2 uses UDP, so a TCP probe is explicitly marked as inapplicable;
 a real Xray handshake test is still needed. These diagnostics do not authenticate
 to the proxy or prove that remote Internet traffic traverses the tunnel.
 
-## Build
+## Build and automated checks
 
 GitHub Actions installs Go 1.27, Android NDK 27.2.12479018 and gomobile, then
-generates app/libs/xray.aar before Gradle builds the APK.
+generates app/libs/xray.aar before running the Android JVM unit tests and building
+the debug APK.
+
+The XrayConfigBuilder unit tests check that imported JSON outbounds retain
+advanced fields (including mux, sockopt, packetEncoding and streamSettings),
+that mismatched protocol definitions are rejected, that missing settings are
+rejected, and that a TUN interface cannot be selected as the physical egress.
 
 For local builds, install Go 1.27, Android SDK/NDK 27.2.12479018, set
 ANDROID_HOME, then run scripts/build-xray-aar.sh.
