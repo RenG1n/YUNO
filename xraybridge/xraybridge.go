@@ -79,6 +79,14 @@ func Stop() error {
 	return err
 }
 
+// IsRunning reports the native Xray instance state without trusting
+// Android service preferences, which may outlive a killed app process.
+func IsRunning() bool {
+	mu.Lock()
+	defer mu.Unlock()
+	return running != nil && running.IsRunning()
+}
+
 // Version returns the embedded Xray-core version.
 func Version() string {
 	return core.Version()
