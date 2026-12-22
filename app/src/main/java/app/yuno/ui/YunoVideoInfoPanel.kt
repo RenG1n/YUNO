@@ -32,6 +32,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,11 +65,12 @@ fun YunoVideoInfoPanel(
     onRelatedVideoClick: (Video) -> Unit = {}
 ) {
     var expanded by remember(video.id) { mutableStateOf(false) }
-    Column(
-        modifier = modifier.fillMaxWidth()
-            .background(YunoVisual.Background)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-    ) {
+    CompositionLocalProvider(LocalContentColor provides YunoVisual.Text) {
+        Column(
+            modifier = modifier.fillMaxWidth()
+                .background(YunoVisual.Background)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             contentPadding = PaddingValues(bottom = 10.dp),
