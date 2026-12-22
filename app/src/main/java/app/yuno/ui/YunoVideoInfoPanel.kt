@@ -245,6 +245,7 @@ fun YunoVideoInfoPanel(
             }
         }
     }
+    }
 }
 
 private fun formatVideoCount(value: Long): String = when {
