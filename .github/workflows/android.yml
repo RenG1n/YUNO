@@ -49,13 +49,24 @@ jobs:
       - name: Build Xray Android library
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
-          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20261210021432-8278c22f72ca
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
           export PATH="$(go env GOPATH)/bin:$PATH"
           gomobile init
           mkdir -p app/libs
           cd xraybridge
           go mod tidy
+          cd ..
+      - name: Preserve generated Go checksums for pinning
+        uses: actions/upload-artifact@v4
+        with:
+          name: YUNO-go-module-checksums
+          path: xraybridge/go.sum
+          if-no-files-found: error
+          retention-days: 7
+      - name: Bind Xray Android library
+        run: |
+          cd xraybridge
           gomobile bind -v -ldflags='-s -w -checklinkname=0' -target=android -androidapi 23 -o ../app/libs/xray.aar .
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
