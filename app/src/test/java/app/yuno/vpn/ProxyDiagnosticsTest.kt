@@ -47,7 +47,7 @@ class ProxyDiagnosticsTest {
 
     @Test
     fun rejectsTruncatedConnectReply() {
-        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127, 0)
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127.toByte(), 0.toByte())
         assertThrows(IOException::class.java) {
             readSocks5ConnectReply(ByteArrayInputStream(reply))
         }
