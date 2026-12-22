@@ -19,7 +19,6 @@ import android.os.Looper
 import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import app.yuno.MainActivity
-import org.json.JSONObject
 
 /**
  * Owns Android's TUN interface and the lifetime of the embedded Xray runtime.
@@ -30,7 +29,6 @@ class YunoVpnService : VpnService() {
     private var tun: ParcelFileDescriptor? = null
     private var engineStarted = false
     private var activeConfig: String? = null
-    private var physicalInterfaceName: String? = null
     private var networkCallbackRegistered = false
 
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
@@ -73,15 +71,13 @@ class YunoVpnService : VpnService() {
 
                     val underlying = findUnderlyingNetwork()
                         ?: error("Не найдена активная физическая сеть Wi-Fi или мобильной связи.")
-                    val initialConfig = withPhysicalInterface(config, underlying.second)
-                    setUnderlyingNetworks(arrayOf(underlying.first))
-                    activeConfig = initialConfig
-                    physicalInterfaceName = underlying.second
+                    setUnderlyingNetworks(arrayOf(underlying))
+                    activeConfig = config
 
                     // Mark as potentially started before calling into Go so a
                     // partially failed startup is also rolled back in catch.
                     engineStarted = true
-                    YunoXrayRuntime.startTun(initialConfig, requireNotNull(tun).fd)
+                    YunoXrayRuntime.startTun(config, requireNotNull(tun).fd)
                     startNetworkMonitoring()
                     updateNotification("Xray запущен · трафик не проверен")
                     publishState(STATE_CONNECTED)
@@ -90,7 +86,6 @@ class YunoVpnService : VpnService() {
                     stopEngine()
                     closeTunnel()
                     activeConfig = null
-                    physicalInterfaceName = null
                     setUnderlyingNetworks(null)
                     val reason = failure.message
                         ?.take(180)
@@ -130,26 +125,19 @@ class YunoVpnService : VpnService() {
     }
 
     /**
-     * Select a validated, non-VPN network. The app's default network may itself
-     * be the VPN, so it must not be used as Xray's physical egress interface.
+     * Select a physical Android network for VpnService.setUnderlyingNetworks.
+     * Xray does not need its interface name: its sockets are excluded from
+     * the per-app VPN allow-list and follow Android's underlay routing.
      */
-    private fun findUnderlyingNetwork(): Pair<Network, String>? {
+    private fun findUnderlyingNetwork(): Network? {
         val candidates = connectivity.allNetworks.mapNotNull { network ->
             val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
             if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
                 !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             ) return@mapNotNull null
-            val iface = connectivity.getLinkProperties(network)?.interfaceName
-                ?.takeIf { it.isNotBlank() && !it.startsWith("tun", ignoreCase = true) }
-                ?: return@mapNotNull null
-            YunoNetworkCandidate(
-                network = network,
-                interfaceName = iface,
-                validated = caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-            )
+            network to caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }
-        return YunoNetworkSelector.select(candidates, physicalInterfaceName)
-            ?.let { it.network to it.interfaceName }
+        return candidates.firstOrNull { it.second }?.first ?: candidates.firstOrNull()?.first
     }
 
     private fun startNetworkMonitoring() {
@@ -169,74 +157,25 @@ class YunoVpnService : VpnService() {
     }
 
     /**
-     * Rebind Xray when Wi-Fi/mobile connectivity changes. If no physical
-     * network exists, stop the engine but retain TUN and wait for recovery.
+     * Keep Android's underlay association current. Xray is not bound to a
+     * named interface, so a Wi-Fi/mobile handover does not require restarting
+     * the native core or discovering interfaces through net.Interfaces().
      */
     private fun refreshUnderlyingNetwork() {
         if (tun == null || activeConfig == null) return
         val underlying = findUnderlyingNetwork()
         if (underlying == null) {
             setUnderlyingNetworks(null)
-            stopEngine()
             publishState(STATE_RECONNECTING, "Ожидание физической сети…")
             updateNotification("Ожидание сети…")
             return
         }
-
-        val (network, interfaceName) = underlying
-        setUnderlyingNetworks(arrayOf(network))
-        if (interfaceName == physicalInterfaceName && engineStarted) {
-            if (readPersistedState() == STATE_RECONNECTING) {
-                publishState(STATE_CONNECTED)
-                updateNotification("Xray запущен · трафик не проверен")
-            }
-            return
-        }
-
-        try {
-            publishState(STATE_RECONNECTING, "Переподключение через новую сеть…")
-            updateNotification("Восстановление Xray…")
-            val updatedConfig = withPhysicalInterface(requireNotNull(activeConfig), interfaceName)
-            stopEngine()
-            engineStarted = true
-            YunoXrayRuntime.startTun(updatedConfig, requireNotNull(tun).fd)
-            activeConfig = updatedConfig
-            physicalInterfaceName = interfaceName
+        setUnderlyingNetworks(arrayOf(underlying))
+        if (engineStarted) {
             publishState(STATE_CONNECTED)
             updateNotification("Xray запущен · трафик не проверен")
-        } catch (failure: Exception) {
-            stopEngine()
-            val reason = failure.message?.take(180)?.ifBlank { null }
-                ?: "Не удалось восстановить VPN после смены сети."
-            publishState(STATE_ERROR, reason)
-            updateNotification("Ошибка переподключения")
         }
     }
-
-    private fun withPhysicalInterface(config: String, interfaceName: String): String {
-        require(interfaceName.isNotBlank() && !interfaceName.startsWith("tun", true)) {
-            "Некорректный физический сетевой интерфейс."
-        }
-        val root = JSONObject(config)
-        val inbounds = root.optJSONArray("inbounds")
-            ?: error("В конфигурации Xray отсутствует TUN inbound.")
-        val tunInbound = (0 until inbounds.length())
-            .asSequence()
-            .map { inbounds.getJSONObject(it) }
-            .firstOrNull { it.optString("tag") == "yuno-tun" }
-            ?: error("Не найден YUNO TUN inbound.")
-        require(tunInbound.optJSONObject("settings") != null) {
-            "В YUNO TUN inbound отсутствует settings."
-        }
-        // Do not set autoOutboundsInterface: Xray attempts forbidden
-        // interface discovery on Android 11+. The VPN app is excluded from
-        // its own per-app allow-list, so Xray sockets already use the underlay.
-        return root.toString()
-    }
-
-    private fun readPersistedState(): String =
-        getSharedPreferences(STATE_PREFS, Context.MODE_PRIVATE)
-            .getString(KEY_STATE, STATE_DISCONNECTED) ?: STATE_DISCONNECTED
 
     private fun stopEngine() {
         if (engineStarted) {
@@ -251,7 +190,6 @@ class YunoVpnService : VpnService() {
         stopEngine()
         closeTunnel()
         activeConfig = null
-        physicalInterfaceName = null
         setUnderlyingNetworks(null)
         stopForeground(STOP_FOREGROUND_REMOVE)
         publishState(STATE_DISCONNECTED)
