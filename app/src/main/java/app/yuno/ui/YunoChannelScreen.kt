@@ -102,36 +102,44 @@ fun YunoChannelScreen(
         }
         item {
             Column(
-                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(20.dp)).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(20.dp)).padding(16.dp)
             ) {
                 details?.bannerUrl?.let { banner ->
                     AsyncImage(
                         model = banner,
                         contentDescription = "Баннер канала",
-                        modifier = Modifier.fillMaxWidth().height(104.dp).clip(RoundedCornerShape(14.dp)),
+                        modifier = Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(14.dp)),
                         contentScale = ContentScale.Crop
                     )
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(16.dp))
                 }
-                AsyncImage(
-                    model = details?.avatarUrl ?: channel.avatarUrl,
-                    contentDescription = channel.name,
-                    modifier = Modifier.height(88.dp).fillMaxWidth(0.25f).clip(CircleShape),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(details?.name ?: channel.name, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                if (details?.verified == true) {
-                    Text("✓ Подтверждённый канал", color = YunoVisual.Accent, style = MaterialTheme.typography.labelMedium)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AsyncImage(
+                        model = details?.avatarUrl ?: channel.avatarUrl,
+                        contentDescription = channel.name,
+                        modifier = Modifier.size(88.dp).clip(CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(
+                            details?.name ?: channel.name,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 2
+                        )
+                        if (details?.verified == true) {
+                            Text("✓ Подтверждённый канал", color = YunoVisual.Accent, style = MaterialTheme.typography.labelMedium)
+                        }
+                        Text(
+                            details?.subscriberCount?.let { "${String.format("%,d", it).replace(',', ' ')} подписчиков" }
+                                ?: "Канал YouTube",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
                 }
-                Text(
-                    details?.subscriberCount?.let { "${String.format("%,d", it).replace(',', ' ')} подписчиков" }
-                        ?: "Канал YouTube",
-                    color = YunoVisual.Muted
-                )
                 details?.description?.takeIf { it.isNotBlank() }?.let { description ->
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(12.dp))
                     Text(description, color = YunoVisual.Muted, maxLines = 5)
                 }
                 Spacer(Modifier.height(12.dp))
