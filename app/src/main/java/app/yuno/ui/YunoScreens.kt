@@ -526,7 +526,7 @@ fun YunoWatchScreen(
     video: Video,
     onBack: () -> Unit,
     resumePositionMs: Long = 0L,
-    onPlaybackProgress: (Long, Long) -> Unit = { _, _ -> },
+    onPlaybackProgress: (String, Long, Long) -> Unit = { _, _, _ -> },
     onVideoResolved: (Video) -> Unit = {},
     onChannelClick: (Video) -> Unit = {},
     autoPlayNext: Boolean = false,
