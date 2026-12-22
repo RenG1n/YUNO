@@ -61,6 +61,8 @@ import app.yuno.vpn.VpnRoutingMode
 import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoVpnService
+import app.yuno.vpn.YunoNetworkCandidate
+import app.yuno.vpn.YunoNetworkSelector
 import androidx.core.content.ContextCompat
 import app.yuno.vpn.HappSubscriptionImporter
 import kotlinx.coroutines.launch
@@ -182,7 +184,7 @@ fun YunoVpnScreen(
         }
         try {
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
-            val physicalInterface = connectivity.allNetworks.mapNotNull { network ->
+            val physicalCandidates = connectivity.allNetworks.mapNotNull { network ->
                 val capabilities = connectivity.getNetworkCapabilities(network)
                     ?: return@mapNotNull null
                 if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
@@ -191,8 +193,16 @@ fun YunoVpnScreen(
                 val interfaceName = connectivity.getLinkProperties(network)?.interfaceName
                     ?.takeIf { it.isNotBlank() && !it.startsWith("tun", ignoreCase = true) }
                     ?: return@mapNotNull null
-                Triple(interfaceName, capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED), network)
-            }.sortedByDescending { it.second }.firstOrNull()?.first
+                YunoNetworkCandidate(
+                    network = network,
+                    interfaceName = interfaceName,
+                    validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                )
+            }
+            val physicalInterface = YunoNetworkSelector.select(
+                candidates = physicalCandidates,
+                currentInterfaceName = null
+            )?.interfaceName
                 ?: error("Не удалось определить физическую сеть Wi-Fi или мобильной связи.")
             pendingConfigJson = XrayConfigBuilder.build(config, physicalInterface)
             pendingPackages = packages
