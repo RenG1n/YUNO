@@ -3,6 +3,7 @@
 
 package app.yuno.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -72,8 +73,9 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
     }
 
     Column(
-        modifier = modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+        modifier = modifier.fillMaxWidth()
+            .background(YunoVisual.Background)
+            .padding(horizontal = 16.dp, vertical = 10.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -147,7 +149,10 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
 @Composable
 private fun YunoCommentCard(comment: VideoComment) {
     Row(
-        modifier = Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).padding(9.dp),
+        modifier = Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .background(YunoVisual.Surface)
+            .padding(10.dp),
         verticalAlignment = Alignment.Top
     ) {
         if (!comment.authorAvatarUrl.isNullOrBlank()) {
