@@ -215,28 +215,47 @@ fun YunoSearchScreen(
     var playlistMoreError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(query, nextPageCursor, loadingMore, playlistDetails, videos.size, pageError) {
-        if (query.isBlank() || playlistDetails != null || pageError != null || loadingMore || nextPageCursor == null) {
-            return@LaunchedEffect
-        }
+    LaunchedEffect(query) {
         snapshotFlow {
             val layout = searchListState.layoutInfo
             val lastVisible = layout.visibleItemsInfo.lastOrNull()?.index ?: -1
-            lastVisible >= (layout.totalItemsCount - 4).coerceAtLeast(0)
-        }.distinctUntilChanged().collect { nearEnd ->
-            if (nearEnd && nextPageCursor != null && !loadingMore && pageError == null) {
-                val requestedQuery = query
-                val token = nextPageCursor ?: return@collect
-                loadingMore = true
-                pageError = null
-                when (val result = YunoVideoSource.search(requestedQuery, token)) {
+            Triple(
+                lastVisible to layout.totalItemsCount,
+                nextPageCursor,
+                loadingMore to (playlistDetails != null to pageError)
+            )
+        }.distinctUntilChanged().collect { state ->
+            val (position, cursor, flags) = state
+            val (isLoading, playlistAndError) = flags
+            val (isPlaylist, currentPageError) = playlistAndError
+            val (lastVisible, totalItems) = position
+
+            if (
+                query.isBlank() ||
+                isPlaylist ||
+                currentPageError != null ||
+                isLoading ||
+                cursor == null ||
+                lastVisible < (totalItems - 4).coerceAtLeast(0)
+            ) {
+                return@collect
+            }
+
+            val requestedQuery = query
+            loadingMore = true
+            pageError = null
+            try {
+                when (val result = YunoVideoSource.search(requestedQuery, cursor)) {
                     is VideoSourceResult.Success -> if (query == requestedQuery) {
                         val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                         videos = videos + result.value.videos.filter { knownIds.add(it.id) }
                         nextPageCursor = result.value.nextPageCursor
                     }
-                    is VideoSourceResult.Failure -> if (query == requestedQuery) pageError = result.message
+                    is VideoSourceResult.Failure -> if (query == requestedQuery) {
+                        pageError = result.message
+                    }
                 }
+            } finally {
                 loadingMore = false
             }
         }
