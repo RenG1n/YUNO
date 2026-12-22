@@ -82,7 +82,11 @@ jobs:
           for element in metadata.get("elements", []):
               abi = next(
                   (
-                      item.get("value", "").lower().replace("_", "-")
+                      {
+                          "arm64_v8a": "arm64-v8a",
+                          "armeabi_v7a": "armeabi-v7a",
+                          "x86_64": "x86_64",
+                      }.get(item.get("value", "").lower(), item.get("value", "").lower())
                       for item in element.get("filters", [])
                       if item.get("filterType") == "ABI"
                   ),
