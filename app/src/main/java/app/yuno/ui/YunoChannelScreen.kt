@@ -73,6 +73,7 @@ fun YunoChannelScreen(
     var nextPageCursor by remember(channel.url) { mutableStateOf<ExtractorPageCursor?>(null) }
     var loadingMore by remember(channel.url) { mutableStateOf(false) }
     var moreError by remember(channel.url) { mutableStateOf<String?>(null) }
+    var descriptionExpanded by remember(channel.url) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(channel.url, refreshVersion) {
@@ -144,7 +145,20 @@ fun YunoChannelScreen(
                 }
                 details?.description?.takeIf { it.isNotBlank() }?.let { description ->
                     Spacer(Modifier.height(12.dp))
-                    Text(description, color = YunoVisual.Muted, maxLines = 5)
+                    Text(
+                        description,
+                        color = YunoVisual.Muted,
+                        maxLines = if (descriptionExpanded) Int.MAX_VALUE else 3
+                    )
+                    if (description.length > 150) {
+                        Text(
+                            if (descriptionExpanded) "Свернуть" else "Ещё",
+                            color = YunoVisual.Accent,
+                            style = MaterialTheme.typography.labelLarge,
+                            modifier = Modifier.clickable { descriptionExpanded = !descriptionExpanded }
+                                .padding(top = 5.dp)
+                        )
+                    }
                 }
                 Spacer(Modifier.height(12.dp))
                 OutlinedButton(onClick = onToggleSubscription) {
