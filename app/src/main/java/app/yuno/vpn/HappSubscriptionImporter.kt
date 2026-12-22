@@ -15,50 +15,70 @@ import java.net.URL
  */
 object HappSubscriptionImporter {
     suspend fun fetch(urlText: String): ConfigImportResult = withContext(Dispatchers.IO) {
-        val uri = runCatching { URI(urlText.trim()) }.getOrNull()
+        var currentUri = runCatching { URI(urlText.trim()) }.getOrNull()
             ?: return@withContext ConfigImportResult.Failure("Некорректная ссылка подписки.")
-        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
+        if (!isSafeHttpsUri(currentUri)) {
             return@withContext ConfigImportResult.Failure("Подписки можно загружать только по HTTPS.")
         }
 
         var connection: HttpURLConnection? = null
         try {
-            connection = URL(urlText.trim()).openConnection() as? HttpURLConnection
-                ?: return@withContext ConfigImportResult.Failure("Не удалось открыть ссылку подписки.")
-            connection.connectTimeout = 12_000
-            connection.readTimeout = 15_000
-            connection.instanceFollowRedirects = true
-            connection.setRequestProperty("User-Agent", "YUNO-Android/0.1")
-            connection.setRequestProperty("Accept", "text/plain, application/json, */*")
-            connection.connect()
+            var redirectCount = 0
+            while (true) {
+                val activeConnection = URL(currentUri.toASCIIString()).openConnection() as? HttpURLConnection
+                    ?: return@withContext ConfigImportResult.Failure("Не удалось открыть ссылку подписки.")
+                connection = activeConnection
+                activeConnection.connectTimeout = 12_000
+                activeConnection.readTimeout = 15_000
+                // Never let HttpURLConnection follow a downgrade before we can inspect it.
+                activeConnection.instanceFollowRedirects = false
+                activeConnection.setRequestProperty("User-Agent", "YUNO-Android/0.1")
+                activeConnection.setRequestProperty("Accept", "text/plain, application/json, */*")
+                val responseCode = activeConnection.responseCode
 
-            val finalUrl = connection.url.toURI()
-            if (!finalUrl.scheme.equals("https", ignoreCase = true)) {
-                return@withContext ConfigImportResult.Failure("Перенаправление на небезопасный HTTP-адрес запрещено.")
-            }
-            if (connection.responseCode !in 200..299) {
-                return@withContext ConfigImportResult.Failure("Сервер подписки ответил кодом ${connection.responseCode}.")
-            }
-            val declaredLength = connection.contentLengthLong
-            if (declaredLength > MAX_BYTES) {
-                return@withContext ConfigImportResult.Failure("Подписка слишком большая (лимит 2 МБ).")
-            }
-            val body = connection.inputStream.use { input ->
-                val output = java.io.ByteArrayOutputStream()
-                val buffer = ByteArray(8192)
-                var total = 0
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    total += count
-                    if (total > MAX_BYTES) {
-                        throw IllegalStateException("Подписка превышает лимит 2 МБ.")
+                if (responseCode in REDIRECT_CODES) {
+                    if (redirectCount >= MAX_REDIRECTS) {
+                        return@withContext ConfigImportResult.Failure("Слишком много перенаправлений подписки.")
                     }
-                    output.write(buffer, 0, count)
+                    val target = resolveHttpsRedirectTarget(
+                        currentUri.toASCIIString(),
+                        activeConnection.getHeaderField("Location")
+                    ) ?: return@withContext ConfigImportResult.Failure(
+                        "Небезопасное или некорректное перенаправление подписки запрещено."
+                    )
+                    activeConnection.disconnect()
+                    connection = null
+                    currentUri = URI(target)
+                    redirectCount++
+                    continue
                 }
-                output.toString(Charsets.UTF_8.name())
+
+                if (responseCode !in 200..299) {
+                    return@withContext ConfigImportResult.Failure(
+                        "Сервер подписки ответил кодом $responseCode."
+                    )
+                }
+                val declaredLength = activeConnection.contentLengthLong
+                if (declaredLength > MAX_BYTES) {
+                    return@withContext ConfigImportResult.Failure("Подписка слишком большая (лимит 2 МБ).")
+                }
+                val body = activeConnection.inputStream.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > MAX_BYTES) {
+                            throw IllegalStateException("Подписка превышает лимит 2 МБ.")
+                        }
+                        output.write(buffer, 0, count)
+                    }
+                    output.toString(Charsets.UTF_8.name())
+                }
+                return@withContext HappConfigParser.parse(body)
             }
-            HappConfigParser.parse(body)
         } catch (exception: Exception) {
             ConfigImportResult.Failure(
                 exception.message?.takeIf { it.isNotBlank() } ?: "Не удалось загрузить подписку."
@@ -69,4 +89,32 @@ object HappSubscriptionImporter {
     }
 
     private const val MAX_BYTES = 2 * 1024 * 1024
+    private const val MAX_REDIRECTS = 5
+    private val REDIRECT_CODES = setOf(
+        HttpURLConnection.HTTP_MOVED_PERM,
+        HttpURLConnection.HTTP_MOVED_TEMP,
+        HttpURLConnection.HTTP_SEE_OTHER,
+        307,
+        308
+    )
 }
+
+/**
+ * Resolves a redirect without performing a request. Only HTTPS targets with a
+ * valid host and no embedded credentials are accepted, including relative URLs.
+ */
+internal fun resolveHttpsRedirectTarget(currentUrl: String, location: String?): String? {
+    if (location.isNullOrBlank()) return null
+    return runCatching {
+        val current = URI(currentUrl)
+        if (!isSafeHttpsUri(current)) return@runCatching null
+        val target = current.resolve(location.trim()).normalize()
+        if (!isSafeHttpsUri(target)) return@runCatching null
+        target.toASCIIString()
+    }.getOrNull()
+}
+
+private fun isSafeHttpsUri(uri: URI): Boolean =
+    uri.scheme.equals("https", ignoreCase = true) &&
+        !uri.host.isNullOrBlank() &&
+        uri.rawUserInfo == null

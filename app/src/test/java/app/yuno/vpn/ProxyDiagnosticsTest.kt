@@ -12,7 +12,7 @@ import org.junit.Assert.assertThrows
 class ProxyDiagnosticsTest {
     @Test
     fun acceptsSuccessfulIpv4ConnectReply() {
-        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127.toByte(), 0.toByte(), 0.toByte(), 1.toByte(), 0x1F, 0x90)
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127.toByte(), 0.toByte(), 0.toByte(), 1.toByte(), 0x1F, 0x90.toByte())
         assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
     }
 
@@ -20,20 +20,20 @@ class ProxyDiagnosticsTest {
     fun acceptsSuccessfulDomainConnectReply() {
         val host = "proxy.local".toByteArray()
         val reply = byteArrayOf(0x05, 0x00, 0x00, 0x03, host.size.toByte()) +
-            host + byteArrayOf(0x1F, 0x90)
+            host + byteArrayOf(0x1F, 0x90.toByte())
         assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
     }
 
     @Test
     fun acceptsSuccessfulIpv6ConnectReply() {
         val reply = byteArrayOf(0x05, 0x00, 0x00, 0x04) + ByteArray(16) +
-            byteArrayOf(0x01, 0xBB)
+            byteArrayOf(0x01, 0xBB.toByte())
         assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
     }
 
     @Test
     fun reportsRemoteConnectFailure() {
-        val reply = byteArrayOf(0x05, 0x05, 0x00, 0x01, 127.toByte(), 0.toByte(), 0.toByte(), 1.toByte(), 0x1F, 0x90)
+        val reply = byteArrayOf(0x05, 0x05, 0x00, 0x01, 127.toByte(), 0.toByte(), 0.toByte(), 1.toByte(), 0x1F, 0x90.toByte())
         assertFalse(readSocks5ConnectReply(ByteArrayInputStream(reply)))
     }
 
