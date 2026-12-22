@@ -78,13 +78,98 @@ class XrayConfigBuilderTest {
         assertFalse(failure?.message.isNullOrBlank())
     }
 
-    private fun config(raw: String) = ProxyConfig(
+    @Test
+    fun buildsVlessRealityTransportWithRequiredSecurityFields() {
+        val result = XrayConfigBuilder.build(
+            config(
+                raw = "",
+                protocol = ProxyProtocol.VLESS,
+                parameters = mapOf(
+                    "security" to "reality",
+                    "sni" to "cdn.example.net",
+                    "fp" to "chrome",
+                    "pbk" to "public-key",
+                    "sid" to "abcd"
+                )
+            ),
+            "wlan0"
+        )
+        val stream = JSONObject(result).getJSONArray("outbounds")
+            .getJSONObject(0).getJSONObject("streamSettings")
+        assertEquals("reality", stream.getString("security"))
+        val reality = stream.getJSONObject("realitySettings")
+        assertEquals("cdn.example.net", reality.getString("serverName"))
+        assertEquals("public-key", reality.getString("publicKey"))
+        assertEquals("abcd", reality.getString("shortId"))
+    }
+
+    @Test
+    fun buildsHysteria2WithUdpTransportAndTls() {
+        val result = XrayConfigBuilder.build(
+            config(
+                raw = "",
+                protocol = ProxyProtocol.HYSTERIA2,
+                password = "test-secret",
+                parameters = mapOf("sni" to "edge.example.net", "alpn" to "h3")
+            ),
+            "rmnet_data0"
+        )
+        val outbound = JSONObject(result).getJSONArray("outbounds").getJSONObject(0)
+        assertEquals("hysteria", outbound.getString("protocol"))
+        assertEquals(2, outbound.getJSONObject("settings").getInt("version"))
+        val stream = outbound.getJSONObject("streamSettings")
+        assertEquals("hysteria", stream.getString("network"))
+        assertEquals("tls", stream.getString("security"))
+        assertEquals("test-secret", stream.getJSONObject("hysteriaSettings").getString("auth"))
+        assertEquals("edge.example.net", stream.getJSONObject("tlsSettings").getString("serverName"))
+    }
+
+    @Test
+    fun buildsSocks5AuthenticationWithoutDroppingPassword() {
+        val result = XrayConfigBuilder.build(
+            config(
+                raw = "",
+                protocol = ProxyProtocol.SOCKS5,
+                username = "proxy-user",
+                password = "proxy-password"
+            ),
+            "wlan0"
+        )
+        val server = JSONObject(result).getJSONArray("outbounds")
+            .getJSONObject(0).getJSONObject("settings")
+            .getJSONArray("servers").getJSONObject(0)
+        val user = server.getJSONArray("users").getJSONObject(0)
+        assertEquals("proxy-user", user.getString("user"))
+        assertEquals("proxy-password", user.getString("pass"))
+    }
+
+    @Test
+    fun rejectsUnsupportedTransportInsteadOfSilentlyDowngrading() {
+        val failure = runCatching {
+            XrayConfigBuilder.build(
+                config(raw = "", parameters = mapOf("net" to "quic")),
+                "wlan0"
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("не поддерживается"))
+    }
+
+    private fun config(
+        raw: String,
+        protocol: ProxyProtocol = ProxyProtocol.VLESS,
+        username: String? = "00000000-0000-4000-8000-000000000001",
+        password: String? = null,
+        parameters: Map<String, String> = emptyMap()
+    ) = ProxyConfig(
         id = "test-profile",
         name = "Test profile",
-        protocol = ProxyProtocol.VLESS,
+        protocol = protocol,
         server = "edge.example.net",
         port = 443,
-        username = "00000000-0000-4000-8000-000000000001",
+        username = username,
+        password = password,
+        parameters = parameters,
         rawConfig = raw
     )
 }
