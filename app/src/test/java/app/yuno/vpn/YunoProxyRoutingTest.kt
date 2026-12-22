@@ -18,6 +18,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -88,6 +89,42 @@ class YunoProxyRoutingTest {
             } finally {
                 YunoProxyRouting.deactivateLocalProxy()
             }
+        }
+    }
+
+    @Test
+    fun urlConnectionFailsClosedWhenLocalSocksEndpointIsUnavailable() {
+        val directTarget = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        directTarget.soTimeout = 750
+        val unavailableProxy = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+        val unavailableProxyPort = unavailableProxy.localPort
+        unavailableProxy.close()
+        val previousSelector = ProxySelector.getDefault()
+
+        try {
+            assertTrue(YunoProxyRouting.installProcessProxySelector())
+            YunoProxyRouting.activateLocalProxy(unavailableProxyPort)
+
+            val result = runCatching {
+                val connection = URL("http://127.0.0.1:${directTarget.localPort}/")
+                    .openConnection() as HttpURLConnection
+                connection.connectTimeout = 1_500
+                connection.readTimeout = 1_500
+                try {
+                    connection.responseCode
+                } finally {
+                    connection.disconnect()
+                }
+            }
+
+            assertTrue("The unavailable SOCKS endpoint must fail the request.", result.isFailure)
+            val directConnection = runCatching { directTarget.accept() }.getOrNull()
+            directConnection?.close()
+            assertNull("The HTTP request must not bypass SOCKS and connect directly.", directConnection)
+        } finally {
+            YunoProxyRouting.deactivateLocalProxy()
+            ProxySelector.setDefault(previousSelector)
+            directTarget.close()
         }
     }
 
