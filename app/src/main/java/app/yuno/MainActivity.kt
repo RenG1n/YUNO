@@ -314,6 +314,8 @@ private fun YunoApp(
                     history = libraryStore.history()
                     saved = libraryStore.saved()
                 },
+                isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
+                onToggleSubscription = ::toggleSubscription,
                 onChannelClick = { channelVideo ->
                     val url = channelVideo.channelUrl
                     if (!url.isNullOrBlank()) {
