@@ -36,6 +36,12 @@ class ProxyConfigStore(context: Context) {
         }.getOrElse { emptyList() }
     }
 
+    /** True when encrypted profiles exist but cannot be decrypted with this device's Keystore key. */
+    fun hasUnreadableStoredProfiles(): Boolean {
+        val encrypted = preferences.getString(KEY_CONFIGS, null) ?: return false
+        return runCatching { decode(encrypted) }.isFailure
+    }
+
     @Synchronized
     fun saveImported(configs: List<ProxyConfig>): Int {
         if (configs.isEmpty()) return 0
