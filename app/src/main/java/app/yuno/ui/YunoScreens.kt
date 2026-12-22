@@ -547,7 +547,7 @@ fun YunoWatchScreen(
         relatedVideos = emptyList()
         when (val result = YunoVideoSource.getRelated(video.id)) {
             is VideoSourceResult.Success -> {
-                relatedVideos = result.value.filterNot { it.id == video.id }.distinctBy { it.id }
+                relatedVideos = result.value.videos.filterNot { it.id == video.id }.distinctBy { it.id }
             }
             is VideoSourceResult.Failure -> Unit
         }

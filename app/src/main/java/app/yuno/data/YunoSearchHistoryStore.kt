@@ -18,7 +18,7 @@ class YunoSearchHistoryStore(context: Context) {
             buildList<String> {
                 for (index in 0 until array.length()) {
                     val query = array.optString(index).trim()
-                    if (query.isNotBlank() && none { it.equals(query, ignoreCase = true) }) add(query)
+                    if (query.isNotBlank() && none<String> { it.equals(query, ignoreCase = true) }) add(query)
                 }
             }.take(MAX_QUERIES)
         }.getOrDefault(emptyList())
