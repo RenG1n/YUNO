@@ -73,7 +73,5 @@ object YunoProxyRouting {
         activeProxy = null
     }
 
-    internal fun activeProxyForTests(): Proxy? = activeProxy
-
     private const val LOCAL_HOST = "127.0.0.1"
 }

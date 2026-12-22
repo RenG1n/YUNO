@@ -48,6 +48,11 @@ class YunoLocalProxyService : Service() {
             return
         }
 
+        if (engineStarted) {
+            updateNotification("Локальный маршрут уже активен · трафик не проверен")
+            return
+        }
+
         try {
             startAsForeground(notification("Запуск локального прокси…"))
             publishState(YunoVpnService.STATE_CONNECTING)
@@ -55,10 +60,12 @@ class YunoLocalProxyService : Service() {
                 "Не удалось включить маршрутизацию HTTP-запросов внутри YUNO."
             }
 
-            // Start the local inbound before exposing its address to HTTP clients.
+            // Activate the fail-closed selector first: requests during startup
+            // fail against localhost until Xray opens the SOCKS port; they never
+            // escape through the device's direct Internet connection.
+            YunoProxyRouting.activateLocalProxy(port)
             YunoXrayRuntime.startLocalProxy(config)
             engineStarted = true
-            YunoProxyRouting.activateLocalProxy(port)
 
             updateNotification("Локальный маршрут активен · трафик не проверен")
             publishState(YunoVpnService.STATE_CONNECTED)
