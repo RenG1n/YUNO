@@ -53,6 +53,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import app.yuno.vpn.YunoProxyRouting
 import app.yuno.ui.YunoVisual
 import app.yuno.ui.yunoGlass
 import kotlinx.coroutines.delay
@@ -81,6 +82,8 @@ fun YunoPlayer(
     val latestProgressCallback = rememberUpdatedState(onProgress)
     var audioLanguages by remember(activePlayer) { mutableStateOf<List<String>>(emptyList()) }
     var textLanguages by remember(activePlayer) { mutableStateOf<List<String>>(emptyList()) }
+    var routeRevision by remember(activePlayer) { androidx.compose.runtime.mutableIntStateOf(0) }
+    var routeRestartPositionMs by remember(activePlayer) { mutableStateOf<Long?>(null) }
 
     if (activePlayer == null) {
         Box(
@@ -94,14 +97,17 @@ fun YunoPlayer(
         return
     }
 
-    LaunchedEffect(activePlayer, streamUrl, videoId, restartKey) {
+    LaunchedEffect(activePlayer, streamUrl, videoId, restartKey, routeRevision) {
         val url = streamUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
         val uri = Uri.parse(url)
         val currentItem = activePlayer.currentMediaItem
         val sameItem = currentItem?.mediaId == videoId &&
             currentItem.localConfiguration?.uri == uri
 
-        if (!sameItem || restartKey > 0 || activePlayer.playbackState == Player.STATE_ENDED) {
+        val routePosition = routeRestartPositionMs
+        if (!sameItem || restartKey > 0 || routePosition != null ||
+            activePlayer.playbackState == Player.STATE_ENDED
+        ) {
             val item = MediaItem.Builder()
                 .setMediaId(videoId)
                 .setUri(uri)
@@ -125,7 +131,13 @@ fun YunoPlayer(
                     )
                 }
             }
-            activePlayer.setMediaItem(item, initialPositionMs.coerceAtLeast(0L))
+            val resumePosition = if (sameItem && routePosition != null) {
+                routePosition
+            } else {
+                initialPositionMs
+            }
+            routeRestartPositionMs = null
+            activePlayer.setMediaItem(item, resumePosition.coerceAtLeast(0L))
             activePlayer.prepare()
             activePlayer.play()
         } else if (activePlayer.playbackState == Player.STATE_IDLE) {
@@ -145,6 +157,17 @@ fun YunoPlayer(
 
     BackHandler(enabled = fullscreen) { fullscreen = false }
     androidx.compose.runtime.LaunchedEffect(fullscreen) { onFullscreenChanged(fullscreen) }
+
+    DisposableEffect(activePlayer, videoId) {
+        val routeListener: () -> Unit = {
+            if (activePlayer.currentMediaItem?.mediaId == videoId) {
+                routeRestartPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+                routeRevision += 1
+            }
+        }
+        YunoProxyRouting.addRouteListener(routeListener)
+        onDispose { YunoProxyRouting.removeRouteListener(routeListener) }
+    }
 
     DisposableEffect(activePlayer) {
         val listener = object : Player.Listener {
