@@ -21,7 +21,10 @@ internal object YunoXrayRuntime {
         invoke("stop")
     }
 
-    private fun invoke(name: String, vararg args: Any) {
+    fun isRunning(): Boolean = runCatching { invoke("isRunning") as? Boolean == true }
+        .getOrDefault(false)
+
+    private fun invoke(name: String, vararg args: Any): Any? {
         val binding = Class.forName(BINDING_CLASS)
         val method = binding.methods.firstOrNull {
             it.name == name && it.parameterCount == args.size
