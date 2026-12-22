@@ -754,7 +754,7 @@ fun YunoWatchScreen(
         loading = false
     }
 
-    Column(Modifier.fillMaxSize().background(YunoVisual.Background)) {
+    Column(Modifier.fillMaxSize()) {
         if (!playerFullscreen && !inPictureInPictureMode) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
@@ -763,7 +763,7 @@ fun YunoWatchScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
                 }
-                Text("Просмотр", color = YunoVisual.Text, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Просмотр", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(
                     onClick = { commentsVisible = !commentsVisible },
                     enabled = !loading && error == null

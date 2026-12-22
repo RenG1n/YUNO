@@ -75,7 +75,6 @@ fun YunoVideoInfoPanel(
                 Text(
                     video.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = YunoVisual.Text,
                     fontWeight = FontWeight.Bold,
                     maxLines = 3
                 )
@@ -105,7 +104,7 @@ fun YunoVideoInfoPanel(
                     }
                     Column(Modifier.weight(1f).padding(start = 9.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(video.channelName.ifBlank { "Канал YouTube" }, color = YunoVisual.Text, fontWeight = FontWeight.SemiBold)
+                            Text(video.channelName.ifBlank { "Канал YouTube" }, fontWeight = FontWeight.SemiBold)
                             if (video.uploaderVerified) {
                                 Text("  ✓", color = YunoVisual.Accent, style = MaterialTheme.typography.labelMedium)
                             }
@@ -192,7 +191,6 @@ fun YunoVideoInfoPanel(
                                     Text(
                                         related.title,
                                         style = MaterialTheme.typography.bodyMedium,
-                                        color = YunoVisual.Text,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 2
                                     )
