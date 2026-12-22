@@ -225,9 +225,12 @@ class YunoVpnService : VpnService() {
             .map { inbounds.getJSONObject(it) }
             .firstOrNull { it.optString("tag") == "yuno-tun" }
             ?: error("Не найден YUNO TUN inbound.")
-        val settings = tunInbound.optJSONObject("settings")
-            ?: JSONObject().also { tunInbound.put("settings", it) }
-        settings.put("autoOutboundsInterface", interfaceName)
+        require(tunInbound.optJSONObject("settings") != null) {
+            "В YUNO TUN inbound отсутствует settings."
+        }
+        // Do not set autoOutboundsInterface: Xray attempts forbidden
+        // interface discovery on Android 11+. The VPN app is excluded from
+        // its own per-app allow-list, so Xray sockets already use the underlay.
         return root.toString()
     }
 
