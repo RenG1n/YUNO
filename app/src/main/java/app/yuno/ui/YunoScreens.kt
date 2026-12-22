@@ -714,6 +714,7 @@ fun YunoWatchScreen(
                             subscribed = isSubscribed(resolvedVideo ?: video),
                             onToggleSubscription = { onToggleSubscription(resolvedVideo ?: video) },
                             onShareVideo = { onShareVideo(resolvedVideo ?: video) },
+                            onCommentsClick = { commentsVisible = true },
                             relatedVideos = relatedVideos,
                             relatedLoading = relatedLoading,
                             autoPlayNext = autoPlayNext,

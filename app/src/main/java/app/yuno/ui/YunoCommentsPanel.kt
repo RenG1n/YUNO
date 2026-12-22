@@ -49,14 +49,16 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
     var disabled by remember(videoId) { mutableStateOf(false) }
     var error by remember(videoId) { mutableStateOf<String?>(null) }
     var totalCount by remember(videoId) { mutableStateOf<Int?>(null) }
+    var retryVersion by remember(videoId) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
 
-    LaunchedEffect(videoId) {
+    LaunchedEffect(videoId, retryVersion) {
         loading = true
         disabled = false
         error = null
         comments = emptyList()
         nextPageToken = null
+        totalCount = null
         when (val result = YunoVideoSource.getComments(videoId)) {
             is VideoSourceResult.Success -> {
                 comments = result.value.comments
@@ -90,7 +92,14 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
         when {
             loading && comments.isEmpty() -> Text("Загружаем комментарии…", color = YunoVisual.Muted)
             disabled -> Text("Автор отключил комментарии для этого видео.", color = YunoVisual.Muted)
-            error != null && comments.isEmpty() -> Text(error.orEmpty(), color = YunoVisual.Muted)
+            error != null && comments.isEmpty() -> Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(error.orEmpty(), color = YunoVisual.Muted)
+                Button(onClick = { retryVersion++ }) { Text("Повторить") }
+            }
             comments.isEmpty() -> Text("Комментариев пока нет.", color = YunoVisual.Muted)
             else -> LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),

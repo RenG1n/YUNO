@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.PersonAddAlt1
 import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -51,6 +52,7 @@ fun YunoVideoInfoPanel(
     subscribed: Boolean = false,
     onToggleSubscription: (() -> Unit)? = null,
     onShareVideo: (() -> Unit)? = null,
+    onCommentsClick: (() -> Unit)? = null,
     relatedVideos: List<Video> = emptyList(),
     relatedLoading: Boolean = false,
     autoPlayNext: Boolean = false,
@@ -129,13 +131,25 @@ fun YunoVideoInfoPanel(
                         }
                     }
                 }
-                TextButton(
-                    onClick = { onShareVideo?.invoke() },
-                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                ) {
-                    Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Поделиться")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(
+                        onClick = { onShareVideo?.invoke() },
+                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                    ) {
+                        Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("Поделиться")
+                    }
+                    if (onCommentsClick != null) {
+                        TextButton(
+                            onClick = onCommentsClick,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(Icons.Filled.Forum, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Комментарии")
+                        }
+                    }
                 }
             }
             item {
