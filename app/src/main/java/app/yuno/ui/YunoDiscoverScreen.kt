@@ -353,7 +353,7 @@ private fun FeaturedFeedCard(
                 Text(video.title, color = YunoVisual.Text, fontWeight = FontWeight.SemiBold, maxLines = 2)
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    listOfNotNull(video.channelName.ifBlank { null }, video.viewCount?.let(::formatViews), video.uploadDateText?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    listOfNotNull(video.channelName.ifBlank { null }, video.viewCount?.let(::formatViews), formatUploadAge(video.uploadTimestampMs, video.uploadDateText)).joinToString(" · "),
                     color = YunoVisual.Muted,
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1
@@ -406,7 +406,7 @@ private fun CompactFeedCard(
             Spacer(Modifier.height(4.dp))
             Text(video.channelName.ifBlank { "YouTube" }, color = YunoVisual.Muted, maxLines = 1, style = MaterialTheme.typography.labelSmall)
             Text(
-                listOfNotNull(video.viewCount?.let(::formatViews), video.uploadDateText?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                listOfNotNull(video.viewCount?.let(::formatViews), formatUploadAge(video.uploadTimestampMs, video.uploadDateText)).joinToString(" · "),
                 color = YunoVisual.Muted,
                 maxLines = 1,
                 style = MaterialTheme.typography.labelSmall

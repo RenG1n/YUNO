@@ -210,7 +210,11 @@ fun YunoChannelScreen(
                         )
                     }
                 }
-                details?.description?.takeIf { it.isNotBlank() }?.let { description ->
+                details?.description
+                    ?.replace("\r\n", "\n")
+                    ?.replace(Regex("\\n{3,}"), "\n\n")
+                    ?.trim()
+                    ?.takeIf { it.isNotBlank() }?.let { description ->
                     Spacer(Modifier.height(12.dp))
                     Text(
                         description,
@@ -311,7 +315,7 @@ fun YunoChannelScreen(
                                 buildString {
                                     append(video.channelName.ifBlank { channel.name })
                                     video.viewCount?.let { append(" · ").append(formatChannelCount(it)) }
-                                    video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                                    formatUploadAge(video.uploadTimestampMs, video.uploadDateText)?.let { append(" · ").append(it) }
                                 },
                                 color = YunoVisual.Muted,
                                 style = MaterialTheme.typography.labelSmall,

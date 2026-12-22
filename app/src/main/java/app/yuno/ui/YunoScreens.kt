@@ -665,7 +665,7 @@ fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleS
                     buildString {
                         append(video.channelName.ifBlank { "YouTube" })
                         video.viewCount?.let { append(" · ").append(formatViews(it)) }
-                        video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                        formatUploadAge(video.uploadTimestampMs, video.uploadDateText)?.let { append(" · ").append(it) }
                     },
                     color = MutedText,
                     maxLines = 2,

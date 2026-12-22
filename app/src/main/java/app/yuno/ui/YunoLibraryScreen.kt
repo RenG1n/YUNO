@@ -185,7 +185,7 @@ private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composab
                 buildString {
                     append(video.channelName.ifBlank { "YouTube" })
                     video.viewCount?.let { append(" · ").append(formatLibraryCount(it)) }
-                    video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                    formatUploadAge(video.uploadTimestampMs, video.uploadDateText)?.let { append(" · ").append(it) }
                 },
                 maxLines = 2,
                 color = LibraryMuted,

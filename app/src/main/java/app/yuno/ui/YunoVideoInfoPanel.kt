@@ -82,7 +82,7 @@ fun YunoVideoInfoPanel(
                 val stats = listOfNotNull(
                     video.viewCount?.let { "${formatVideoCount(it)} просмотров" },
                     video.likeCount?.let { "${formatVideoCount(it)} отметок нравится" },
-                    video.uploadDateText?.takeIf { it.isNotBlank() }
+                    formatUploadAge(video.uploadTimestampMs, video.uploadDateText)
                 ).joinToString(" · ")
                 if (stats.isNotBlank()) {
                     Text(stats, color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)

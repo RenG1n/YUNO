@@ -259,7 +259,7 @@ fun YunoSubscriptionsScreen(
                                     buildString {
                                         append(video.channelName.ifBlank { "YouTube" })
                                         video.viewCount?.let { append(" · ").append(formatVideoCount(it)) }
-                                        video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                                        formatUploadAge(video.uploadTimestampMs, video.uploadDateText)?.let { append(" · ").append(it) }
                                     },
                                     color = YunoVisual.Muted,
                                     style = MaterialTheme.typography.labelSmall,
