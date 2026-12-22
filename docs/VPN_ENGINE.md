@@ -38,7 +38,9 @@ the debug APK.
 The XrayConfigBuilder unit tests check that imported JSON outbounds retain
 advanced fields (including mux, sockopt, packetEncoding and streamSettings),
 that mismatched protocol definitions are rejected, that missing settings are
-rejected, and that a TUN interface cannot be selected as the physical egress.
+rejected, and that a TUN interface cannot be selected as the physical egress. Additional
+cases cover VLESS Reality fields, Hysteria2 TLS/UDP mapping, SOCKS5 credentials,
+and rejection of unsupported transports.
 
 For local builds, install Go 1.27, Android SDK/NDK 27.2.12479018, set
 ANDROID_HOME, then run scripts/build-xray-aar.sh.
@@ -52,6 +54,7 @@ ANDROID_HOME, then run scripts/build-xray-aar.sh.
   physical devices or across all Android OEM implementations.
 - Automatic network recovery is implemented, but Wi-Fi/mobile handover and
   repeated reconnect behaviour still require physical-device testing.
+- The UI deliberately labels a successful Xray start as 'Xray запущен · трафик не проверен'; it is not presented as verified proxy connectivity.
 - A successful Xray start is not equivalent to a successful end-to-end
   Internet connectivity test through the proxy.
 - Encrypted Happ subscription support and protocol-specific integration tests
