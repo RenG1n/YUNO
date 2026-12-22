@@ -20,6 +20,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.PersonAddAlt1
+import androidx.compose.material.icons.filled.PersonRemove
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -43,6 +47,8 @@ fun YunoVideoInfoPanel(
     video: Video,
     modifier: Modifier = Modifier,
     onChannelClick: (() -> Unit)? = null,
+    subscribed: Boolean = false,
+    onToggleSubscription: (() -> Unit)? = null,
     relatedVideos: List<Video> = emptyList(),
     relatedLoading: Boolean = false,
     autoPlayNext: Boolean = false,
@@ -104,6 +110,20 @@ fun YunoVideoInfoPanel(
                                 color = YunoVisual.Muted,
                                 style = MaterialTheme.typography.labelSmall
                             )
+                        }
+                    }
+                    if (onToggleSubscription != null && !video.channelUrl.isNullOrBlank()) {
+                        TextButton(
+                            onClick = onToggleSubscription,
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Icon(
+                                if (subscribed) Icons.Filled.PersonRemove else Icons.Filled.PersonAddAlt1,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Spacer(Modifier.width(4.dp))
+                            Text(if (subscribed) "Вы подписаны" else "Подписаться")
                         }
                     }
                 }
