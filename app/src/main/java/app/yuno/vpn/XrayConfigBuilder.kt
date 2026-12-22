@@ -51,6 +51,46 @@ object XrayConfigBuilder {
     }
 
     /**
+     * Builds a local-only SOCKS inbound for routing YUNO's own HTTP clients
+     * through the selected outbound without creating an Android TUN interface.
+     */
+    fun buildLocalProxy(config: ProxyConfig, localPort: Int = LOCAL_PROXY_PORT): String {
+        require(localPort in 1..65535) { "Некорректный локальный SOCKS-порт." }
+        val outbound = buildProxyOutbound(config)
+        val inbound = JSONObject()
+            .put("tag", LOCAL_SOCKS_TAG)
+            .put("listen", LOCAL_SOCKS_HOST)
+            .put("port", localPort)
+            .put("protocol", "socks")
+            .put("settings", JSONObject()
+                .put("auth", "noauth")
+                .put("udp", false)
+            )
+
+        val outbounds = JSONArray()
+            .put(outbound)
+            .put(JSONObject().put("tag", DIRECT_TAG).put("protocol", "freedom"))
+            .put(JSONObject().put("tag", BLOCK_TAG).put("protocol", "blackhole"))
+
+        val routing = JSONObject()
+            .put("domainStrategy", "IPIfNonMatch")
+            .put("rules", JSONArray().put(
+                JSONObject()
+                    .put("type", "field")
+                    .put("inboundTag", JSONArray().put(LOCAL_SOCKS_TAG))
+                    .put("outboundTag", PROXY_TAG)
+            ))
+
+        return JSONObject()
+            .put("log", JSONObject().put("loglevel", "warning"))
+            .put("dns", JSONObject().put("servers", JSONArray().put("1.1.1.1").put("1.0.0.1")))
+            .put("inbounds", JSONArray().put(inbound))
+            .put("outbounds", outbounds)
+            .put("routing", routing)
+            .toString()
+    }
+
+    /**
      * Preserve advanced Xray outbound fields when the profile was imported as
      * JSON. Rebuilding those profiles from the simplified share-link model
      * would silently discard options such as mux, sockopt and packetEncoding.
@@ -267,6 +307,9 @@ object XrayConfigBuilder {
     }
 
     private const val TUN_TAG = "yuno-tun"
+    private const val LOCAL_SOCKS_TAG = "yuno-local-socks"
+    private const val LOCAL_SOCKS_HOST = "127.0.0.1"
+    const val LOCAL_PROXY_PORT = 10808
     private const val PROXY_TAG = "yuno-proxy"
     private const val DIRECT_TAG = "direct"
     private const val BLOCK_TAG = "block"

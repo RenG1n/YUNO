@@ -205,6 +205,36 @@ class XrayConfigBuilderTest {
         assertEquals("ss-secret", server.getString("password"))
     }
 
+    @Test
+    fun localProxyListensOnlyOnLoopbackAndRoutesSocksInboundToSelectedProxy() {
+        val root = JSONObject(XrayConfigBuilder.buildLocalProxy(config(raw = ""), 10808))
+        val inbounds = root.getJSONArray("inbounds")
+        assertEquals(1, inbounds.length())
+
+        val inbound = inbounds.getJSONObject(0)
+        assertEquals("yuno-local-socks", inbound.getString("tag"))
+        assertEquals("127.0.0.1", inbound.getString("listen"))
+        assertEquals(10808, inbound.getInt("port"))
+        assertEquals("socks", inbound.getString("protocol"))
+        assertEquals("noauth", inbound.getJSONObject("settings").getString("auth"))
+        assertFalse(inbound.getJSONObject("settings").getBoolean("udp"))
+
+        val rules = root.getJSONObject("routing").getJSONArray("rules")
+        assertEquals(1, rules.length())
+        val rule = rules.getJSONObject(0)
+        assertEquals("yuno-proxy", rule.getString("outboundTag"))
+        assertEquals("yuno-local-socks", rule.getJSONArray("inboundTag").getString(0))
+        assertEquals("vless", root.getJSONArray("outbounds").getJSONObject(0).getString("protocol"))
+    }
+
+    @Test
+    fun localProxyRejectsInvalidPorts() {
+        val failure = runCatching {
+            XrayConfigBuilder.buildLocalProxy(config(raw = ""), 65536)
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+    }
+
     private fun config(
         raw: String,
         protocol: ProxyProtocol = ProxyProtocol.VLESS,
