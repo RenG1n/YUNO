@@ -67,6 +67,7 @@ import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 import app.yuno.player.YunoPlayer
+import androidx.media3.common.Player
 
 private val YunoAccent = Color(0xFFFF557D)
 private val CardSurface = Color(0xFF202027)
@@ -531,7 +532,8 @@ fun YunoWatchScreen(
     autoPlayNext: Boolean = false,
     onAutoPlayNextChange: (Boolean) -> Unit = {},
     onRelatedVideoClick: (Video) -> Unit = {},
-    inPictureInPictureMode: Boolean = false
+    inPictureInPictureMode: Boolean = false,
+    mediaPlayer: Player? = null
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -619,9 +621,13 @@ fun YunoWatchScreen(
                 YunoPlayer(
                     streamUrl = resolvedVideo?.streamUrl,
                     title = resolvedVideo?.title ?: video.title,
+                    videoId = video.id,
+                    player = mediaPlayer,
+                    channelName = resolvedVideo?.channelName ?: video.channelName,
                     modifier = if (inPictureInPictureMode) Modifier.fillMaxSize()
                         else Modifier.weight(if (playerFullscreen) 1f else 0.62f),
                     initialPositionMs = resumePositionMs,
+                    restartKey = retryCount,
                     onProgress = onPlaybackProgress,
                     onPlaybackError = { error = it },
                     onPlaybackEnded = {

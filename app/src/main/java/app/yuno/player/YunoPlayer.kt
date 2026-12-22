@@ -48,10 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.ui.YunoVisual
@@ -62,8 +61,12 @@ import kotlinx.coroutines.delay
 fun YunoPlayer(
     streamUrl: String?,
     title: String,
+    videoId: String,
+    player: Player?,
+    channelName: String? = null,
     modifier: Modifier = Modifier,
     initialPositionMs: Long = 0L,
+    restartKey: Int = 0,
     onProgress: (Long, Long) -> Unit = { _, _ -> },
     onPlaybackError: (String) -> Unit = {},
     onPlaybackEnded: () -> Unit = {},
@@ -72,81 +75,104 @@ fun YunoPlayer(
 ) {
     val context = LocalContext.current
     val hostActivity = remember(context) { context.findActivity() }
-    val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val activePlayer = player
     val latestPlaybackError = rememberUpdatedState(onPlaybackError)
     val latestPlaybackEnded = rememberUpdatedState(onPlaybackEnded)
-    var audioLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
-    var textLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
+    val latestProgressCallback = rememberUpdatedState(onProgress)
+    var audioLanguages by remember(activePlayer) { mutableStateOf<List<String>>(emptyList()) }
+    var textLanguages by remember(activePlayer) { mutableStateOf<List<String>>(emptyList()) }
 
-    val player = remember(context, streamUrl, trackSelector) {
-        ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply {
-            repeatMode = Player.REPEAT_MODE_OFF
-            playWhenReady = true
-            if (!streamUrl.isNullOrBlank()) {
-                setMediaItem(
-                    MediaItem.fromUri(Uri.parse(streamUrl)),
-                    initialPositionMs.coerceAtLeast(0L)
+    if (activePlayer == null) {
+        Box(
+            modifier.fillMaxWidth().height(230.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color.Black),
+            contentAlignment = Alignment.Center
+        ) {
+            Text("Подключаем медиасессию…", color = Color.White)
+        }
+        return
+    }
+
+    LaunchedEffect(activePlayer, streamUrl, videoId, restartKey) {
+        val url = streamUrl?.takeIf { it.isNotBlank() } ?: return@LaunchedEffect
+        val uri = Uri.parse(url)
+        val currentItem = activePlayer.currentMediaItem
+        val sameItem = currentItem?.mediaId == videoId &&
+            currentItem.localConfiguration?.uri == uri
+
+        if (!sameItem || restartKey > 0 || activePlayer.playbackState == Player.STATE_ENDED) {
+            val item = MediaItem.Builder()
+                .setMediaId(videoId)
+                .setUri(uri)
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(title)
+                        .setArtist(channelName?.takeIf { it.isNotBlank() } ?: "YUNO")
+                        .build()
                 )
-                prepare()
-            }
-            addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    latestPlaybackError.value(error.localizedMessage ?: "Не удалось воспроизвести видео")
-                }
-
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    if (playbackState == Player.STATE_ENDED) {
-                        latestPlaybackEnded.value()
-                    }
-                }
-
-                override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                    audioLanguages = tracks.groups
-                        .filter { it.type == C.TRACK_TYPE_AUDIO }
-                        .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
-                        .distinct()
-                    textLanguages = tracks.groups
-                        .filter { it.type == C.TRACK_TYPE_TEXT }
-                        .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
-                        .distinct()
-                }
-            })
+                .build()
+            activePlayer.setMediaItem(item, initialPositionMs.coerceAtLeast(0L))
+            activePlayer.prepare()
+            activePlayer.play()
+        } else if (activePlayer.playbackState == Player.STATE_IDLE) {
+            activePlayer.prepare()
+            activePlayer.play()
         }
     }
 
-    var speed by remember(player) { mutableFloatStateOf(1f) }
+    var speed by remember(activePlayer) { mutableFloatStateOf(1f) }
     var speedMenuExpanded by remember { mutableStateOf(false) }
     var qualityMenuExpanded by remember { mutableStateOf(false) }
     var audioMenuExpanded by remember { mutableStateOf(false) }
     var textMenuExpanded by remember { mutableStateOf(false) }
-    var subtitlesEnabled by remember(player) { mutableStateOf(true) }
-    var selectedQuality by remember(player) { mutableStateOf<Int?>(null) }
-    var fullscreen by remember(player) { mutableStateOf(false) }
+    var subtitlesEnabled by remember(activePlayer) { mutableStateOf(true) }
+    var selectedQuality by remember(activePlayer) { mutableStateOf<Int?>(null) }
+    var fullscreen by remember(activePlayer) { mutableStateOf(false) }
 
     BackHandler(enabled = fullscreen) { fullscreen = false }
     androidx.compose.runtime.LaunchedEffect(fullscreen) { onFullscreenChanged(fullscreen) }
 
-    val latestProgressCallback = rememberUpdatedState(onProgress)
+    DisposableEffect(activePlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                latestPlaybackError.value(error.localizedMessage ?: "Не удалось воспроизвести видео")
+            }
 
-    LaunchedEffect(player) {
-        while (true) {
-            delay(5_000L)
-            val position = player.currentPosition.coerceAtLeast(0L)
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                if (playbackState == Player.STATE_ENDED) latestPlaybackEnded.value()
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                audioLanguages = tracks.groups
+                    .filter { it.type == C.TRACK_TYPE_AUDIO }
+                    .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
+                    .distinct()
+                textLanguages = tracks.groups
+                    .filter { it.type == C.TRACK_TYPE_TEXT }
+                    .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
+                    .distinct()
+            }
+        }
+        activePlayer.addListener(listener)
+        onDispose {
+            val position = activePlayer.currentPosition.coerceAtLeast(0L)
             if (position > 0L) {
-                val duration = player.duration.takeIf { it > 0L } ?: 0L
+                val duration = activePlayer.duration.takeIf { it > 0L } ?: 0L
                 latestProgressCallback.value(position, duration)
             }
+            activePlayer.removeListener(listener)
         }
     }
 
-    DisposableEffect(player) {
-        onDispose {
-            val position = player.currentPosition.coerceAtLeast(0L)
+    LaunchedEffect(activePlayer, videoId) {
+        while (true) {
+            delay(5_000L)
+            val position = activePlayer.currentPosition.coerceAtLeast(0L)
             if (position > 0L) {
-                val duration = player.duration.takeIf { it > 0L } ?: 0L
+                val duration = activePlayer.duration.takeIf { it > 0L } ?: 0L
                 latestProgressCallback.value(position, duration)
             }
-            player.release()
         }
     }
 
@@ -155,7 +181,7 @@ fun YunoPlayer(
             modifier = Modifier.fillMaxSize().background(Color.Black),
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
-                    this.player = player
+                    this.player = activePlayer
                     keepScreenOn = true
                     useController = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -164,7 +190,7 @@ fun YunoPlayer(
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                 }
             },
-            update = { it.player = player }
+            update = { it.player = activePlayer }
         )
         return
     }
@@ -175,7 +201,7 @@ fun YunoPlayer(
                 modifier = Modifier.fillMaxSize(),
                 factory = { viewContext ->
                     PlayerView(viewContext).apply {
-                        this.player = player
+                        this.player = activePlayer
                         keepScreenOn = true
                         useController = true
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -184,7 +210,7 @@ fun YunoPlayer(
                         setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                     }
                 },
-                update = { it.player = player }
+                update = { it.player = activePlayer }
             )
             TextButton(
                 onClick = { fullscreen = false },
@@ -225,7 +251,7 @@ fun YunoPlayer(
                     modifier = Modifier.fillMaxSize(),
                     factory = { viewContext ->
                         PlayerView(viewContext).apply {
-                            this.player = player
+                            this.player = activePlayer
                             keepScreenOn = true
                             useController = true
                             resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -234,7 +260,7 @@ fun YunoPlayer(
                             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                         }
                     },
-                    update = { it.player = player }
+                    update = { it.player = activePlayer }
                 )
                 Row(
                     modifier = Modifier.align(Alignment.TopEnd).padding(4.dp),
@@ -270,15 +296,15 @@ fun YunoPlayer(
                 Text("СЕЙЧАС СМОТРИШЬ", color = YunoVisual.Accent, style = MaterialTheme.typography.labelSmall)
                 Box {
                     TextButton(onClick = { speedMenuExpanded = true }) {
-                        Text("Скорость · ${speed}×", color = YunoVisual.Text)
+                        Text("Скорость · " + speed + "×", color = YunoVisual.Text)
                     }
                     DropdownMenu(expanded = speedMenuExpanded, onDismissRequest = { speedMenuExpanded = false }) {
                         listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f).forEach { value ->
                             DropdownMenuItem(
-                                text = { Text(if (value == 1f) "Обычная · 1×" else "${value}×") },
+                                text = { Text(if (value == 1f) "Обычная · 1×" else value.toString() + "×") },
                                 onClick = {
                                     speed = value
-                                    player.setPlaybackSpeed(value)
+                                    activePlayer.setPlaybackSpeed(value)
                                     speedMenuExpanded = false
                                 }
                             )
@@ -294,31 +320,27 @@ fun YunoPlayer(
             ) {
                 Box {
                     TextButton(onClick = { qualityMenuExpanded = true }) {
-                        Text(selectedQuality?.let { "Качество · до ${it}p" } ?: "Качество · Авто", color = YunoVisual.Text)
+                        Text(selectedQuality?.let { "Качество · до " + it + "p" } ?: "Качество · Авто", color = YunoVisual.Text)
                     }
                     DropdownMenu(expanded = qualityMenuExpanded, onDismissRequest = { qualityMenuExpanded = false }) {
                         DropdownMenuItem(
                             text = { Text("Автоматически") },
                             onClick = {
                                 selectedQuality = null
-                                trackSelector.setParameters(
-                                    trackSelector.buildUponParameters()
-                                        .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
-                                        .build()
-                                )
+                                activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                    .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                                    .build()
                                 qualityMenuExpanded = false
                             }
                         )
                         listOf(2160, 1440, 1080, 720, 480, 360).forEach { height ->
                             DropdownMenuItem(
-                                text = { Text("${height}p") },
+                                text = { Text(height.toString() + "p") },
                                 onClick = {
                                     selectedQuality = height
-                                    trackSelector.setParameters(
-                                        trackSelector.buildUponParameters()
-                                            .setMaxVideoSize(Int.MAX_VALUE, height)
-                                            .build()
-                                    )
+                                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
+                                        .setMaxVideoSize(Int.MAX_VALUE, height)
+                                        .build()
                                     qualityMenuExpanded = false
                                 }
                             )
@@ -333,7 +355,7 @@ fun YunoPlayer(
                         DropdownMenuItem(
                             text = { Text("Автоматически") },
                             onClick = {
-                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
                                     .setPreferredAudioLanguage(null).build()
                                 audioMenuExpanded = false
                             }
@@ -342,7 +364,7 @@ fun YunoPlayer(
                             DropdownMenuItem(
                                 text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
                                 onClick = {
-                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
                                         .setPreferredAudioLanguage(language).build()
                                     audioMenuExpanded = false
                                 }
@@ -369,7 +391,7 @@ fun YunoPlayer(
                             text = { Text("Выключить") },
                             onClick = {
                                 subtitlesEnabled = false
-                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
                                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
                                 textMenuExpanded = false
                             }
@@ -379,7 +401,7 @@ fun YunoPlayer(
                                 text = { Text(Locale.forLanguageTag(language).getDisplayLanguage(Locale.forLanguageTag(language)).ifBlank { language }) },
                                 onClick = {
                                     subtitlesEnabled = true
-                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
                                         .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                                         .setPreferredTextLanguage(language).build()
                                     textMenuExpanded = false
@@ -402,6 +424,7 @@ fun YunoPlayer(
         }
     }
 }
+
 
 private fun Context.findActivity(): Activity? {
     var current: Context = this
