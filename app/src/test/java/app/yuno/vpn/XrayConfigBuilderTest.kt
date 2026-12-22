@@ -230,7 +230,6 @@ class XrayConfigBuilderTest {
         val root = JSONObject(XrayConfigBuilder.build(
             config(raw = "", parameters = mapOf(
                 "security" to "tls",
-                "insecure" to "1",
                 "sni" to "cdn.example.net"
             )),
             "wlan0"
