@@ -56,6 +56,8 @@ fun YunoVideoInfoPanel(
     onCommentsClick: (() -> Unit)? = null,
     relatedVideos: List<Video> = emptyList(),
     relatedLoading: Boolean = false,
+    relatedError: String? = null,
+    onRetryRelated: () -> Unit = {},
     autoPlayNext: Boolean = false,
     onAutoPlayNextChange: (Boolean) -> Unit = {},
     onRelatedVideoClick: (Video) -> Unit = {}
@@ -173,6 +175,10 @@ fun YunoVideoInfoPanel(
                 Text("Следующее видео", fontWeight = FontWeight.SemiBold)
                 when {
                     relatedLoading -> Text("Подбираем похожие видео…", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                    relatedError != null -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(relatedError.orEmpty(), color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = onRetryRelated) { Text("Повторить загрузку рекомендаций") }
+                    }
                     relatedVideos.isEmpty() -> Text("Пока нет доступных рекомендаций.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
                     else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         relatedVideos.take(8).forEach { related ->
