@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -37,6 +38,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -97,6 +99,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(13, 13, 17)
+        window.navigationBarColor = android.graphics.Color.rgb(13, 13, 17)
+        androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
         pendingSharedUrl = extractYouTubeUrl(intent)
         pendingSharedConfig = if (pendingSharedUrl == null) extractVpnImportText(intent) else null
         setContent {
@@ -303,6 +311,7 @@ private fun YunoApp(
             onSurfaceVariant = YunoVisual.Muted
         )
     ) {
+        CompositionLocalProvider(LocalContentColor provides YunoVisual.Text) {
         if (selectedVideo != null) {
             val activeVideo = selectedVideo!!
             YunoWatchScreen(
@@ -501,6 +510,7 @@ private fun YunoApp(
                     }
                 }
             }
+        }
         }
     }
 }
