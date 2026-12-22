@@ -23,6 +23,9 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.VolumeOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.PersonAddAlt1
+import androidx.compose.material.icons.filled.PersonRemove
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,7 +57,13 @@ import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.source.YunoVideoSource
 
 @Composable
-fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit) {
+fun YunoShortsScreen(
+    modifier: Modifier = Modifier,
+    onVideoSeen: (Video) -> Unit,
+    onVideoClick: (Video) -> Unit = {},
+    isSubscribed: (Video) -> Boolean = { false },
+    onToggleSubscription: (Video) -> Unit = {}
+) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -116,7 +125,14 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
                     key = { index -> videos[index].id }
                 ) { page ->
                     val video = videos[page]
-                    YunoShortClip(video = video, active = pagerState.currentPage == page, onVideoSeen = onVideoSeen)
+                    YunoShortClip(
+                        video = video,
+                        active = pagerState.currentPage == page,
+                        onVideoSeen = onVideoSeen,
+                        subscribed = isSubscribed(video),
+                        onToggleSubscription = { onToggleSubscription(video) },
+                        onOpenVideo = { onVideoClick(video) }
+                    )
                 }
                 Row(
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
@@ -134,7 +150,14 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
 }
 
 @Composable
-private fun YunoShortClip(video: Video, active: Boolean, onVideoSeen: (Video) -> Unit) {
+private fun YunoShortClip(
+    video: Video,
+    active: Boolean,
+    onVideoSeen: (Video) -> Unit,
+    subscribed: Boolean,
+    onToggleSubscription: () -> Unit,
+    onOpenVideo: () -> Unit
+) {
     val context = LocalContext.current
     var streamUrl by remember(video.id) { mutableStateOf<String?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -232,6 +255,16 @@ private fun YunoShortClip(video: Video, active: Boolean, onVideoSeen: (Video) ->
             }
             IconButton(onClick = { muted = !muted }, modifier = Modifier.background(Color(0x66000000), CircleShape)) {
                 Icon(if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp, contentDescription = if (muted) "Включить звук" else "Выключить звук", tint = Color.White)
+            }
+            IconButton(onClick = onToggleSubscription, modifier = Modifier.background(Color(0x66000000), CircleShape), enabled = !video.channelUrl.isNullOrBlank()) {
+                Icon(
+                    if (subscribed) Icons.Filled.PersonRemove else Icons.Filled.PersonAddAlt1,
+                    contentDescription = if (subscribed) "Отписаться от канала" else "Подписаться на канал",
+                    tint = Color.White
+                )
+            }
+            IconButton(onClick = onOpenVideo, modifier = Modifier.background(Color(0x66000000), CircleShape)) {
+                Icon(Icons.Filled.OpenInFull, contentDescription = "Открыть обычный просмотр", tint = Color.White)
             }
         }
     }
