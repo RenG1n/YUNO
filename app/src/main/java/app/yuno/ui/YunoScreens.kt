@@ -720,8 +720,11 @@ fun YunoWatchScreen(
                     videoId = video.id,
                     player = mediaPlayer,
                     channelName = resolvedVideo?.channelName ?: video.channelName,
-                    modifier = if (inPictureInPictureMode) Modifier.fillMaxSize()
-                        else Modifier.weight(if (playerFullscreen) 1f else 0.62f),
+                    modifier = when {
+                        inPictureInPictureMode -> Modifier.fillMaxSize()
+                        playerFullscreen -> Modifier.weight(1f)
+                        else -> Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    },
                     initialPositionMs = resumePositionMs,
                     restartKey = retryCount,
                     onProgress = onPlaybackProgress,
@@ -739,7 +742,7 @@ fun YunoWatchScreen(
                     if (commentsVisible) {
                         YunoCommentsPanel(
                             videoId = video.id,
-                            modifier = Modifier.weight(0.38f)
+                            modifier = Modifier.weight(1f)
                         )
                     } else {
                         YunoVideoInfoPanel(
