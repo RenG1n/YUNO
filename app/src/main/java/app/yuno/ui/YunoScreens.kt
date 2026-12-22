@@ -569,6 +569,8 @@ fun YunoWatchScreen(
     onPlaybackProgress: (String, Long, Long) -> Unit = { _, _, _ -> },
     onVideoResolved: (Video) -> Unit = {},
     onChannelClick: (Video) -> Unit = {},
+    isSubscribed: (Video) -> Boolean = { false },
+    onToggleSubscription: (Video) -> Unit = {},
     autoPlayNext: Boolean = false,
     onAutoPlayNextChange: (Boolean) -> Unit = {},
     onRelatedVideoClick: (Video) -> Unit = {},
@@ -693,6 +695,8 @@ fun YunoWatchScreen(
                                 val active = resolvedVideo ?: video
                                 if (!active.channelUrl.isNullOrBlank()) onChannelClick(active)
                             },
+                            subscribed = isSubscribed(resolvedVideo ?: video),
+                            onToggleSubscription = { onToggleSubscription(resolvedVideo ?: video) },
                             relatedVideos = relatedVideos,
                             relatedLoading = relatedLoading,
                             autoPlayNext = autoPlayNext,
