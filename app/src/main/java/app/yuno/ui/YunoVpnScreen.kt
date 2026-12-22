@@ -95,6 +95,7 @@ fun YunoVpnScreen(
     }
     var sourceText by remember { mutableStateOf("") }
     var configs by remember(store) { mutableStateOf(store.all()) }
+    var vaultWarning by remember(store) { mutableStateOf(store.hasUnreadableStoredProfiles()) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
     var selectedForDelete by remember { mutableStateOf<ProxyConfig?>(null) }
@@ -283,8 +284,16 @@ fun YunoVpnScreen(
     fun applyImport(result: ConfigImportResult) {
         when (result) {
             is ConfigImportResult.Success -> {
-                val total = store.saveImported(result.configs)
+                val total = try {
+                    store.saveImported(result.configs)
+                } catch (failure: Exception) {
+                    vaultWarning = store.hasUnreadableStoredProfiles()
+                    message = failure.message ?: "Не удалось безопасно сохранить серверы. Старые данные не изменены."
+                    error = true
+                    return
+                }
                 configs = store.all()
+                vaultWarning = store.hasUnreadableStoredProfiles()
                 selectedConfigId = result.configs.firstOrNull()?.id ?: selectedConfigId
                 sourceText = ""
                 message = "Импортировано конфигураций: ${result.configs.size}. Всего сохранено: $total."
@@ -328,6 +337,15 @@ fun YunoVpnScreen(
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        if (vaultWarning) {
+            item {
+                Text(
+                    "Не удалось расшифровать сохранённые серверы: ключ Android Keystore недоступен. Старые данные сохранены; импорт не будет их перезаписывать.",
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Filled.Shield, contentDescription = null, tint = YunoVisual.Accent)
