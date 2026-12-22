@@ -215,6 +215,27 @@ fun YunoSubscriptionsScreen(
                     }
                 }
             }
+            if (errors.isNotEmpty() && !loading) {
+                item {
+                    Column(
+                        Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(YunoVisual.Surface)
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "Не удалось обновить ${errors.size} канал(ов)",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        TextButton(
+                            onClick = { refreshVersion++ },
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("Повторить загрузку") }
+                    }
+                }
+            }
             if (feed.isEmpty() && !loading) {
                 item { Text(errors.firstOrNull() ?: "У каналов пока нет доступных видео.", color = YunoVisual.Muted) }
             } else if (feed.isNotEmpty()) {
