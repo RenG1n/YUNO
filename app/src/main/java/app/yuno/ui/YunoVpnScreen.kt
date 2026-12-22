@@ -34,7 +34,6 @@ import android.content.Intent
 import android.content.BroadcastReceiver
 import android.content.IntentFilter
 import android.net.ConnectivityManager
-import android.net.NetworkCapabilities
 import android.net.VpnService
 import android.os.Build
 import androidx.compose.runtime.Composable
@@ -63,8 +62,6 @@ import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoVpnService
 import app.yuno.vpn.YunoLocalProxyService
 import app.yuno.vpn.YunoXrayRuntime
-import app.yuno.vpn.YunoNetworkCandidate
-import app.yuno.vpn.YunoNetworkSelector
 import androidx.core.content.ContextCompat
 import app.yuno.vpn.HappSubscriptionImporter
 import kotlinx.coroutines.launch
@@ -221,28 +218,7 @@ fun YunoVpnScreen(
             return
         }
         try {
-            val connectivity = context.getSystemService(ConnectivityManager::class.java)
-            val physicalCandidates = connectivity.allNetworks.mapNotNull { network ->
-                val capabilities = connectivity.getNetworkCapabilities(network)
-                    ?: return@mapNotNull null
-                if (!capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
-                    !capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
-                ) return@mapNotNull null
-                val interfaceName = connectivity.getLinkProperties(network)?.interfaceName
-                    ?.takeIf { it.isNotBlank() && !it.startsWith("tun", ignoreCase = true) }
-                    ?: return@mapNotNull null
-                YunoNetworkCandidate(
-                    network = network,
-                    interfaceName = interfaceName,
-                    validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
-                )
-            }
-            val physicalInterface = YunoNetworkSelector.select(
-                candidates = physicalCandidates,
-                currentInterfaceName = null
-            )?.interfaceName
-                ?: error("Не удалось определить физическую сеть Wi-Fi или мобильной связи.")
-            pendingConfigJson = XrayConfigBuilder.build(config, physicalInterface)
+            pendingConfigJson = XrayConfigBuilder.build(config)
             pendingPackages = packages
             val prepareIntent = VpnService.prepare(context)
             if (prepareIntent == null) {
