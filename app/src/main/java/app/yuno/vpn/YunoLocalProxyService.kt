@@ -31,8 +31,36 @@ class YunoLocalProxyService : Service() {
     private var activeConfig: String? = null
     private var networkCallbackRegistered = false
     private var lastNetwork: Network? = null
+    private var reconnectRetryAttempt = 0
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
+    private val reconnectRetry = object : Runnable {
+        override fun run() {
+            val config = activeConfig ?: return
+            if (engineStarted) return
+            if (connectivity.activeNetwork == null) {
+                scheduleReconnectRetry()
+                return
+            }
+            try {
+                YunoXrayRuntime.startLocalProxy(config)
+                engineStarted = true
+                reconnectRetryAttempt = 0
+                startXrayHealthCheck()
+                publishState(YunoVpnService.STATE_CONNECTED)
+                updateNotification("Локальный маршрут активен · трафик не проверен")
+            } catch (failure: Exception) {
+                stopEngine(force = true)
+                publishState(
+                    YunoVpnService.STATE_RECONNECTING,
+                    failure.message?.take(180)?.ifBlank { null }
+                        ?: "Не удалось восстановить локальный прокси. Повторная попытка…"
+                )
+                scheduleReconnectRetry()
+            }
+        }
+    }
+
     private val xrayHealthCheck = object : Runnable {
         override fun run() {
             if (!engineStarted || activeConfig == null) return
@@ -54,6 +82,14 @@ class YunoLocalProxyService : Service() {
             }
             handler.postDelayed(this, XRAY_HEALTH_CHECK_INTERVAL_MS)
         }
+    }
+
+    private fun scheduleReconnectRetry() {
+        handler.removeCallbacks(reconnectRetry)
+        val exponent = reconnectRetryAttempt.coerceAtMost(4)
+        val delay = (5_000L shl exponent).coerceAtMost(MAX_RECONNECT_RETRY_MS)
+        reconnectRetryAttempt = (reconnectRetryAttempt + 1).coerceAtMost(5)
+        handler.postDelayed(reconnectRetry, delay)
     }
 
     private fun startXrayHealthCheck() {
@@ -107,6 +143,8 @@ class YunoLocalProxyService : Service() {
             }
             require(port in 1..65535) { "Некорректный локальный SOCKS-порт." }
 
+            handler.removeCallbacks(reconnectRetry)
+            reconnectRetryAttempt = 0
             publishState(YunoVpnService.STATE_CONNECTING)
             check(YunoProxyRouting.installProcessProxySelector()) {
                 "Не удалось включить маршрутизацию HTTP-запросов внутри YUNO."
@@ -148,6 +186,8 @@ class YunoLocalProxyService : Service() {
     }
 
     private fun stopProxy() {
+        handler.removeCallbacks(reconnectRetry)
+        reconnectRetryAttempt = 0
         stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
@@ -229,8 +269,9 @@ class YunoLocalProxyService : Service() {
             stopEngine(force = true)
             val reason = failure.message?.take(180)?.ifBlank { null }
                 ?: "Не удалось восстановить локальный прокси после смены сети."
-            publishState(YunoVpnService.STATE_ERROR, reason)
-            updateNotification("Ошибка переподключения")
+            publishState(YunoVpnService.STATE_RECONNECTING, "$reason Повторная попытка…")
+            updateNotification("Повторное подключение…")
+            scheduleReconnectRetry()
         }
     }
 
@@ -296,6 +337,7 @@ class YunoLocalProxyService : Service() {
 
     override fun onDestroy() {
         val hadActiveRoute = activeConfig != null || engineStarted
+        handler.removeCallbacks(reconnectRetry)
         stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
@@ -312,6 +354,7 @@ class YunoLocalProxyService : Service() {
         const val EXTRA_CONFIG_JSON = "app.yuno.localproxy.extra.CONFIG_JSON"
         const val EXTRA_LOCAL_PROXY_PORT = "app.yuno.localproxy.extra.PORT"
         private const val XRAY_HEALTH_CHECK_INTERVAL_MS = 2_500L
+        private const val MAX_RECONNECT_RETRY_MS = 60_000L
         private const val CHANNEL_ID = "yuno_local_proxy"
         private const val NOTIFICATION_ID = 7302
     }
