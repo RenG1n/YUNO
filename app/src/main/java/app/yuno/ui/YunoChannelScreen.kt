@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
@@ -54,7 +55,21 @@ import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.collect
+import androidx.compose.runtime.snapshotFlow
 import app.yuno.data.source.YunoVideoSource
+
+private data class ChannelPaginationSnapshot(
+    val lastVisibleIndex: Int,
+    val totalItemsCount: Int,
+    val cursor: ExtractorPageCursor?,
+    val loading: Boolean,
+    val loadingMore: Boolean,
+    val initialError: String?,
+    val moreError: String?,
+    val hasVideos: Boolean
+)
 
 @Composable
 fun YunoChannelScreen(
@@ -74,6 +89,7 @@ fun YunoChannelScreen(
     var loadingMore by remember(channel.url) { mutableStateOf(false) }
     var moreError by remember(channel.url) { mutableStateOf<String?>(null) }
     var descriptionExpanded by remember(channel.url) { mutableStateOf(false) }
+    val channelListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
     LaunchedEffect(channel.url, refreshVersion) {
@@ -91,7 +107,55 @@ fun YunoChannelScreen(
         loading = false
     }
 
+    LaunchedEffect(channel.url, refreshVersion) {
+        snapshotFlow {
+            val layout = channelListState.layoutInfo
+            ChannelPaginationSnapshot(
+                lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index ?: -1,
+                totalItemsCount = layout.totalItemsCount,
+                cursor = nextPageCursor,
+                loading = loading,
+                loadingMore = loadingMore,
+                initialError = error,
+                moreError = moreError,
+                hasVideos = videos.isNotEmpty()
+            )
+        }.distinctUntilChanged().collect { state ->
+            if (
+                state.loading ||
+                state.loadingMore ||
+                state.initialError != null ||
+                state.moreError != null ||
+                !state.hasVideos ||
+                state.cursor == null ||
+                state.lastVisibleIndex < (state.totalItemsCount - 4).coerceAtLeast(0)
+            ) {
+                return@collect
+            }
+
+            val requestedUrl = channel.url
+            val token = state.cursor
+            loadingMore = true
+            moreError = null
+            try {
+                when (val result = YunoVideoSource.getChannelVideoPage(requestedUrl, token)) {
+                    is VideoSourceResult.Success -> if (channel.url == requestedUrl) {
+                        val known = videos.mapTo(mutableSetOf()) { it.id }
+                        videos = videos + result.value.videos.filter { known.add(it.id) }
+                        nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                    }
+                    is VideoSourceResult.Failure -> if (channel.url == requestedUrl) {
+                        moreError = result.message
+                    }
+                }
+            } finally {
+                if (channel.url == requestedUrl) loadingMore = false
+            }
+        }
+    }
+
     LazyColumn(
+        state = channelListState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -255,32 +319,47 @@ fun YunoChannelScreen(
                     }
                 }
             }
-            if (nextPageCursor != null) {
+            if (loadingMore) {
                 item {
-                    Button(
-                        onClick = {
-                            val token = nextPageCursor ?: return@Button
-                            scope.launch {
-                                loadingMore = true
-                                moreError = null
-                                when (val result = YunoVideoSource.getChannelVideoPage(channel.url, token)) {
-                                    is VideoSourceResult.Success -> {
-                                        val known = videos.mapTo(mutableSetOf()) { it.id }
-                                        videos = videos + result.value.videos.filter { known.add(it.id) }
-                                        nextPageCursor = result.value.nextPageCursor
-                                    }
-                                    is VideoSourceResult.Failure -> moreError = result.message
-                                }
-                                loadingMore = false
-                            }
-                        },
-                        modifier = Modifier.fillMaxWidth(),
-                        enabled = !loadingMore
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (loadingMore) CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
-                        else Text(if (moreError != null) "Повторить загрузку" else "Загрузить ещё")
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = YunoVisual.Accent)
+                        Text("  Загружаем видео…", color = YunoVisual.Muted)
                     }
-                    if (moreError != null) Text(moreError.orEmpty(), color = YunoVisual.Muted)
+                }
+            }
+            if (moreError != null && nextPageCursor != null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(moreError.orEmpty(), color = YunoVisual.Muted)
+                        Button(
+                            onClick = {
+                                val token = nextPageCursor ?: return@Button
+                                scope.launch {
+                                    loadingMore = true
+                                    moreError = null
+                                    try {
+                                        when (val result = YunoVideoSource.getChannelVideoPage(channel.url, token)) {
+                                            is VideoSourceResult.Success -> {
+                                                val known = videos.mapTo(mutableSetOf()) { it.id }
+                                                videos = videos + result.value.videos.filter { known.add(it.id) }
+                                                nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                                            }
+                                            is VideoSourceResult.Failure -> moreError = result.message
+                                        }
+                                    } finally {
+                                        loadingMore = false
+                                    }
+                                }
+                            },
+                            enabled = !loadingMore
+                        ) {
+                            Text("Повторить загрузку")
+                        }
+                    }
                 }
             }
         }
