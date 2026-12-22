@@ -7,7 +7,10 @@ import java.lang.reflect.InvocationTargetException
 
 /** One process-wide Xray instance shared by the TUN and local-SOCKS services. */
 internal object YunoXrayRuntime {
-    private const val BINDING_CLASS = "go.xraybridge.Xraybridge"
+    // gomobile derives the Java package from the Go package name (xraybridge),
+    // not from a "go." prefix. Confirmed against the generated APK DEX:
+    // Lxraybridge/Xraybridge;
+    private const val BINDING_CLASS = "xraybridge.Xraybridge"
 
     fun startTun(config: String, tunFd: Int) {
         invoke("start", config, tunFd)
@@ -25,7 +28,15 @@ internal object YunoXrayRuntime {
         .getOrDefault(false)
 
     private fun invoke(name: String, vararg args: Any): Any? {
-        val binding = Class.forName(BINDING_CLASS)
+        val binding = try {
+            Class.forName(BINDING_CLASS)
+        } catch (failure: ClassNotFoundException) {
+            throw IllegalStateException(
+                "Не найден Xray Android binding '$BINDING_CLASS'. " +
+                    "Проверьте упаковку xray.aar и libgojni.so в APK.",
+                failure
+            )
+        }
         val method = binding.methods.firstOrNull {
             it.name == name && it.parameterCount == args.size
         } ?: error("Xray Android binding method '$name' is missing.")

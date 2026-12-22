@@ -75,6 +75,62 @@ jobs:
           gradle-version: '8.9'
       - name: Run unit tests and build debug APK
         run: gradle :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify embedded Xray binding in ABI APKs
+        run: |
+          python3 - <<'PY'
+          import json
+          import zipfile
+          from pathlib import Path
+
+          apk_dir = Path("app/build/outputs/apk/debug")
+          metadata = json.loads((apk_dir / "output-metadata.json").read_text(encoding="utf-8"))
+          expected = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
+          found = set()
+          binding_descriptor = b"Lxraybridge/Xraybridge;"
+
+          for element in metadata.get("elements", []):
+              abi = next(
+                  (
+                      {
+                          "arm64_v8a": "arm64-v8a",
+                          "armeabi_v7a": "armeabi-v7a",
+                          "x86_64": "x86_64",
+                      }.get(item.get("value", "").lower(), item.get("value", "").lower())
+                      for item in element.get("filters", [])
+                      if item.get("filterType") == "ABI"
+                  ),
+                  None,
+              )
+              if abi not in expected:
+                  continue
+
+              apk_path = apk_dir / element["outputFile"]
+              if not apk_path.is_file():
+                  raise SystemExit(f"Missing APK for {abi}: {apk_path}")
+
+              with zipfile.ZipFile(apk_path) as apk:
+                  names = set(apk.namelist())
+                  dex_names = [
+                      name for name in names
+                      if name == "classes.dex" or (
+                          name.startswith("classes") and name.endswith(".dex")
+                      )
+                  ]
+                  if not any(binding_descriptor in apk.read(name) for name in dex_names):
+                      raise SystemExit(
+                          f"{abi}: generated DEX class xraybridge.Xraybridge is missing"
+                      )
+                  native_library = f"lib/{abi}/libgojni.so"
+                  if native_library not in names:
+                      raise SystemExit(f"{abi}: missing {native_library}")
+
+              found.add(abi)
+              print(f"Verified {abi}: xraybridge.Xraybridge + libgojni.so")
+
+          missing = expected - found
+          if missing:
+              raise SystemExit(f"Missing ABI APKs during Xray verification: {', '.join(sorted(missing))}")
+          PY
       - name: Prepare ABI-specific APK files
         run: |
           python3 - <<'PY'
