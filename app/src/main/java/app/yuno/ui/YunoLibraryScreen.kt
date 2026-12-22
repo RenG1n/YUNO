@@ -23,6 +23,7 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,60 +61,94 @@ fun YunoLibraryScreen(
     modifier: Modifier = Modifier
 ) {
     var showClearDialog by remember { mutableStateOf(false) }
+    var selectedSection by remember { mutableStateOf("history") }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Text("Твоя библиотека", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-            Text("История просмотров и видео, сохранённые на этом устройстве.", color = LibraryMuted)
-        }
-        item {
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Сохранённое · ${saved.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            }
-        }
-        if (saved.isEmpty()) {
-            item { LibraryEmpty("Пока ничего не сохранено", "Нажимай на закладку рядом с видео, чтобы добавить его сюда.") }
-        } else {
-            items(saved, key = { "saved:${it.id}" }) { video ->
-                LibraryVideoRow(video, onClick = { onVideoClick(video) }, action = {
-                    IconButton(onClick = { onToggleSaved(video) }) {
-                        Icon(Icons.Filled.Bookmark, contentDescription = "Убрать из сохранённого", tint = LibraryAccent)
-                    }
-                })
-            }
-        }
-        item {
-            Spacer(Modifier.height(8.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("История · ${history.size}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                if (history.isNotEmpty()) {
-                    TextButton(onClick = { showClearDialog = true }) { Text("Очистить") }
+                Box(
+                    Modifier.size(58.dp).clip(CircleShape).background(LibraryAccent),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(34.dp)
+                    )
+                }
+                Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                    Text("Вы", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text("Локальная библиотека YUNO", color = LibraryMuted, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }
-        if (history.isEmpty()) {
-            item { LibraryEmpty("История пока пуста", "Видео, которые ты откроешь, появятся здесь.") }
-        } else {
-            items(history, key = { "history:${it.id}" }) { video ->
-                LibraryVideoRow(video, onClick = { onVideoClick(video) }, action = {
-                    IconButton(onClick = { onRemoveHistory(video) }) {
-                        Icon(Icons.Filled.DeleteOutline, contentDescription = "Убрать из истории", tint = LibraryMuted)
+        item {
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilterChip(
+                    selected = selectedSection == "history",
+                    onClick = { selectedSection = "history" },
+                    label = { Text("История · ${history.size}") }
+                )
+                FilterChip(
+                    selected = selectedSection == "saved",
+                    onClick = { selectedSection = "saved" },
+                    label = { Text("Сохранённое · ${saved.size}") }
+                )
+            }
+        }
+        if (selectedSection == "history") {
+            item {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("История просмотров", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    if (history.isNotEmpty()) {
+                        TextButton(onClick = { showClearDialog = true }) { Text("Очистить") }
                     }
-                })
+                }
+            }
+            if (history.isEmpty()) {
+                item { LibraryEmpty("История пока пуста", "Видео, которые ты откроешь, появятся здесь.") }
+            } else {
+                items(history, key = { "history:${it.id}" }) { video ->
+                    LibraryVideoRow(video, onClick = { onVideoClick(video) }, action = {
+                        IconButton(onClick = { onRemoveHistory(video) }) {
+                            Icon(Icons.Filled.DeleteOutline, contentDescription = "Убрать из истории", tint = LibraryMuted)
+                        }
+                    })
+                }
+            }
+        } else {
+            item {
+                Text("Сохранённые видео", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            }
+            if (saved.isEmpty()) {
+                item { LibraryEmpty("Пока ничего не сохранено", "Нажимай на закладку рядом с видео, чтобы добавить его сюда.") }
+            } else {
+                items(saved, key = { "saved:${it.id}" }) { video ->
+                    LibraryVideoRow(video, onClick = { onVideoClick(video) }, action = {
+                        IconButton(onClick = { onToggleSaved(video) }) {
+                            Icon(Icons.Filled.Bookmark, contentDescription = "Убрать из сохранённого", tint = LibraryAccent)
+                        }
+                    })
+                }
             }
         }
     }
+
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
@@ -129,7 +164,6 @@ fun YunoLibraryScreen(
         )
     }
 }
-
 @Composable
 private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composable () -> Unit) {
     Row(
@@ -163,7 +197,10 @@ private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composab
 @Composable
 private fun LibraryEmpty(title: String, description: String) {
     Column(
-        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).padding(18.dp),
+        Modifier.fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(LibraryCard)
+            .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = LibraryAccent, modifier = Modifier.size(26.dp))
