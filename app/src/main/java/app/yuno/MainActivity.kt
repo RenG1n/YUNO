@@ -223,8 +223,8 @@ private fun YunoApp(
                 video = activeVideo,
                 onBack = { selectedVideo = null },
                 resumePositionMs = libraryStore.watchProgress(activeVideo.id)?.positionMs ?: 0L,
-                onPlaybackProgress = { positionMs, durationMs ->
-                    libraryStore.saveWatchProgress(activeVideo.id, positionMs, durationMs)
+                onPlaybackProgress = { progressVideoId, positionMs, durationMs ->
+                    libraryStore.saveWatchProgress(progressVideoId, positionMs, durationMs)
                 },
                 onVideoResolved = { resolved ->
                     libraryStore.updateVideoMetadata(resolved)
