@@ -103,7 +103,9 @@ class YunoLocalProxyService : Service() {
             activeConfig = null
             lastNetwork = null
             YunoProxyRouting.deactivateLocalProxy()
-            stopEngine()
+            // startLocalProxy() may fail after partially starting native Xray,
+            // before engineStarted can be set. Always attempt native cleanup.
+            stopEngine(force = true)
             val reason = failure.message?.take(180)?.ifBlank { null }
                 ?: "Не удалось запустить локальный прокси YUNO."
             publishState(YunoVpnService.STATE_ERROR, reason)
@@ -188,7 +190,8 @@ class YunoLocalProxyService : Service() {
             publishState(YunoVpnService.STATE_CONNECTED)
             updateNotification("Локальный маршрут активен · трафик не проверен")
         } catch (failure: Exception) {
-            stopEngine()
+            // A failed native restart can leave partially initialized runtime state.
+            stopEngine(force = true)
             val reason = failure.message?.take(180)?.ifBlank { null }
                 ?: "Не удалось восстановить локальный прокси после смены сети."
             publishState(YunoVpnService.STATE_ERROR, reason)
@@ -196,8 +199,8 @@ class YunoLocalProxyService : Service() {
         }
     }
 
-    private fun stopEngine() {
-        if (!engineStarted) return
+    private fun stopEngine(force: Boolean = false) {
+        if (!engineStarted && !force) return
         runCatching { YunoXrayRuntime.stop() }
         engineStarted = false
     }
