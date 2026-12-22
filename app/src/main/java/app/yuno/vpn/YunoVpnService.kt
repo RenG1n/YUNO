@@ -33,6 +33,36 @@ class YunoVpnService : VpnService() {
 
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val serviceHandler = Handler(Looper.getMainLooper())
+    private val xrayHealthCheck = object : Runnable {
+        override fun run() {
+            if (!engineStarted || activeConfig == null) return
+            val running = runCatching { YunoXrayRuntime.isRunning() }.getOrDefault(false)
+            if (!running) {
+                // The native core can exit independently of the Android service.
+                // Do not leave a live TUN and a misleading CONNECTED notification.
+                stopNetworkMonitoring()
+                stopEngine()
+                closeTunnel()
+                activeConfig = null
+                setUnderlyingNetworks(null)
+                updateNotification("Xray остановился")
+                publishState(STATE_ERROR, "Ядро Xray неожиданно завершило работу. Подключитесь снова.")
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return
+            }
+            serviceHandler.postDelayed(this, XRAY_HEALTH_CHECK_INTERVAL_MS)
+        }
+    }
+
+    private fun startXrayHealthCheck() {
+        serviceHandler.removeCallbacks(xrayHealthCheck)
+        serviceHandler.postDelayed(xrayHealthCheck, XRAY_HEALTH_CHECK_INTERVAL_MS)
+    }
+
+    private fun stopXrayHealthCheck() {
+        serviceHandler.removeCallbacks(xrayHealthCheck)
+    }
 
     // Serialize network callbacks with service lifecycle operations. Xray's
     // process-wide runtime must never be stopped and restarted concurrently.
@@ -79,9 +109,11 @@ class YunoVpnService : VpnService() {
                     engineStarted = true
                     YunoXrayRuntime.startTun(config, requireNotNull(tun).fd)
                     startNetworkMonitoring()
+                    startXrayHealthCheck()
                     updateNotification("Xray запущен · трафик не проверен")
                     publishState(STATE_CONNECTED)
                 } catch (failure: Exception) {
+                    stopXrayHealthCheck()
                     stopNetworkMonitoring()
                     stopEngine()
                     closeTunnel()
@@ -186,6 +218,7 @@ class YunoVpnService : VpnService() {
 
     private fun stopVpn() {
         publishState(STATE_DISCONNECTING)
+        stopXrayHealthCheck()
         stopNetworkMonitoring()
         stopEngine()
         closeTunnel()
@@ -220,6 +253,7 @@ class YunoVpnService : VpnService() {
     }
 
     override fun onDestroy() {
+        stopXrayHealthCheck()
         stopNetworkMonitoring()
         stopEngine()
         closeTunnel()
@@ -260,6 +294,7 @@ class YunoVpnService : VpnService() {
     }
 
     companion object {
+        private const val XRAY_HEALTH_CHECK_INTERVAL_MS = 2_500L
         const val ACTION_START = "app.yuno.vpn.action.START"
         const val ACTION_STOP = "app.yuno.vpn.action.STOP"
         const val ACTION_STATE = "app.yuno.vpn.action.STATE"
