@@ -2,9 +2,21 @@
 // Copyright (C) 2026 YUNO contributors
 package app.yuno.vpn
 
+import java.io.Closeable
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import java.net.HttpURLConnection
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.net.ProxySelector
+import java.net.ServerSocket
 import java.net.URI
+import java.net.URL
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
+import okhttp3.Request
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -49,6 +61,156 @@ class YunoProxyRoutingTest {
             assertEquals(Proxy.Type.SOCKS, selected.single().type())
         } finally {
             YunoProxyRouting.deactivateLocalProxy()
+        }
+    }
+
+    @Test
+    fun okHttpActuallyConnectsThroughTheLocalSocksProxy() {
+        FakeSocks5Server().use { socks ->
+            YunoProxyRouting.activateLocalProxy(socks.port)
+            try {
+                val client = OkHttpClient.Builder()
+                    .proxySelector(YunoProxyRouting.proxySelector)
+                    .connectTimeout(3, TimeUnit.SECONDS)
+                    .readTimeout(3, TimeUnit.SECONDS)
+                    .build()
+
+                client.newCall(
+                    Request.Builder()
+                        .url("http://video.example:8080/manifest.m3u8")
+                        .build()
+                ).execute().use { response ->
+                    assertEquals(200, response.code)
+                    assertEquals("ok", response.body?.string())
+                }
+
+                assertEquals("video.example", socks.requestedHost())
+            } finally {
+                YunoProxyRouting.deactivateLocalProxy()
+            }
+        }
+    }
+
+    @Test
+    fun urlConnectionActuallyUsesTheInstalledProcessProxySelector() {
+        FakeSocks5Server().use { socks ->
+            val previousSelector = ProxySelector.getDefault()
+            try {
+                assertTrue(YunoProxyRouting.installProcessProxySelector())
+                YunoProxyRouting.activateLocalProxy(socks.port)
+
+                val connection = URL("http://extractor.example:8080/search")
+                    .openConnection() as HttpURLConnection
+                connection.connectTimeout = 3_000
+                connection.readTimeout = 3_000
+                try {
+                    assertEquals(200, connection.responseCode)
+                    assertEquals("ok", connection.inputStream.bufferedReader().use { it.readText() })
+                } finally {
+                    connection.disconnect()
+                }
+
+                assertEquals("extractor.example", socks.requestedHost())
+            } finally {
+                YunoProxyRouting.deactivateLocalProxy()
+                ProxySelector.setDefault(previousSelector)
+            }
+        }
+    }
+
+    /**
+     * Minimal SOCKS5 endpoint used only by JVM tests. It records the remote
+     * hostname requested by the client and returns a small HTTP 200 response.
+     */
+    private class FakeSocks5Server : Closeable {
+        private val server = ServerSocket(
+            0,
+            1,
+            InetAddress.getByName("127.0.0.1")
+        )
+        private val requestedHostFuture = CompletableFuture<String>()
+        private val worker = Thread(::serve, "yuno-test-socks5").apply {
+            isDaemon = true
+            start()
+        }
+
+        val port: Int
+            get() = server.localPort
+
+        fun requestedHost(): String = requestedHostFuture.get(5, TimeUnit.SECONDS)
+
+        private fun serve() {
+            try {
+                server.accept().use { socket ->
+                    socket.soTimeout = 5_000
+                    val input = DataInputStream(socket.getInputStream())
+                    val output = DataOutputStream(socket.getOutputStream())
+
+                    assertEquals(5, input.readUnsignedByte())
+                    val methodCount = input.readUnsignedByte()
+                    val methods = ByteArray(methodCount)
+                    input.readFully(methods)
+                    output.write(byteArrayOf(5, 0))
+                    output.flush()
+
+                    assertEquals(5, input.readUnsignedByte())
+                    assertEquals(1, input.readUnsignedByte()) // CONNECT
+                    input.readUnsignedByte() // reserved
+                    val addressType = input.readUnsignedByte()
+                    val destinationHost = when (addressType) {
+                        1 -> InetAddress.getByAddress(ByteArray(4).also(input::readFully)).hostAddress
+                        3 -> {
+                            val length = input.readUnsignedByte()
+                            String(ByteArray(length).also(input::readFully), Charsets.UTF_8)
+                        }
+                        4 -> InetAddress.getByAddress(ByteArray(16).also(input::readFully)).hostAddress
+                        else -> error("Unsupported SOCKS5 address type: $addressType")
+                    }
+                    input.readUnsignedShort() // destination port
+                    requestedHostFuture.complete(destinationHost)
+
+                    // SOCKS5 success; bind address 0.0.0.0:0.
+                    output.write(byteArrayOf(5, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+                    output.flush()
+
+                    var previous = 0
+                    var current: Int
+                    while (true) {
+                        current = input.read()
+                        if (current < 0) break
+                        if (previous == 13 && current == 10) {
+                            // Wait for the blank line separating headers from body.
+                            val next = input.read()
+                            if (next == 13) {
+                                if (input.read() == 10) break
+                            } else if (next < 0) {
+                                break
+                            } else {
+                                previous = next
+                                continue
+                            }
+                        }
+                        previous = current
+                    }
+
+                    output.write(
+                        "HTTP/1.1 200 OK\r\n" +
+                            "Content-Length: 2\r\n" +
+                            "Connection: close\r\n\r\n" +
+                            "ok".toByteArray(Charsets.UTF_8)
+                    )
+                    output.flush()
+                }
+            } catch (failure: Throwable) {
+                requestedHostFuture.completeExceptionally(failure)
+            } finally {
+                runCatching { server.close() }
+            }
+        }
+
+        override fun close() {
+            runCatching { server.close() }
+            worker.join(1_000)
         }
     }
 }
