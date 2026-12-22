@@ -4,6 +4,8 @@
 package app.yuno.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -41,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -174,21 +176,65 @@ fun YunoChannelScreen(
             item { Text("Видео пока не найдены.", color = YunoVisual.Muted) }
         } else {
             items(videos, key = { it.id }) { video ->
-                Row(
-                    Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp))
-                        .clickable { onVideoClick(video) }.padding(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    AsyncImage(
-                        model = video.thumbnailUrl,
-                        contentDescription = video.title,
-                        modifier = Modifier.width(132.dp).height(84.dp).clip(RoundedCornerShape(11.dp)),
-                        contentScale = ContentScale.Crop
-                    )
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        Text(video.title, fontWeight = FontWeight.SemiBold, maxLines = 2)
-                        Spacer(Modifier.height(5.dp))
-                        Text(video.channelName, color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
+                Column(Modifier.fillMaxWidth()) {
+                    Box(
+                        Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable { onVideoClick(video) }
+                    ) {
+                        AsyncImage(
+                            model = video.thumbnailUrl,
+                            contentDescription = video.title,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        video.durationSeconds?.takeIf { it > 0 }?.let { duration ->
+                            val hours = duration / 3600
+                            val minutes = (duration % 3600) / 60
+                            val seconds = duration % 60
+                            Text(
+                                if (hours > 0) "%d:%02d:%02d".format(hours, minutes, seconds)
+                                else "%d:%02d".format(minutes, seconds),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                                    .padding(7.dp)
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(Color.Black.copy(alpha = 0.78f))
+                                    .padding(horizontal = 5.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+                    Row(
+                        Modifier.fillMaxWidth().padding(top = 9.dp, bottom = 5.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        AsyncImage(
+                            model = video.channelAvatarUrl ?: details?.avatarUrl ?: channel.avatarUrl,
+                            contentDescription = video.channelName,
+                            modifier = Modifier.size(38.dp).clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                            Text(
+                                video.title,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 2,
+                                modifier = Modifier.clickable { onVideoClick(video) }
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                buildString {
+                                    append(video.channelName.ifBlank { channel.name })
+                                    video.viewCount?.let { append(" · ").append(formatChannelCount(it)) }
+                                    video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                                },
+                                color = YunoVisual.Muted,
+                                style = MaterialTheme.typography.labelSmall,
+                                maxLines = 2
+                            )
+                        }
                     }
                 }
             }
@@ -222,4 +268,11 @@ fun YunoChannelScreen(
             }
         }
     }
+}
+
+private fun formatChannelCount(value: Long): String = when {
+    value >= 1_000_000_000 -> "%.1f млрд".format(value / 1_000_000_000.0)
+    value >= 1_000_000 -> "%.1f млн".format(value / 1_000_000.0)
+    value >= 1_000 -> "%.1f тыс.".format(value / 1_000.0)
+    else -> value.toString()
 }
