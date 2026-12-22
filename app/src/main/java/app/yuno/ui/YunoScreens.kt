@@ -205,6 +205,7 @@ fun YunoSearchScreen(
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
+    var cursorQuery by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var pageError by remember { mutableStateOf<String?>(null) }
@@ -223,16 +224,18 @@ fun YunoSearchScreen(
             Triple(
                 lastVisible to layout.totalItemsCount,
                 nextPageCursor,
-                loadingMore to (playlistDetails != null to pageError)
+                loadingMore to (playlistDetails != null to (pageError to cursorQuery))
             )
         }.distinctUntilChanged().collect { state ->
             val (position, cursor, flags) = state
             val (isLoading, playlistAndError) = flags
-            val (isPlaylist, currentPageError) = playlistAndError
+            val (isPlaylist, errorAndOwner) = playlistAndError
+            val (currentPageError, cursorOwner) = errorAndOwner
             val (lastVisible, totalItems) = position
 
             if (
                 query.isBlank() ||
+                cursorOwner != query.trim() ||
                 isPlaylist ||
                 currentPageError != null ||
                 isLoading ||
@@ -242,17 +245,17 @@ fun YunoSearchScreen(
                 return@collect
             }
 
-            val requestedQuery = query
+            val requestedQuery = query.trim()
             loadingMore = true
             pageError = null
             try {
                 when (val result = YunoVideoSource.search(requestedQuery, cursor)) {
-                    is VideoSourceResult.Success -> if (query == requestedQuery) {
+                    is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
                         val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                         videos = videos + result.value.videos.filter { knownIds.add(it.id) }
                         nextPageCursor = result.value.nextPageCursor
                     }
-                    is VideoSourceResult.Failure -> if (query == requestedQuery) {
+                    is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) {
                         pageError = result.message
                     }
                 }
@@ -269,14 +272,16 @@ fun YunoSearchScreen(
             Triple(
                 lastVisible to layout.totalItemsCount,
                 playlistNextPage,
-                playlistLoadingMore to playlistMoreError
+                playlistLoadingMore to (playlistMoreError to cursorQuery)
             )
         }.distinctUntilChanged().collect { state ->
             val (position, cursor, flags) = state
-            val (isLoadingMore, currentError) = flags
+            val (isLoadingMore, errorAndOwner) = flags
+            val (currentError, cursorOwner) = errorAndOwner
             val (lastVisible, totalItems) = position
             if (
                 query.isBlank() ||
+                cursorOwner != query.trim() ||
                 playlistDetails == null ||
                 isLoadingMore ||
                 currentError != null ||
@@ -309,6 +314,8 @@ fun YunoSearchScreen(
 
     LaunchedEffect(query) {
         if (query.isBlank()) {
+            cursorQuery = null
+            searchListState.scrollToItem(0)
             videos = emptyList()
             nextPageCursor = null
             playlistDetails = null
@@ -320,6 +327,8 @@ fun YunoSearchScreen(
             loading = false
         } else {
             val requestedQuery = query.trim()
+            cursorQuery = null
+            searchListState.scrollToItem(0)
             delay(450)
             loading = true
             error = null
@@ -337,6 +346,7 @@ fun YunoSearchScreen(
                 if (query.trim() != requestedQuery) return@LaunchedEffect
                 when (result) {
                     is VideoSourceResult.Success -> {
+                        cursorQuery = requestedQuery
                         playlistDetails = result.value.details
                         videos = result.value.videos
                         playlistNextPage = result.value.nextPageCursor
@@ -370,6 +380,7 @@ fun YunoSearchScreen(
                     if (query.trim() != requestedQuery) return@LaunchedEffect
                     when (result) {
                         is VideoSourceResult.Success -> {
+                            cursorQuery = requestedQuery
                             videos = result.value.videos
                             nextPageCursor = result.value.nextPageCursor
                             error = if (videos.isEmpty()) "По этому запросу ничего не найдено." else null
@@ -563,19 +574,19 @@ fun YunoSearchScreen(
                         Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
                             Text(pageError.orEmpty(), color = MutedText)
                             TextButton(onClick = {
-                                val requestedQuery = query
+                                val requestedQuery = query.trim()
                                 val token = nextPageCursor ?: return@TextButton
                                 if (loadingMore) return@TextButton
                                 scope.launch {
                                     loadingMore = true
                                     pageError = null
                                     when (val result = YunoVideoSource.search(requestedQuery, token)) {
-                                        is VideoSourceResult.Success -> if (query == requestedQuery) {
+                                        is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
                                             val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                                             videos = videos + result.value.videos.filter { knownIds.add(it.id) }
                                             nextPageCursor = result.value.nextPageCursor
                                         }
-                                        is VideoSourceResult.Failure -> if (query == requestedQuery) pageError = result.message
+                                        is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) pageError = result.message
                                     }
                                     loadingMore = false
                                 }
