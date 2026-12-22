@@ -1,0 +1,55 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 YUNO contributors
+package app.yuno.vpn
+
+import java.io.ByteArrayInputStream
+import java.io.IOException
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.Assert.assertThrows
+
+class ProxyDiagnosticsTest {
+    @Test
+    fun acceptsSuccessfulIpv4ConnectReply() {
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0x1F, 0x90)
+        assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+    }
+
+    @Test
+    fun acceptsSuccessfulDomainConnectReply() {
+        val host = "proxy.local".toByteArray()
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x03, host.size.toByte()) +
+            host + byteArrayOf(0x1F, 0x90)
+        assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+    }
+
+    @Test
+    fun acceptsSuccessfulIpv6ConnectReply() {
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x04) + ByteArray(16) +
+            byteArrayOf(0x01, 0xBB)
+        assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+    }
+
+    @Test
+    fun reportsRemoteConnectFailure() {
+        val reply = byteArrayOf(0x05, 0x05, 0x00, 0x01, 127, 0, 0, 1, 0x1F, 0x90)
+        assertFalse(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+    }
+
+    @Test
+    fun rejectsInvalidSocksVersion() {
+        val reply = byteArrayOf(0x04, 0x00, 0x00, 0x01, 127, 0, 0, 1, 0, 80)
+        assertThrows(IOException::class.java) {
+            readSocks5ConnectReply(ByteArrayInputStream(reply))
+        }
+    }
+
+    @Test
+    fun rejectsTruncatedConnectReply() {
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127, 0)
+        assertThrows(IOException::class.java) {
+            readSocks5ConnectReply(ByteArrayInputStream(reply))
+        }
+    }
+}

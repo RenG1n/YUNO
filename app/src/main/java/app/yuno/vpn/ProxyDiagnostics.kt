@@ -6,7 +6,10 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.SystemClock
+import java.io.IOException
+import java.io.InputStream
 import java.net.InetSocketAddress
+import java.net.Socket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -17,9 +20,9 @@ data class ProxyDiagnosticResult(
 )
 
 /**
- * Tests only TCP reachability of the configured proxy endpoint over a physical
- * network. It does not authenticate to the proxy or prove that Xray routing
- * and remote Internet access work.
+ * Diagnostics distinguish a reachable server port from a working Xray route.
+ * The first check is only physical-network TCP reachability; the second sends
+ * a SOCKS5 CONNECT request through YUNO's already-running local Xray instance.
  */
 object ProxyDiagnostics {
     suspend fun check(
@@ -30,7 +33,7 @@ object ProxyDiagnostics {
         if (config.protocol == ProxyProtocol.HYSTERIA2) {
             return@withContext ProxyDiagnosticResult(
                 null, null,
-                "Hysteria2 использует UDP. TCP-проверка неприменима; нужна проверка handshake Xray."
+                "Hysteria2 использует UDP. TCP-проверка неприменима; используйте проверку маршрута Xray."
             )
         }
         val network = findPhysicalNetwork(connectivity)
@@ -67,6 +70,70 @@ object ProxyDiagnostics {
         ProxyDiagnosticResult(false, null, reason)
     }
 
+    /**
+     * Verifies a real outbound TCP CONNECT through the running local SOCKS5
+     * listener. This does not start Xray and must only be called while the
+     * local proxy service is active. The destination is sent as a domain name,
+     * so DNS resolution is performed by the Xray outbound, not Android.
+     */
+    suspend fun checkThroughLocalSocks(
+        localPort: Int = XrayConfigBuilder.LOCAL_PROXY_PORT,
+        destinationHost: String = "www.youtube.com",
+        destinationPort: Int = 443,
+        timeoutMs: Int = 5_000
+    ): ProxyDiagnosticResult = withContext(Dispatchers.IO) {
+        require(localPort in 1..65535) { "Некорректный локальный SOCKS-порт." }
+        require(destinationHost.isNotBlank() && destinationHost.toByteArray(Charsets.UTF_8).size <= 255) {
+            "Некорректное имя узла для проверки."
+        }
+        require(destinationPort in 1..65535) { "Некорректный порт назначения." }
+        require(timeoutMs > 0) { "Тайм-аут должен быть положительным." }
+
+        val startedAt = SystemClock.elapsedRealtime()
+        try {
+            Socket().use { socket ->
+                socket.connect(InetSocketAddress("127.0.0.1", localPort), timeoutMs)
+                socket.soTimeout = timeoutMs
+                val output = socket.getOutputStream()
+                val input = socket.getInputStream()
+
+                // SOCKS5 greeting: version 5, one method, no authentication.
+                output.write(byteArrayOf(0x05, 0x01, 0x00))
+                output.flush()
+                val greeting = readSocksBytes(input, 2)
+                if (greeting[0] != 0x05.toByte() || greeting[1] != 0x00.toByte()) {
+                    return@withContext ProxyDiagnosticResult(
+                        false, null, "Локальный SOCKS5 не принял метод без авторизации."
+                    )
+                }
+
+                val host = destinationHost.toByteArray(Charsets.UTF_8)
+                output.write(byteArrayOf(0x05, 0x01, 0x00, 0x03, host.size.toByte()))
+                output.write(host)
+                output.write(byteArrayOf((destinationPort ushr 8).toByte(), destinationPort.toByte()))
+                output.flush()
+
+                val reply = readSocks5ConnectReply(input)
+                if (!reply) {
+                    return@withContext ProxyDiagnosticResult(
+                        false, null, "Xray не смог открыть TCP-соединение до $destinationHost:$destinationPort."
+                    )
+                }
+            }
+            val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0)
+            ProxyDiagnosticResult(
+                true, elapsed,
+                "Xray установил TCP-соединение до $destinationHost:$destinationPort через локальный SOCKS5."
+            )
+        } catch (_: java.net.SocketTimeoutException) {
+            ProxyDiagnosticResult(false, null, "Тайм-аут проверки маршрута через Xray.")
+        } catch (_: java.net.ConnectException) {
+            ProxyDiagnosticResult(false, null, "Локальный SOCKS5 не запущен или недоступен.")
+        } catch (_: Exception) {
+            ProxyDiagnosticResult(false, null, "Не удалось проверить соединение через локальный SOCKS5.")
+        }
+    }
+
     private fun findPhysicalNetwork(connectivity: ConnectivityManager): Network? =
         connectivity.allNetworks.mapNotNull { network ->
             val capabilities = connectivity.getNetworkCapabilities(network)
@@ -76,4 +143,30 @@ object ProxyDiagnostics {
             ) return@mapNotNull null
             network to capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }.sortedByDescending { it.second }.firstOrNull()?.first
+}
+
+/** Parse the complete SOCKS5 CONNECT reply, including its variable address. */
+internal fun readSocks5ConnectReply(input: InputStream): Boolean {
+    val header = readSocksBytes(input, 4)
+    if (header[0] != 0x05.toByte()) throw IOException("Invalid SOCKS version.")
+    val status = header[1].toInt() and 0xff
+    val addressLength = when (header[3].toInt() and 0xff) {
+        0x01 -> 4
+        0x03 -> readSocksBytes(input, 1)[0].toInt() and 0xff
+        0x04 -> 16
+        else -> throw IOException("Invalid SOCKS address type.")
+    }
+    readSocksBytes(input, addressLength + 2)
+    return status == 0
+}
+
+private fun readSocksBytes(input: InputStream, count: Int): ByteArray {
+    val bytes = ByteArray(count)
+    var offset = 0
+    while (offset < count) {
+        val read = input.read(bytes, offset, count - offset)
+        if (read < 0) throw IOException("Unexpected end of SOCKS5 response.")
+        offset += read
+    }
+    return bytes
 }
