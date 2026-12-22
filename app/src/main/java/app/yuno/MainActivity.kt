@@ -436,7 +436,16 @@ private fun YunoApp(
                             onVideoSeen = ::recordVideo,
                             onVideoClick = ::openVideo,
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
-                            onToggleSubscription = ::toggleSubscription
+                            onToggleSubscription = ::toggleSubscription,
+                            onChannelClick = { video ->
+                                video.channelUrl?.let { url ->
+                                    selectedChannel = ChannelSubscription(
+                                        url = url,
+                                        name = video.channelName.ifBlank { "Канал YouTube" },
+                                        avatarUrl = video.channelAvatarUrl
+                                    )
+                                }
+                            }
                         )
                         YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
                             subscriptions = subscriptions,
