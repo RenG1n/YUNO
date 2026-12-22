@@ -156,7 +156,7 @@ fun YunoChannelScreen(
 
     LazyColumn(
         state = channelListState,
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(YunoVisual.Background),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -165,7 +165,7 @@ fun YunoChannelScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Назад")
                 }
-                Text("Канал", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                Text("Канал", color = YunoVisual.Text, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 IconButton(onClick = { refreshVersion++ }, enabled = !loading) {
                     Icon(Icons.Filled.Refresh, contentDescription = "Обновить канал", tint = YunoVisual.Accent)
                 }
@@ -173,7 +173,7 @@ fun YunoChannelScreen(
         }
         item {
             Column(
-                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(20.dp)).padding(16.dp)
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(20.dp)).padding(16.dp),
             ) {
                 details?.bannerUrl?.let { banner ->
                     AsyncImage(
@@ -196,6 +196,7 @@ fun YunoChannelScreen(
                             details?.name ?: channel.name,
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
+                            color = YunoVisual.Text,
                             maxLines = 2
                         )
                         if (details?.verified == true) {
@@ -237,7 +238,7 @@ fun YunoChannelScreen(
             }
         }
         item {
-            Text("Видео канала", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("Видео канала", color = YunoVisual.Text, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         }
         if (loading) {
             item {
@@ -300,6 +301,7 @@ fun YunoChannelScreen(
                         Column(Modifier.weight(1f).padding(start = 11.dp)) {
                             Text(
                                 video.title,
+                                color = YunoVisual.Text,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 2,
                                 modifier = Modifier.clickable { onVideoClick(video) }
