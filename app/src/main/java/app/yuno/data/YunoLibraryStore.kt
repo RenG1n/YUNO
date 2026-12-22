@@ -20,61 +20,65 @@ class YunoLibraryStore(context: Context) {
 
     fun saved(): List<Video> = readVideos(KEY_SAVED)
 
-    fun watchProgress(videoId: String): VideoProgress? {
-        if (videoId.isBlank()) return null
-        val raw = preferences.getString(KEY_PROGRESS, null) ?: return null
-        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return null
-        val item = root.optJSONObject(videoId) ?: return null
-        val position = item.optLong("positionMs", 0L)
-        if (position < MIN_RESUME_POSITION_MS) return null
-        return VideoProgress(
-            positionMs = position,
-            durationMs = item.optLong("durationMs", 0L).takeIf { it > 0L },
-            updatedAtMs = item.optLong("updatedAtMs", 0L)
-        )
+    fun watchProgress(videoId: String): VideoProgress? =
+        synchronized(PROGRESS_LOCK) {
+            if (videoId.isBlank()) return@synchronized null
+            val raw = preferences.getString(KEY_PROGRESS, null) ?: return@synchronized null
+            val root = runCatching { JSONObject(raw) }.getOrNull() ?: return@synchronized null
+            val item = root.optJSONObject(videoId) ?: return@synchronized null
+            val position = item.optLong("positionMs", 0L)
+            if (position < MIN_RESUME_POSITION_MS) return@synchronized null
+            VideoProgress(
+                positionMs = position,
+                durationMs = item.optLong("durationMs", 0L).takeIf { it > 0L },
+                updatedAtMs = item.optLong("updatedAtMs", 0L)
+            )
+        }
+
+    fun saveWatchProgress(videoId: String, positionMs: Long, durationMs: Long) {
+        // Each store instance (Activity and playback Service) shares this process-wide lock.
+        // This keeps the JSON read-modify-write transaction from losing another video's update.
+        synchronized(PROGRESS_LOCK) {
+            // Live streams have no stable duration and should not create resume points.
+            if (videoId.isBlank() || positionMs < 0L || durationMs <= 0L) return
+            val raw = preferences.getString(KEY_PROGRESS, null)
+            val root = runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
+
+            val isNearlyComplete = positionMs.toDouble() / durationMs.toDouble() >= COMPLETION_RATIO
+            if (isNearlyComplete) {
+                root.remove(videoId)
+                preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
+                return
+            }
+
+            root.put(
+                videoId,
+                JSONObject()
+                    .put("positionMs", positionMs)
+                    .put("durationMs", durationMs)
+                    .put("updatedAtMs", System.currentTimeMillis())
+            )
+
+            val keys = mutableListOf<String>()
+            val iterator = root.keys()
+            while (iterator.hasNext()) keys += iterator.next()
+            if (keys.size > MAX_PROGRESS_ITEMS) {
+                keys.sortedBy { root.optJSONObject(it)?.optLong("updatedAtMs", 0L) ?: 0L }
+                    .take(keys.size - MAX_PROGRESS_ITEMS)
+                    .forEach(root::remove)
+            }
+            preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
+        }
     }
 
-    @Synchronized
-    fun saveWatchProgress(videoId: String, positionMs: Long, durationMs: Long) {
-        // Live streams have no stable duration and should not create resume points.
-        if (videoId.isBlank() || positionMs < 0L || durationMs <= 0L) return
-        val raw = preferences.getString(KEY_PROGRESS, null)
-        val root = runCatching { JSONObject(raw ?: "{}") }.getOrElse { JSONObject() }
-
-        val isNearlyComplete = durationMs > 0L &&
-            positionMs.toDouble() / durationMs.toDouble() >= COMPLETION_RATIO
-        if (isNearlyComplete) {
+    fun clearWatchProgress(videoId: String) {
+        synchronized(PROGRESS_LOCK) {
+            if (videoId.isBlank()) return
+            val raw = preferences.getString(KEY_PROGRESS, null) ?: return
+            val root = runCatching { JSONObject(raw) }.getOrNull() ?: return
             root.remove(videoId)
             preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
-            return
         }
-
-        root.put(
-            videoId,
-            JSONObject()
-                .put("positionMs", positionMs)
-                .put("durationMs", durationMs.takeIf { it > 0L } ?: JSONObject.NULL)
-                .put("updatedAtMs", System.currentTimeMillis())
-        )
-
-        val keys = mutableListOf<String>()
-        val iterator = root.keys()
-        while (iterator.hasNext()) keys += iterator.next()
-        if (keys.size > MAX_PROGRESS_ITEMS) {
-            keys.sortedBy { root.optJSONObject(it)?.optLong("updatedAtMs", 0L) ?: 0L }
-                .take(keys.size - MAX_PROGRESS_ITEMS)
-                .forEach(root::remove)
-        }
-        preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
-    }
-
-    @Synchronized
-    fun clearWatchProgress(videoId: String) {
-        if (videoId.isBlank()) return
-        val raw = preferences.getString(KEY_PROGRESS, null) ?: return
-        val root = runCatching { JSONObject(raw) }.getOrNull() ?: return
-        root.remove(videoId)
-        preferences.edit().putString(KEY_PROGRESS, root.toString()).apply()
     }
 
     @Synchronized
@@ -183,6 +187,7 @@ class YunoLibraryStore(context: Context) {
         const val MAX_PROGRESS_ITEMS = 100
         const val MIN_RESUME_POSITION_MS = 5_000L
         const val COMPLETION_RATIO = 0.95
+        val PROGRESS_LOCK = Any()
     }
 }
 
