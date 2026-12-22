@@ -145,6 +145,63 @@ class XrayConfigBuilderTest {
     }
 
     @Test
+    fun mapsTcpToRawTransportMethod() {
+        val root = JSONObject(XrayConfigBuilder.build(
+            config(raw = "", parameters = mapOf("type" to "tcp")),
+            "wlan0"
+        ))
+        val stream = root.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings")
+        assertEquals("raw", stream.getString("method"))
+        assertFalse(stream.has("network"))
+    }
+
+    @Test
+    fun buildsXhttpTransportWithPathAndMode() {
+        val root = JSONObject(XrayConfigBuilder.build(
+            config(raw = "", parameters = mapOf(
+                "type" to "xhttp",
+                "path" to "/video",
+                "host" to "cdn.example.net",
+                "mode" to "packet-up"
+            )),
+            "wlan0"
+        ))
+        val stream = root.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings")
+        assertEquals("xhttp", stream.getString("method"))
+        assertEquals("/video", stream.getJSONObject("xhttpSettings").getString("path"))
+        assertEquals("packet-up", stream.getJSONObject("xhttpSettings").getString("mode"))
+    }
+
+    @Test
+    fun rejectsRemovedHttpTransportWithMigrationMessage() {
+        val failure = runCatching {
+            XrayConfigBuilder.build(
+                config(raw = "", parameters = mapOf("type" to "http")),
+                "wlan0"
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("XHTTP"))
+    }
+
+    @Test
+    fun neverEmitsRemovedAllowInsecureOption() {
+        val root = JSONObject(XrayConfigBuilder.build(
+            config(raw = "", parameters = mapOf(
+                "security" to "tls",
+                "insecure" to "1",
+                "sni" to "cdn.example.net"
+            )),
+            "wlan0"
+        ))
+        val tls = root.getJSONArray("outbounds").getJSONObject(0)
+            .getJSONObject("streamSettings").getJSONObject("tlsSettings")
+        assertFalse(tls.has("allowInsecure"))
+    }
+
+    @Test
     fun rejectsUnsupportedTransportInsteadOfSilentlyDowngrading() {
         val failure = runCatching {
             XrayConfigBuilder.build(
