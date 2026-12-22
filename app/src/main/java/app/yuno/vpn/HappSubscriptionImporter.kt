@@ -79,6 +79,8 @@ object HappSubscriptionImporter {
                 }
                 return@withContext HappConfigParser.parse(body)
             }
+            @Suppress("UNREACHABLE_CODE")
+            error("Цикл загрузки подписки завершился неожиданно.")
         } catch (exception: Exception) {
             ConfigImportResult.Failure(
                 exception.message?.takeIf { it.isNotBlank() } ?: "Не удалось загрузить подписку."
