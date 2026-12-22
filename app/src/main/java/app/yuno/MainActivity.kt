@@ -316,6 +316,13 @@ private fun YunoApp(
                 },
                 isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
                 onToggleSubscription = ::toggleSubscription,
+                onShareVideo = { video ->
+                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "https://www.youtube.com/watch?v=${video.id}")
+                    }
+                    context.startActivity(Intent.createChooser(shareIntent, "Поделиться видео"))
+                },
                 onChannelClick = { channelVideo ->
                     val url = channelVideo.channelUrl
                     if (!url.isNullOrBlank()) {
