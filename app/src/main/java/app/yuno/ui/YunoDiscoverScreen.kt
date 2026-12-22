@@ -3,6 +3,8 @@
 
 package app.yuno.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +20,12 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.Color
+import coil.compose.AsyncImage
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
@@ -157,17 +165,31 @@ fun YunoDiscoverScreen(
                 }
             }
         }
-        items(videos, key = { "discover:${discoverCategories[selected].title}:${it.id}" }) { video ->
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                VideoResultCard(
-                    video = video,
-                    onClick = { onVideoClick(video) },
-                    saved = isSaved(video),
-                    onToggleSaved = { onToggleSaved(video) },
-                    subscribed = isSubscribed(video),
-                    onSubscribe = { onSubscribe(video) },
-                    onChannelClick = { onChannelClick(video) }
+        if (videos.isNotEmpty()) {
+            item(key = "discover-featured:${discoverCategories[selected].title}:${videos.first().id}") {
+                FeaturedFeedCard(
+                    video = videos.first(),
+                    saved = isSaved(videos.first()),
+                    onClick = { onVideoClick(videos.first()) },
+                    onToggleSaved = { onToggleSaved(videos.first()) }
                 )
+            }
+        }
+        items(videos.drop(1).chunked(2), key = { pair -> "discover-grid:${discoverCategories[selected].title}:${pair.first().id}" }) { pair ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                pair.forEach { video ->
+                    CompactFeedCard(
+                        video = video,
+                        saved = isSaved(video),
+                        onClick = { onVideoClick(video) },
+                        onToggleSaved = { onToggleSaved(video) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
         }
         if (!loading && error == null && videos.isNotEmpty() && nextPageCursor != null) {
@@ -203,4 +225,121 @@ fun YunoDiscoverScreen(
             }
         }
     }
+}
+
+
+@Composable
+private fun FeaturedFeedCard(
+    video: Video,
+    saved: Boolean,
+    onClick: () -> Unit,
+    onToggleSaved: () -> Unit
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(YunoVisual.SurfaceRaised)
+            .clickable(onClick = onClick)
+    ) {
+        Box(Modifier.fillMaxWidth().height(204.dp)) {
+            if (!video.thumbnailUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = video.thumbnailUrl,
+                    contentDescription = video.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(YunoVisual.SurfaceHighlight))
+            }
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(10.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color(0xCC000000)).padding(horizontal = 7.dp, vertical = 3.dp)
+            ) {
+                Text(video.durationSeconds?.let { formatDuration(it) } ?: "▶", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(video.title, color = YunoVisual.Text, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    listOfNotNull(video.channelName.ifBlank { null }, video.viewCount?.let(::formatViews), video.uploadDateText?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                    color = YunoVisual.Muted,
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1
+                )
+            }
+            IconButton(onClick = onToggleSaved) {
+                Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео", tint = if (saved) YunoVisual.Accent else YunoVisual.Muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactFeedCard(
+    video: Video,
+    saved: Boolean,
+    onClick: () -> Unit,
+    onToggleSaved: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier.clip(RoundedCornerShape(16.dp))
+            .background(YunoVisual.SurfaceRaised)
+            .clickable(onClick = onClick)
+    ) {
+        Box(Modifier.fillMaxWidth().height(112.dp)) {
+            if (!video.thumbnailUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = video.thumbnailUrl,
+                    contentDescription = video.title,
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(Modifier.fillMaxSize().background(YunoVisual.SurfaceHighlight))
+            }
+            Box(
+                Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                    .clip(RoundedCornerShape(5.dp))
+                    .background(Color(0xCC000000)).padding(horizontal = 5.dp, vertical = 2.dp)
+            ) {
+                Text(video.durationSeconds?.let { formatDuration(it) } ?: "▶", color = Color.White, style = MaterialTheme.typography.labelSmall)
+            }
+            IconButton(onClick = onToggleSaved, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = if (saved) "Убрать из сохранённого" else "Сохранить видео", tint = if (saved) YunoVisual.Accent else Color.White)
+            }
+        }
+        Column(Modifier.padding(horizontal = 10.dp, vertical = 9.dp)) {
+            Text(video.title, color = YunoVisual.Text, fontWeight = FontWeight.SemiBold, maxLines = 2, style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(video.channelName.ifBlank { "YouTube" }, color = YunoVisual.Muted, maxLines = 1, style = MaterialTheme.typography.labelSmall)
+            Text(
+                listOfNotNull(video.viewCount?.let(::formatViews), video.uploadDateText?.takeIf { it.isNotBlank() }).joinToString(" · "),
+                color = YunoVisual.Muted,
+                maxLines = 1,
+                style = MaterialTheme.typography.labelSmall
+            )
+        }
+    }
+}
+
+private fun formatDuration(seconds: Long): String {
+    val hours = seconds / 3600
+    val minutes = (seconds % 3600) / 60
+    val remainingSeconds = seconds % 60
+    return if (hours > 0) "%d:%02d:%02d".format(hours, minutes, remainingSeconds)
+    else "%d:%02d".format(minutes, remainingSeconds)
+}
+
+private fun formatViews(views: Long): String = when {
+    views >= 1_000_000 -> "%.1f млн".format(views / 1_000_000.0)
+    views >= 1_000 -> "%.1f тыс.".format(views / 1_000.0)
+    else -> views.toString()
 }
