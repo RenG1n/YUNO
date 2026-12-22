@@ -10,10 +10,14 @@ import org.json.JSONObject
  * Unknown transport/security options fail closed instead of silently changing semantics.
  */
 object XrayConfigBuilder {
-    fun build(config: ProxyConfig, physicalInterface: String): String {
+    fun build(config: ProxyConfig): String = buildInternal(config)
+
+    /** Kept for source compatibility; physical interface names are not used by Xray on Android. */
+    fun build(config: ProxyConfig, physicalInterface: String): String = buildInternal(config)
+
+    private fun buildInternal(config: ProxyConfig): String {
         require(config.server.isNotBlank()) { "Не указан адрес сервера." }
         require(config.port in 1..65535) { "Некорректный порт сервера." }
-        require(physicalInterface.isNotBlank() && !physicalInterface.startsWith("tun")) { "Не удалось определить физический сетевой интерфейс Android." }
 
         val outbound = buildProxyOutbound(config)
 
