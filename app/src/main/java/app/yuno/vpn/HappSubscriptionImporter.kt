@@ -29,7 +29,7 @@ object HappSubscriptionImporter {
             var redirectCount = 0
             while (true) {
                 val activeConnection = URL(currentUri.toASCIIString()).openConnection() as? HttpURLConnection
-                    ?: return@withContext ConfigImportResult.Failure("Не удалось открыть ссылку подписки.")
+                    ?: return ConfigImportResult.Failure("Не удалось открыть ссылку подписки.")
                 connection = activeConnection
                 activeConnection.connectTimeout = 12_000
                 activeConnection.readTimeout = 15_000
@@ -41,12 +41,12 @@ object HappSubscriptionImporter {
 
                 if (responseCode in REDIRECT_CODES) {
                     if (redirectCount >= MAX_REDIRECTS) {
-                        return@withContext ConfigImportResult.Failure("Слишком много перенаправлений подписки.")
+                        return ConfigImportResult.Failure("Слишком много перенаправлений подписки.")
                     }
                     val target = resolveHttpsRedirectTarget(
                         currentUri.toASCIIString(),
                         activeConnection.getHeaderField("Location")
-                    ) ?: return@withContext ConfigImportResult.Failure(
+                    ) ?: return ConfigImportResult.Failure(
                         "Небезопасное или некорректное перенаправление подписки запрещено."
                     )
                     activeConnection.disconnect()
@@ -57,13 +57,13 @@ object HappSubscriptionImporter {
                 }
 
                 if (responseCode !in 200..299) {
-                    return@withContext ConfigImportResult.Failure(
+                    return ConfigImportResult.Failure(
                         "Сервер подписки ответил кодом $responseCode."
                     )
                 }
                 val declaredLength = activeConnection.contentLengthLong
                 if (declaredLength > MAX_BYTES) {
-                    return@withContext ConfigImportResult.Failure("Подписка слишком большая (лимит 2 МБ).")
+                    return ConfigImportResult.Failure("Подписка слишком большая (лимит 2 МБ).")
                 }
                 val body = activeConnection.inputStream.use { input ->
                     val output = java.io.ByteArrayOutputStream()
