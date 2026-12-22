@@ -29,7 +29,7 @@ internal object YunoXrayRuntime {
         val method = binding.methods.firstOrNull {
             it.name == name && it.parameterCount == args.size
         } ?: error("Xray Android binding method '$name' is missing.")
-        try {
+        return try {
             method.invoke(null, *args)
         } catch (failure: InvocationTargetException) {
             throw (failure.targetException ?: failure)

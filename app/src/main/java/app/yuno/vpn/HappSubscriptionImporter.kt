@@ -82,7 +82,7 @@ object HappSubscriptionImporter {
                 }
                 return HappConfigParser.parse(body)
             }
-            error("Цикл загрузки подписки завершился неожиданно.")
+            return ConfigImportResult.Failure("Цикл загрузки подписки завершился неожиданно.")
         } catch (exception: Exception) {
             ConfigImportResult.Failure(
                 exception.message?.takeIf { it.isNotBlank() } ?: "Не удалось загрузить подписку."

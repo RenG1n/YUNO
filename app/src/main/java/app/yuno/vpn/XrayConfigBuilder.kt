@@ -116,6 +116,7 @@ object XrayConfigBuilder {
                 require(parsed.optJSONObject("settings") != null) {
                     "В JSON outbound отсутствует settings."
                 }
+                validateImportedStreamSettings(parsed.optJSONObject("streamSettings"))
                 return parsed.put("tag", PROXY_TAG)
             }
         }
@@ -126,6 +127,26 @@ object XrayConfigBuilder {
             .put("settings", protocolSettings(config))
         streamSettings(config)?.let { outbound.put("streamSettings", it) }
         return outbound
+    }
+
+    private fun validateImportedStreamSettings(stream: JSONObject?) {
+        if (stream == null) return
+        val network = stream.optString("method").ifBlank {
+            stream.optString("network")
+        }.lowercase()
+        if (network in setOf("http", "h2", "h3", "quic")) {
+            error(
+                "Импортированный профиль использует удалённый транспорт «$network». " +
+                    "Нужен профиль с XHTTP от провайдера."
+            )
+        }
+        val tls = stream.optJSONObject("tlsSettings")
+        if (tls?.optBoolean("allowInsecure", false) == true) {
+            error(
+                "Профиль требует отключить проверку TLS-сертификата. " +
+                    "Эта настройка удалена в используемой версии Xray; нужен корректный сертификат сервера."
+            )
+        }
     }
 
     private fun protocolName(protocol: ProxyProtocol): String = when (protocol) {
@@ -209,6 +230,15 @@ object XrayConfigBuilder {
     private fun streamSettings(config: ProxyConfig): JSONObject? {
         if (config.protocol == ProxyProtocol.SHADOWSOCKS ||
             config.protocol == ProxyProtocol.SOCKS5) return null
+
+        if (config.parameters["insecure"] == "1" ||
+            config.parameters["insecure"].equals("true", ignoreCase = true)
+        ) {
+            error(
+                "Профиль требует отключить проверку TLS-сертификата. " +
+                    "Эта настройка удалена в используемой версии Xray; нужен корректный сертификат сервера."
+            )
+        }
 
         if (config.protocol == ProxyProtocol.HYSTERIA2) {
             val tls = JSONObject()

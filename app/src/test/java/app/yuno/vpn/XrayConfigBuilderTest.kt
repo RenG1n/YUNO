@@ -176,6 +176,44 @@ class XrayConfigBuilderTest {
     }
 
     @Test
+    fun rejectsImportedJsonWithRemovedHttpTransport() {
+        val raw = JSONObject()
+            .put("protocol", "vless")
+            .put("settings", JSONObject().put("vnext", org.json.JSONArray()))
+            .put("streamSettings", JSONObject().put("network", "http"))
+            .toString()
+        val failure = runCatching { XrayConfigBuilder.build(config(raw), "wlan0") }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("XHTTP"))
+    }
+
+    @Test
+    fun rejectsImportedJsonThatDisablesTlsVerification() {
+        val raw = JSONObject()
+            .put("protocol", "vless")
+            .put("settings", JSONObject().put("vnext", org.json.JSONArray()))
+            .put("streamSettings", JSONObject()
+                .put("security", "tls")
+                .put("tlsSettings", JSONObject().put("allowInsecure", true)))
+            .toString()
+        val failure = runCatching { XrayConfigBuilder.build(config(raw), "wlan0") }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("TLS"))
+    }
+
+    @Test
+    fun rejectsShareLinkThatRequestsInsecureTls() {
+        val failure = runCatching {
+            XrayConfigBuilder.build(
+                config(raw = "", parameters = mapOf("security" to "tls", "insecure" to "1")),
+                "wlan0"
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalStateException)
+        assertTrue(failure?.message.orEmpty().contains("TLS"))
+    }
+
+    @Test
     fun rejectsRemovedHttpTransportWithMigrationMessage() {
         val failure = runCatching {
             XrayConfigBuilder.build(
