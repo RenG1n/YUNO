@@ -224,7 +224,7 @@ fun YunoSearchScreen(
             Triple(
                 lastVisible to layout.totalItemsCount,
                 nextPageCursor,
-                loadingMore to (playlistDetails != null to (pageError to cursorQuery))
+                loadingMore to ((playlistDetails != null) to (pageError to cursorQuery))
             )
         }.distinctUntilChanged().collect { state ->
             val (position, cursor, flags) = state
@@ -253,7 +253,7 @@ fun YunoSearchScreen(
                     is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
                         val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                         videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                        nextPageCursor = result.value.nextPageCursor
+                        nextPageCursor = result.value.nextPageCursor?.takeUnless { it == cursor }
                     }
                     is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) {
                         pageError = result.message
@@ -584,7 +584,7 @@ fun YunoSearchScreen(
                                         is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
                                             val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                                             videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                                            nextPageCursor = result.value.nextPageCursor
+                                            nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
                                         }
                                         is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) pageError = result.message
                                     }
