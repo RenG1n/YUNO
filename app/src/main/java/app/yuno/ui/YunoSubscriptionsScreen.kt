@@ -4,6 +4,7 @@ package app.yuno.ui
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -157,20 +158,62 @@ fun YunoSubscriptionsScreen(
                 item { Text(errors.firstOrNull() ?: "У каналов пока нет доступных видео.", color = YunoVisual.Muted) }
             } else if (feed.isNotEmpty()) {
                 items(feed, key = { "subscription-feed:${it.id}" }) { video ->
-                    Row(
-                        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(15.dp)).padding(9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Column(Modifier.fillMaxWidth()) {
                         AsyncImage(
-                            model = video.thumbnailUrl, contentDescription = video.title,
-                            modifier = Modifier.size(width = 124.dp, height = 78.dp).clip(RoundedCornerShape(10.dp)),
+                            model = video.thumbnailUrl,
+                            contentDescription = video.title,
+                            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onVideoClick(video) },
                             contentScale = ContentScale.Crop
                         )
-                        Column(Modifier.weight(1f).padding(start = 11.dp)) {
-                            Text(video.title, maxLines = 2, fontWeight = FontWeight.SemiBold)
-                            Spacer(Modifier.height(4.dp))
-                            Text(video.channelName, color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.clickable { video.channelUrl?.let { onChannelClick(ChannelSubscription(it, video.channelName.ifBlank { "Канал YouTube" }, video.channelAvatarUrl)) } })
-                            TextButton(onClick = { onVideoClick(video) }, contentPadding = PaddingValues(0.dp)) { Text("Смотреть") }
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 9.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            AsyncImage(
+                                model = video.channelAvatarUrl,
+                                contentDescription = video.channelName,
+                                modifier = Modifier.size(38.dp).clip(CircleShape)
+                                    .clickable(enabled = !video.channelUrl.isNullOrBlank()) {
+                                        video.channelUrl?.let { url ->
+                                            onChannelClick(ChannelSubscription(
+                                                url,
+                                                video.channelName.ifBlank { "Канал YouTube" },
+                                                video.channelAvatarUrl
+                                            ))
+                                        }
+                                    },
+                                contentScale = ContentScale.Crop
+                            )
+                            Column(Modifier.weight(1f).padding(start = 11.dp)) {
+                                Text(
+                                    video.title,
+                                    maxLines = 2,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.clickable { onVideoClick(video) }
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                Text(
+                                    buildString {
+                                        append(video.channelName.ifBlank { "YouTube" })
+                                        video.viewCount?.let { append(" · ").append(formatVideoCount(it)) }
+                                        video.uploadDateText?.takeIf { it.isNotBlank() }?.let { append(" · ").append(it) }
+                                    },
+                                    color = YunoVisual.Muted,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    maxLines = 2,
+                                    modifier = Modifier.clickable(enabled = !video.channelUrl.isNullOrBlank()) {
+                                        video.channelUrl?.let { url ->
+                                            onChannelClick(ChannelSubscription(
+                                                url,
+                                                video.channelName.ifBlank { "Канал YouTube" },
+                                                video.channelAvatarUrl
+                                            ))
+                                        }
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -180,4 +223,11 @@ fun YunoSubscriptionsScreen(
             }
         }
     }
+}
+
+private fun formatVideoCount(value: Long): String = when {
+    value >= 1_000_000_000 -> "%.1f млрд".format(value / 1_000_000_000.0)
+    value >= 1_000_000 -> "%.1f млн".format(value / 1_000_000.0)
+    value >= 1_000 -> "%.1f тыс.".format(value / 1_000.0)
+    else -> value.toString()
 }
