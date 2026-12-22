@@ -63,10 +63,31 @@ jobs:
           gradle-version: '8.9'
       - name: Run unit tests and build debug APK
         run: gradle :app:testDebugUnitTest :app:assembleDebug
-      - name: Upload APK
+      - name: Upload ARM64 debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: YUNO-debug
-          path: app/build/outputs/apk/debug/*.apk
+          name: YUNO-debug-arm64-v8a
+          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload ARMv7 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YUNO-debug-armeabi-v7a
+          path: app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload x86 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YUNO-debug-x86
+          path: app/build/outputs/apk/debug/app-x86-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Upload x86_64 debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: YUNO-debug-x86_64
+          path: app/build/outputs/apk/debug/app-x86_64-debug.apk
           if-no-files-found: error
           retention-days: 14

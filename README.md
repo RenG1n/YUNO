@@ -39,7 +39,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] AES-GCM encrypted local proxy-profile storage using Android Keystore
 - [x] Android VpnService with a TUN interface and Xray Go engine
 - [x] Per-app VPN routing for explicitly selected launchable apps
-- [x] Local SOCKS-based YUNO-only routing for Java HTTP and Media3 OkHttp requests, isolated from other apps
+- [x] Local SOCKS-based YUNO-only routing for NewPipe Extractor, Coil images and Media3 OkHttp requests, isolated from other app processes
 - [x] Physical-network change detection and tunnel engine restart/recovery handling
 - [x] TCP reachability diagnostic for TCP-based proxy endpoints
 
@@ -50,7 +50,7 @@ The project is under active development. A successful CI build confirms compilat
 - Local subscriptions are stored on this device only. Google/YouTube sign-in, cloud synchronization and subscription management through the user's YouTube account are not implemented.
 - NewPipe Extractor may stop working temporarily if YouTube changes its website/API or requires additional anti-bot verification. Some videos may be unavailable because of age, region, account or DRM restrictions.
 - Happ encrypted subscription containers (happ://crypto / happ://crypt / happ://crypt5) are deliberately rejected because their private decryption keys are not available to YUNO. Import support is limited to the public URI and Xray JSON formats handled by the parser; not every advanced Happ/Xray feature has been verified.
-- YUNO-only routing uses a local Xray SOCKS service inside the app process. The system TUN mode remains separate and routes only selected third-party apps. The local route still needs physical-device checks for extractor, player, DNS, failure and lifecycle behaviour; arbitrary native sockets are not automatically captured by the Java proxy selector.
+- YUNO-only routing uses a local Xray SOCKS service inside the app process. NewPipe Extractor, Coil image loading and Media3 playback share its process-local HTTP proxy route. The system TUN mode remains separate and routes only selected third-party apps. The local route still needs physical-device checks for DNS, failure and lifecycle behaviour; arbitrary native sockets are not automatically captured by the Java proxy selector.
 - VPN CONNECTED indicates that the Xray start call returned successfully; it does not yet prove that the configured server authenticated or that Internet traffic successfully passed through the tunnel.
 - The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or prove end-to-end tunnel traffic. Hysteria2 uses UDP and therefore cannot be assessed by this TCP diagnostic.
 - IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
@@ -63,7 +63,7 @@ The project is under active development. A successful CI build confirms compilat
 
 Open the project in Android Studio or run the Gradle task :app:assembleDebug.
 
-The debug APK is produced at app/build/outputs/apk/debug/app-debug.apk. GitHub Actions also publishes the APK as a YUNO-debug workflow artifact. CI runs on pushes to main and pull requests targeting main.
+Gradle produces one standalone debug APK per ABI in app/build/outputs/apk/debug/. GitHub Actions publishes separate artifacts: YUNO-debug-arm64-v8a, YUNO-debug-armeabi-v7a, YUNO-debug-x86 and YUNO-debug-x86_64. Choose the ABI matching the Android device; most modern Android phones use arm64-v8a. CI runs on pushes to branches and pull requests targeting main.
 
 ## License
 

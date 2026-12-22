@@ -24,6 +24,18 @@ android {
 
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+
+    // Publish standalone APKs containing only the native library for one ABI.
+    // This keeps the Xray Go runtime from shipping all four architectures to
+    // every Android device while preserving project support for each ABI.
+    splits {
+        abi {
+            isEnable = true
+            reset()
+            include("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            isUniversalApk = false
+        }
+    }
 }
 
 dependencies {
