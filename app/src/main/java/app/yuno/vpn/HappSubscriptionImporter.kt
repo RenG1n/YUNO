@@ -14,11 +14,14 @@ import java.net.URL
  * private subscription decryption flow and are not treated as plain URLs.
  */
 object HappSubscriptionImporter {
-    suspend fun fetch(urlText: String): ConfigImportResult = withContext<ConfigImportResult>(Dispatchers.IO) {
+    suspend fun fetch(urlText: String): ConfigImportResult =
+        withContext(Dispatchers.IO) { fetchBlocking(urlText) }
+
+    private fun fetchBlocking(urlText: String): ConfigImportResult {
         var currentUri = runCatching { URI(urlText.trim()) }.getOrNull()
-            ?: return@withContext ConfigImportResult.Failure("Некорректная ссылка подписки.")
+            ?: return ConfigImportResult.Failure("Некорректная ссылка подписки.")
         if (!isSafeHttpsUri(currentUri)) {
-            return@withContext ConfigImportResult.Failure("Подписки можно загружать только по HTTPS.")
+            return ConfigImportResult.Failure("Подписки можно загружать только по HTTPS.")
         }
 
         var connection: HttpURLConnection? = null
@@ -77,9 +80,8 @@ object HappSubscriptionImporter {
                     }
                     output.toString(Charsets.UTF_8.name())
                 }
-                return@withContext HappConfigParser.parse(body)
+                return HappConfigParser.parse(body)
             }
-            @Suppress("UNREACHABLE_CODE")
             error("Цикл загрузки подписки завершился неожиданно.")
         } catch (exception: Exception) {
             ConfigImportResult.Failure(
