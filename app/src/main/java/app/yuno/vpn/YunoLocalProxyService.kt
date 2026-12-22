@@ -10,7 +10,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
@@ -22,6 +28,25 @@ import app.yuno.MainActivity
  */
 class YunoLocalProxyService : Service() {
     private var engineStarted = false
+    private var activeConfig: String? = null
+    private var networkCallbackRegistered = false
+    private var lastNetwork: Network? = null
+    private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
+    private val handler = Handler(Looper.getMainLooper())
+
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            handler.post { refreshDefaultNetwork() }
+        }
+
+        override fun onLost(network: Network) {
+            handler.post { refreshDefaultNetwork() }
+        }
+
+        override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+            handler.post { refreshDefaultNetwork() }
+        }
+    }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -60,15 +85,25 @@ class YunoLocalProxyService : Service() {
             // fail against localhost until Xray opens the SOCKS port; they never
             // escape through the device's direct Internet connection.
             YunoProxyRouting.activateLocalProxy(port)
+            activeConfig = config
             YunoXrayRuntime.startLocalProxy(config)
             engineStarted = true
+            lastNetwork = connectivity.activeNetwork
+            startNetworkMonitoring()
 
             updateNotification("Локальный маршрут активен · трафик не проверен")
-            publishState(YunoVpnService.STATE_CONNECTED)
+            if (lastNetwork == null) {
+                publishState(YunoVpnService.STATE_RECONNECTING, "Ожидание физической сети…")
+                updateNotification("Ожидание сети…")
+            } else {
+                publishState(YunoVpnService.STATE_CONNECTED)
+            }
         } catch (failure: Exception) {
+            stopNetworkMonitoring()
+            activeConfig = null
+            lastNetwork = null
             YunoProxyRouting.deactivateLocalProxy()
-            if (engineStarted) runCatching { YunoXrayRuntime.stop() }
-            engineStarted = false
+            stopEngine()
             val reason = failure.message?.take(180)?.ifBlank { null }
                 ?: "Не удалось запустить локальный прокси YUNO."
             publishState(YunoVpnService.STATE_ERROR, reason)
@@ -78,14 +113,18 @@ class YunoLocalProxyService : Service() {
     }
 
     private fun stopProxy() {
+        stopNetworkMonitoring()
+        activeConfig = null
+        lastNetwork = null
+
         if (!engineStarted) {
             // Clear stale CONNECTED/CONNECTING state after process recreation too.
             val currentState = getSharedPreferences(
                 YunoVpnService.STATE_PREFS,
                 MODE_PRIVATE
             ).getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
+            YunoProxyRouting.deactivateLocalProxy()
             if (currentState != YunoVpnService.STATE_DISCONNECTED) {
-                YunoProxyRouting.deactivateLocalProxy()
                 publishState(YunoVpnService.STATE_DISCONNECTED)
             }
             stopForeground(true)
@@ -95,11 +134,72 @@ class YunoLocalProxyService : Service() {
 
         publishState(YunoVpnService.STATE_DISCONNECTING)
         YunoProxyRouting.deactivateLocalProxy()
-        runCatching { YunoXrayRuntime.stop() }
-        engineStarted = false
+        stopEngine()
         stopForeground(true)
         publishState(YunoVpnService.STATE_DISCONNECTED)
         stopSelf()
+    }
+
+    private fun startNetworkMonitoring() {
+        if (networkCallbackRegistered) return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            connectivity.registerDefaultNetworkCallback(networkCallback)
+        } else {
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            connectivity.registerNetworkCallback(request, networkCallback)
+        }
+        networkCallbackRegistered = true
+    }
+
+    private fun stopNetworkMonitoring() {
+        if (!networkCallbackRegistered) return
+        runCatching { connectivity.unregisterNetworkCallback(networkCallback) }
+        networkCallbackRegistered = false
+    }
+
+    /**
+     * Xray outbound sockets belong to Android's current default network.
+     * Restart Xray on Wi-Fi/mobile handover while keeping the local SOCKS
+     * selector active, so requests cannot escape through a direct connection.
+     */
+    private fun refreshDefaultNetwork() {
+        val config = activeConfig ?: return
+        val current = connectivity.activeNetwork
+        if (current == lastNetwork) return
+        lastNetwork = current
+
+        // Cancel pooled requests even when the SOCKS endpoint itself stays the same.
+        YunoProxyRouting.refreshActiveRoute()
+        if (current == null) {
+            stopEngine()
+            publishState(YunoVpnService.STATE_RECONNECTING, "Ожидание физической сети…")
+            updateNotification("Ожидание сети…")
+            return
+        }
+
+        try {
+            publishState(YunoVpnService.STATE_RECONNECTING, "Переподключение после смены сети…")
+            updateNotification("Перезапуск Xray после смены сети…")
+            stopEngine()
+            YunoXrayRuntime.startLocalProxy(config)
+            engineStarted = true
+            publishState(YunoVpnService.STATE_CONNECTED)
+            updateNotification("Локальный маршрут активен · трафик не проверен")
+        } catch (failure: Exception) {
+            stopEngine()
+            val reason = failure.message?.take(180)?.ifBlank { null }
+                ?: "Не удалось восстановить локальный прокси после смены сети."
+            publishState(YunoVpnService.STATE_ERROR, reason)
+            updateNotification("Ошибка переподключения")
+        }
+    }
+
+    private fun stopEngine() {
+        if (!engineStarted) return
+        runCatching { YunoXrayRuntime.stop() }
+        engineStarted = false
     }
 
     private fun startAsForeground(notification: Notification) {
@@ -157,12 +257,13 @@ class YunoLocalProxyService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        if (engineStarted) {
-            YunoProxyRouting.deactivateLocalProxy()
-            runCatching { YunoXrayRuntime.stop() }
-            engineStarted = false
-            publishState(YunoVpnService.STATE_DISCONNECTED)
-        }
+        val hadActiveRoute = activeConfig != null || engineStarted
+        stopNetworkMonitoring()
+        activeConfig = null
+        lastNetwork = null
+        YunoProxyRouting.deactivateLocalProxy()
+        stopEngine()
+        if (hadActiveRoute) publishState(YunoVpnService.STATE_DISCONNECTED)
         super.onDestroy()
     }
 

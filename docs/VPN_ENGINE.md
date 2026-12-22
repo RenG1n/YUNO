@@ -25,6 +25,9 @@ builds an Android AAR with gomobile in GitHub Actions.
   routing Xray's own connections back into the VPN tunnel.
 - Network callbacks track non-VPN physical networks and attempt to restart
   Xray when the active interface changes.
+- The local SOCKS service monitors Android's default network and restarts Xray
+  after Wi-Fi/mobile handover. During the transition the SOCKS route remains
+  active and pooled HTTP connections are invalidated; requests stay fail-closed.
 - Runtime states and startup errors are persisted and broadcast to the UI.
 
 ## Supported configuration input
@@ -65,8 +68,9 @@ ANDROID_HOME, then run scripts/build-xray-aar.sh.
   is intended while this mode is active.
 - IPv6 routes are configured, but leak resistance has not been proven on
   physical devices or across all Android OEM implementations.
-- Automatic network recovery for the TUN mode is implemented, but Wi-Fi/mobile
-  handover and repeated reconnect behaviour still require physical-device testing.
+- Automatic network recovery is implemented for TUN and local SOCKS modes, but
+  Wi-Fi/mobile handover and repeated reconnect behaviour still require
+  physical-device testing.
 - Local SOCKS mode is mutually exclusive with the system TUN mode because the
   embedded Go bridge intentionally permits only one Xray instance at a time.
 - The UI deliberately labels a successful Xray start as 'Xray запущен · трафик не проверен'; it is not presented as verified proxy connectivity.

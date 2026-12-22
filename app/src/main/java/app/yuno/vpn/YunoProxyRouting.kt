@@ -71,6 +71,11 @@ object YunoProxyRouting {
         notifyRouteChanged()
     }
 
+    /** Invalidate pooled requests after the underlying Android network changes. */
+    fun refreshActiveRoute() {
+        if (activeProxy != null) notifyRouteChanged()
+    }
+
     fun addRouteListener(listener: () -> Unit) {
         routeListeners += listener
     }

@@ -52,6 +52,29 @@ class YunoProxyRoutingTest {
     }
 
     @Test
+    fun refreshActiveRouteKeepsSocksProxyAndNotifiesClients() {
+        val notifications = java.util.concurrent.atomic.AtomicInteger()
+        val listener: () -> Unit = { notifications.incrementAndGet() }
+        YunoProxyRouting.addRouteListener(listener)
+        try {
+            YunoProxyRouting.activateLocalProxy(10808)
+            val afterActivation = notifications.get()
+            YunoProxyRouting.refreshActiveRoute()
+
+            assertEquals(afterActivation + 1, notifications.get())
+            val selected = YunoProxyRouting.proxySelector
+                .select(URI("https://www.youtube.com"))
+            assertEquals(1, selected.size)
+            val endpoint = selected.single().address() as InetSocketAddress
+            assertEquals("127.0.0.1", endpoint.hostString)
+            assertEquals(10808, endpoint.port)
+        } finally {
+            YunoProxyRouting.removeRouteListener(listener)
+            YunoProxyRouting.deactivateLocalProxy()
+        }
+    }
+
+    @Test
     fun activeRouteDoesNotOfferDirectFallback() {
         YunoProxyRouting.activateLocalProxy(10808)
         try {
