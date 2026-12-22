@@ -63,31 +63,72 @@ jobs:
           gradle-version: '8.9'
       - name: Run unit tests and build debug APK
         run: gradle :app:testDebugUnitTest :app:assembleDebug
+      - name: Prepare ABI-specific APK files
+        run: |
+          python3 - <<'PY'
+          import json
+          import shutil
+          from pathlib import Path
+
+          apk_dir = Path("app/build/outputs/apk/debug")
+          metadata_path = apk_dir / "output-metadata.json"
+          if not metadata_path.is_file():
+              raise SystemExit(f"Missing Gradle output metadata: {metadata_path}")
+
+          metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+          expected = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
+          found = set()
+
+          for element in metadata.get("elements", []):
+              abi = next(
+                  (
+                      item.get("value", "").lower().replace("_", "-")
+                      for item in element.get("filters", [])
+                      if item.get("filterType") == "ABI"
+                  ),
+                  None,
+              )
+              if abi not in expected:
+                  continue
+
+              source = apk_dir / element["outputFile"]
+              if not source.is_file():
+                  raise SystemExit(f"Gradle listed an APK that does not exist: {source}")
+
+              destination = apk_dir / f"YUNO-{abi}-debug.apk"
+              shutil.copy2(source, destination)
+              found.add(abi)
+              print(f"Prepared {destination} ({destination.stat().st_size} bytes)")
+
+          missing = expected - found
+          if missing:
+              raise SystemExit(f"Missing ABI APK outputs: {', '.join(sorted(missing))}")
+          PY
       - name: Upload ARM64 debug APK
         uses: actions/upload-artifact@v4
         with:
           name: YUNO-debug-arm64-v8a
-          path: app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
+          path: app/build/outputs/apk/debug/YUNO-arm64-v8a-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload ARMv7 debug APK
         uses: actions/upload-artifact@v4
         with:
           name: YUNO-debug-armeabi-v7a
-          path: app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk
+          path: app/build/outputs/apk/debug/YUNO-armeabi-v7a-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload x86 debug APK
         uses: actions/upload-artifact@v4
         with:
           name: YUNO-debug-x86
-          path: app/build/outputs/apk/debug/app-x86-debug.apk
+          path: app/build/outputs/apk/debug/YUNO-x86-debug.apk
           if-no-files-found: error
           retention-days: 14
       - name: Upload x86_64 debug APK
         uses: actions/upload-artifact@v4
         with:
           name: YUNO-debug-x86_64
-          path: app/build/outputs/apk/debug/app-x86_64-debug.apk
+          path: app/build/outputs/apk/debug/YUNO-x86_64-debug.apk
           if-no-files-found: error
           retention-days: 14
