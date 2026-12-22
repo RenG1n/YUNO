@@ -82,6 +82,8 @@ fun YunoChannelScreen(
         videos = emptyList()
         details = null
         nextPageCursor = null
+        loadingMore = false
+        moreError = null
         when (val result = YunoVideoSource.getChannelVideoPage(channel.url, null)) {
             is VideoSourceResult.Success -> { details = result.value.details; videos = result.value.videos; nextPageCursor = result.value.nextPageCursor }
             is VideoSourceResult.Failure -> error = result.message
@@ -276,7 +278,7 @@ fun YunoChannelScreen(
                         enabled = !loadingMore
                     ) {
                         if (loadingMore) CircularProgressIndicator(modifier = Modifier.height(18.dp), strokeWidth = 2.dp)
-                        else Text("Загрузить ещё")
+                        else Text(if (moreError != null) "Повторить загрузку" else "Загрузить ещё")
                     }
                     if (moreError != null) Text(moreError.orEmpty(), color = YunoVisual.Muted)
                 }
