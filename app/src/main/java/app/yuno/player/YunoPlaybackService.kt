@@ -23,6 +23,17 @@ class YunoPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private lateinit var libraryStore: YunoLibraryStore
 
+    private val progressListener = object : Player.Listener {
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            // Persist immediately on pause, audio-focus loss, or noisy-output events.
+            if (!playWhenReady) savePlaybackProgress()
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_ENDED) savePlaybackProgress()
+        }
+    }
+
     private val progressHandler = Handler(Looper.getMainLooper())
     private val saveProgressRunnable = object : Runnable {
         override fun run() {
@@ -44,6 +55,7 @@ class YunoPlaybackService : MediaSessionService() {
             // supplies the foreground lifecycle; ExoPlayer owns the wake lock.
             setWakeMode(C.WAKE_MODE_NETWORK)
         }
+        player.addListener(progressListener)
         playbackPlayer = player
         mediaSession = MediaSession.Builder(this, player)
             .setId(SESSION_ID)
@@ -78,6 +90,7 @@ class YunoPlaybackService : MediaSessionService() {
         savePlaybackProgress()
         mediaSession?.release()
         mediaSession = null
+        playbackPlayer?.removeListener(progressListener)
         playbackPlayer?.release()
         playbackPlayer = null
         super.onDestroy()
