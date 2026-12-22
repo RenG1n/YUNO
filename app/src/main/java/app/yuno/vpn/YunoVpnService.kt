@@ -224,7 +224,6 @@ class YunoVpnService : VpnService() {
         stopEngine()
         closeTunnel()
         activeConfig = null
-        physicalInterfaceName = null
         setUnderlyingNetworks(null)
         publishState(STATE_DISCONNECTED)
         super.onDestroy()
