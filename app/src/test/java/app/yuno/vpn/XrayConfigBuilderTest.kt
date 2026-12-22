@@ -73,10 +73,11 @@ class XrayConfigBuilderTest {
     }
 
     @Test
-    fun rejectsTunAsPhysicalEgressInterface() {
-        val failure = runCatching { XrayConfigBuilder.build(config(""), "tun0") }.exceptionOrNull()
-        assertTrue(failure is IllegalArgumentException)
-        assertFalse(failure?.message.isNullOrBlank())
+    fun usesNamedTunWithoutRequiringPhysicalInterfaceDiscovery() {
+        val root = JSONObject(XrayConfigBuilder.build(config(""), ""))
+        val settings = root.getJSONArray("inbounds").getJSONObject(0).getJSONObject("settings")
+        assertEquals("yuno0", settings.getString("name"))
+        assertFalse(settings.has("autoOutboundsInterface"))
     }
 
     @Test
