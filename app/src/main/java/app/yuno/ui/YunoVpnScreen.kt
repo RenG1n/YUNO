@@ -62,6 +62,7 @@ import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoVpnService
 import app.yuno.vpn.YunoLocalProxyService
+import app.yuno.vpn.YunoXrayRuntime
 import app.yuno.vpn.YunoNetworkCandidate
 import app.yuno.vpn.YunoNetworkSelector
 import androidx.core.content.ContextCompat
@@ -128,9 +129,24 @@ fun YunoVpnScreen(
             YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
         ).getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
             ?: YunoVpnService.STATE_DISCONNECTED
-        vpnError = context.getSharedPreferences(
+        val statePreferences = context.getSharedPreferences(
             YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
-        ).getString(YunoVpnService.KEY_ERROR, null)
+        )
+        vpnError = statePreferences.getString(YunoVpnService.KEY_ERROR, null)
+        // Persisted CONNECTED can survive an OS process kill. Reconcile it
+        // against the native core before presenting an active VPN state.
+        if ((vpnState == YunoVpnService.STATE_CONNECTED ||
+                vpnState == YunoVpnService.STATE_RECONNECTING) &&
+            !YunoXrayRuntime.isRunning()
+        ) {
+            val staleMessage = "Процесс Xray не активен. Подключись повторно."
+            statePreferences.edit()
+                .putString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
+                .putString(YunoVpnService.KEY_ERROR, staleMessage)
+                .apply()
+            vpnState = YunoVpnService.STATE_DISCONNECTED
+            vpnError = staleMessage
+        }
         onDispose { context.unregisterReceiver(receiver) }
     }
     val vpnBusy = vpnState == YunoVpnService.STATE_CONNECTING ||
