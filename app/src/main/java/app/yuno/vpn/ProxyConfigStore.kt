@@ -39,7 +39,18 @@ class ProxyConfigStore(context: Context) {
     @Synchronized
     fun saveImported(configs: List<ProxyConfig>): Int {
         if (configs.isEmpty()) return 0
-        val merged = mergeImportedConfigs(all(), configs)
+        // Never interpret an unreadable encrypted vault as an empty vault:
+        // doing so would overwrite profiles after a Keystore restore/key loss.
+        val existingBlob = preferences.getString(KEY_CONFIGS, null)
+        val existing = if (existingBlob == null) emptyList() else {
+            runCatching { decode(existingBlob) }.getOrElse { failure ->
+                throw IllegalStateException(
+                    "Не удалось расшифровать сохранённые серверы. Импорт отменён, старые данные не изменены.",
+                    failure
+                )
+            }
+        }
+        val merged = mergeImportedConfigs(existing, configs)
         val payload = JSONArray().apply {
             merged.forEach { put(it.toJson()) }
         }.toString()
@@ -49,8 +60,14 @@ class ProxyConfigStore(context: Context) {
 
     @Synchronized
     fun remove(id: String) {
-        val remaining = all().filterNot { it.id == id }
-        save(remaining)
+        val existingBlob = preferences.getString(KEY_CONFIGS, null) ?: return
+        val existing = runCatching { decode(existingBlob) }.getOrElse { failure ->
+            throw IllegalStateException(
+                "Не удалось расшифровать сохранённые серверы. Удаление отменено, данные сохранены.",
+                failure
+            )
+        }
+        save(existing.filterNot { it.id == id })
     }
 
     @Synchronized
@@ -79,6 +96,15 @@ class ProxyConfigStore(context: Context) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.DECRYPT_MODE, secretKey(), GCMParameterSpec(TAG_BITS, iv))
         return String(cipher.doFinal(ciphertext), Charsets.UTF_8)
+    }
+
+    private fun decode(encrypted: String): List<ProxyConfig> {
+        val array = JSONArray(decrypt(encrypted))
+        return buildList {
+            for (index in 0 until array.length()) {
+                add(array.getJSONObject(index).toConfig())
+            }
+        }
     }
 
     private fun secretKey(): SecretKey {
