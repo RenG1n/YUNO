@@ -468,7 +468,11 @@ fun YunoVpnScreen(
                     )
                     Column {
                         Text("Только YUNO")
-                        Text("Локальный SOCKS-маршрут для сетевых запросов YUNO. Другие приложения не затрагиваются.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                        Text(
+                            "Прокси охватывает поиск, загрузку обложек и воспроизведение видео. Прочие низкоуровневые соединения YUNO не перехватываются; другие приложения не затрагиваются.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
