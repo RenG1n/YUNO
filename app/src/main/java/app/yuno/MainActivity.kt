@@ -362,7 +362,10 @@ private fun YunoApp(
                 containerColor = YunoBackground,
                 bottomBar = {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
-                        NavigationBar(containerColor = YunoSurface) {
+                        NavigationBar(
+                            containerColor = YunoBackground,
+                            tonalElevation = 0.dp
+                        ) {
                             val items = listOf(
                                 YunoDestination.HOME to Icons.Filled.Home,
                                 YunoDestination.SHORTS to Icons.Filled.PlayArrow,
@@ -374,12 +377,25 @@ private fun YunoApp(
                                 NavigationBarItem(
                                     selected = destination == item,
                                     onClick = { destination = item },
-                                    icon = { Icon(icon, contentDescription = item.label) },
-                                    label = { Text(item.label) },
+                                    icon = {
+                                        Icon(
+                                            icon,
+                                            contentDescription = item.label,
+                                            modifier = Modifier.size(23.dp)
+                                        )
+                                    },
+                                    label = {
+                                        Text(
+                                            item.label,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1
+                                        )
+                                    },
+                                    alwaysShowLabel = true,
                                     colors = NavigationBarItemDefaults.colors(
                                         selectedIconColor = YunoVisual.Accent,
                                         selectedTextColor = YunoVisual.Text,
-                                        indicatorColor = Color(0x33FF557D),
+                                        indicatorColor = YunoVisual.SurfaceRaised,
                                         unselectedIconColor = YunoVisual.Muted,
                                         unselectedTextColor = YunoVisual.Muted
                                     )
@@ -524,23 +540,42 @@ private fun extractYouTubeUrl(intent: Intent?): String? {
 @androidx.compose.runtime.Composable
 private fun YunoTopBar(onSearchClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).yunoGlass(RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(YunoBackground)
+            .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
+                modifier = Modifier
+                    .size(width = 31.dp, height = 25.dp)
+                    .clip(RoundedCornerShape(7.dp))
                     .background(YunoVisual.accentBrush),
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White)
+                Icon(
+                    Icons.Filled.PlayArrow,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(19.dp)
+                )
             }
-            Spacer(Modifier.width(10.dp))
-            Text("YUNO", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+            Spacer(Modifier.width(8.dp))
+            Text(
+                "YUNO",
+                fontSize = 22.sp,
+                fontWeight = FontWeight.Black,
+                letterSpacing = (-0.4).sp
+            )
         }
         IconButton(onClick = onSearchClick) {
-            Icon(Icons.Filled.Search, contentDescription = "Поиск")
+            Icon(
+                Icons.Filled.Search,
+                contentDescription = "Поиск",
+                modifier = Modifier.size(27.dp)
+            )
         }
     }
 }
