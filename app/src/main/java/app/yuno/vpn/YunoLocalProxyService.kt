@@ -37,24 +37,20 @@ class YunoLocalProxyService : Service() {
     }
 
     private fun startProxy(config: String?, port: Int, startId: Int) {
-        if (config.isNullOrBlank()) {
-            publishState(YunoVpnService.STATE_ERROR, "Не передана конфигурация локального прокси.")
-            stopSelf(startId)
-            return
-        }
-        if (port !in 1..65535) {
-            publishState(YunoVpnService.STATE_ERROR, "Некорректный локальный SOCKS-порт.")
-            stopSelf(startId)
-            return
-        }
-
-        if (engineStarted) {
-            updateNotification("Локальный маршрут уже активен · трафик не проверен")
-            return
-        }
-
         try {
-            startAsForeground(notification("Запуск локального прокси…"))
+            // ACTION_START originates from startForegroundService(); promote
+            // immediately, before validating extras or doing any Xray work.
+            startAsForeground(notification("Подготовка локального прокси…"))
+
+            if (engineStarted) {
+                updateNotification("Локальный маршрут уже активен · трафик не проверен")
+                return
+            }
+            check(!config.isNullOrBlank()) {
+                "Не передана конфигурация локального прокси."
+            }
+            require(port in 1..65535) { "Некорректный локальный SOCKS-порт." }
+
             publishState(YunoVpnService.STATE_CONNECTING)
             check(YunoProxyRouting.installProcessProxySelector()) {
                 "Не удалось включить маршрутизацию HTTP-запросов внутри YUNO."
