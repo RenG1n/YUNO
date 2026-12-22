@@ -84,6 +84,7 @@ fun YunoPlayer(
     var textLanguages by remember(activePlayer) { mutableStateOf<List<String>>(emptyList()) }
     var routeRevision by remember(activePlayer) { androidx.compose.runtime.mutableIntStateOf(0) }
     var routeRestartPositionMs by remember(activePlayer) { mutableStateOf<Long?>(null) }
+    var routeRestartPlayWhenReady by remember(activePlayer) { mutableStateOf<Boolean?>(null) }
 
     if (activePlayer == null) {
         Box(
@@ -136,10 +137,12 @@ fun YunoPlayer(
             } else {
                 initialPositionMs
             }
+            val shouldResumePlayback = routeRestartPlayWhenReady ?: true
             routeRestartPositionMs = null
+            routeRestartPlayWhenReady = null
             activePlayer.setMediaItem(item, resumePosition.coerceAtLeast(0L))
             activePlayer.prepare()
-            activePlayer.play()
+            activePlayer.playWhenReady = shouldResumePlayback
         } else if (activePlayer.playbackState == Player.STATE_IDLE) {
             activePlayer.prepare()
             activePlayer.play()
@@ -162,6 +165,7 @@ fun YunoPlayer(
         val routeListener: () -> Unit = {
             if (activePlayer.currentMediaItem?.mediaId == videoId) {
                 routeRestartPositionMs = activePlayer.currentPosition.coerceAtLeast(0L)
+                routeRestartPlayWhenReady = activePlayer.playWhenReady
                 routeRevision += 1
             }
         }
