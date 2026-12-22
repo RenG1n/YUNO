@@ -50,9 +50,10 @@ class XrayConfigBuilderTest {
             proxy.getJSONObject("streamSettings")
                 .getJSONObject("wsSettings").getString("path")
         )
-        assertEquals("wlan0", root.getJSONArray("inbounds")
+        val tunSettings = root.getJSONArray("inbounds")
             .getJSONObject(0).getJSONObject("settings")
-            .getString("autoOutboundsInterface"))
+        assertEquals("yuno0", tunSettings.getString("name"))
+        assertFalse(tunSettings.has("autoOutboundsInterface"))
     }
 
     @Test
