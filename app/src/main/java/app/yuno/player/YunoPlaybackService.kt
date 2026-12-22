@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.session.MediaSession
@@ -37,6 +38,9 @@ class YunoPlaybackService : MediaSessionService() {
         val player = ExoPlayer.Builder(this).build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
             setAudioAttributes(AudioAttributes.DEFAULT, true)
+            // Keep streaming alive while the screen is off. MediaSessionService
+            // supplies the foreground lifecycle; ExoPlayer owns the wake lock.
+            setWakeMode(C.WAKE_MODE_NETWORK)
         }
         playbackPlayer = player
         mediaSession = MediaSession.Builder(this, player)
