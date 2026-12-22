@@ -7,6 +7,7 @@ import android.content.ComponentName
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -20,11 +21,25 @@ import androidx.media3.session.SessionToken
 fun rememberYunoMediaController(): MediaController? {
     val context = LocalContext.current.applicationContext
     var controller by remember(context) { mutableStateOf<MediaController?>(null) }
+    var reconnectGeneration by remember(context) { mutableIntStateOf(0) }
 
-    DisposableEffect(context) {
+    DisposableEffect(context, reconnectGeneration) {
         var disposed = false
         val token = SessionToken(context, ComponentName(context, YunoPlaybackService::class.java))
-        val future = MediaController.Builder(context, token).buildAsync()
+        val future = MediaController.Builder(context, token)
+            .setListener(
+                object : MediaController.Listener {
+                    override fun onDisconnected(disconnectedController: MediaController) {
+                        // A disconnected MediaController cannot be reused. Drop it and
+                        // rebuild the service connection while this composable is alive.
+                        if (!disposed) {
+                            controller = null
+                            reconnectGeneration += 1
+                        }
+                    }
+                }
+            )
+            .buildAsync()
 
         future.addListener(
             {
@@ -35,6 +50,7 @@ fun rememberYunoMediaController(): MediaController? {
         )
 
         onDispose {
+            // Set this first: releaseFuture() may itself notify onDisconnected().
             disposed = true
             MediaController.releaseFuture(future)
             controller = null
