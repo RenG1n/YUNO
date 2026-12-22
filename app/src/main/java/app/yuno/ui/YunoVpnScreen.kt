@@ -337,7 +337,7 @@ fun YunoVpnScreen(
                 Text("Состояние VPN", fontWeight = FontWeight.SemiBold)
                 val stateLabel = when (vpnState) {
                     YunoVpnService.STATE_CONNECTING -> "Подключение…"
-                    YunoVpnService.STATE_CONNECTED -> "Подключено"
+                    YunoVpnService.STATE_CONNECTED -> "Xray запущен · трафик не проверен"
                     YunoVpnService.STATE_RECONNECTING -> "Восстановление соединения…"
                     YunoVpnService.STATE_DISCONNECTING -> "Отключение…"
                     YunoVpnService.STATE_ERROR -> "Ошибка подключения"
@@ -352,7 +352,7 @@ fun YunoVpnScreen(
                 vpnError?.let {
                     Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
                 }
-                Text("Статус подтверждается самим VPN-сервисом, а не фактом отправки команды.", color = YunoVisual.Muted)
+                Text("Этот статус подтверждает запуск Xray, но не проверяет доступ в интернет через прокси. Проверка TCP-порта отдельно не подтверждает работу туннеля.", color = YunoVisual.Muted)
                 diagnosticMessage?.let {
                     Text(
                         it,
