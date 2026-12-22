@@ -15,11 +15,7 @@ object XrayConfigBuilder {
         require(config.port in 1..65535) { "Некорректный порт сервера." }
         require(physicalInterface.isNotBlank() && !physicalInterface.startsWith("tun")) { "Не удалось определить физический сетевой интерфейс Android." }
 
-        val outbound = JSONObject()
-            .put("tag", PROXY_TAG)
-            .put("protocol", protocolName(config.protocol))
-            .put("settings", protocolSettings(config))
-        streamSettings(config)?.let { outbound.put("streamSettings", it) }
+        val outbound = buildProxyOutbound(config)
 
         val inbound = JSONObject()
             .put("tag", TUN_TAG)
@@ -52,6 +48,37 @@ object XrayConfigBuilder {
             .put("outbounds", outbounds)
             .put("routing", routing)
             .toString()
+    }
+
+    /**
+     * Preserve advanced Xray outbound fields when the profile was imported as
+     * JSON. Rebuilding those profiles from the simplified share-link model
+     * would silently discard options such as mux, sockopt and packetEncoding.
+     */
+    private fun buildProxyOutbound(config: ProxyConfig): JSONObject {
+        val raw = config.rawConfig.trim()
+        if (raw.startsWith("{")) {
+            val parsed = runCatching { JSONObject(raw) }.getOrNull()
+            if (parsed != null && parsed.has("protocol")) {
+                val rawProtocol = parsed.optString("protocol").lowercase()
+                val protocolMatches = when (config.protocol) {
+                    ProxyProtocol.HYSTERIA2 -> rawProtocol in setOf("hysteria", "hysteria2", "hy2")
+                    else -> rawProtocol == protocolName(config.protocol)
+                }
+                require(protocolMatches) { "JSON outbound не соответствует выбранному протоколу." }
+                require(parsed.optJSONObject("settings") != null) {
+                    "В JSON outbound отсутствует settings."
+                }
+                return parsed.put("tag", PROXY_TAG)
+            }
+        }
+
+        val outbound = JSONObject()
+            .put("tag", PROXY_TAG)
+            .put("protocol", protocolName(config.protocol))
+            .put("settings", protocolSettings(config))
+        streamSettings(config)?.let { outbound.put("streamSettings", it) }
+        return outbound
     }
 
     private fun protocolName(protocol: ProxyProtocol): String = when (protocol) {
