@@ -2,6 +2,7 @@
 // Copyright (C) 2026 YUNO contributors
 package app.yuno.vpn
 
+import app.yuno.data.source.YunoNewPipeDownloader
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -125,6 +126,23 @@ class YunoProxyRoutingTest {
                 }
 
                 assertEquals("video.example", socks.requestedHost())
+            } finally {
+                YunoProxyRouting.deactivateLocalProxy()
+            }
+        }
+    }
+
+    @Test
+    fun newPipeDownloaderUsesTheSharedLocalSocksClient() {
+        FakeSocks5Server().use { socks ->
+            YunoProxyRouting.activateLocalProxy(socks.port)
+            try {
+                val request = org.schabi.newpipe.extractor.downloader.Request.newBuilder()
+                    .get("http://extractor.example:8080/search")
+                    .build()
+
+                YunoNewPipeDownloader().execute(request)
+                assertEquals("extractor.example", socks.requestedHost())
             } finally {
                 YunoProxyRouting.deactivateLocalProxy()
             }

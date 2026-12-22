@@ -72,7 +72,7 @@ class YunoLocalProxyService : Service() {
             val reason = failure.message?.take(180)?.ifBlank { null }
                 ?: "Не удалось запустить локальный прокси YUNO."
             publishState(YunoVpnService.STATE_ERROR, reason)
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopForeground(true)
             stopSelf(startId)
         }
     }
@@ -88,7 +88,7 @@ class YunoLocalProxyService : Service() {
                 YunoProxyRouting.deactivateLocalProxy()
                 publishState(YunoVpnService.STATE_DISCONNECTED)
             }
-            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopForeground(true)
             stopSelf()
             return
         }
@@ -97,7 +97,7 @@ class YunoLocalProxyService : Service() {
         YunoProxyRouting.deactivateLocalProxy()
         runCatching { YunoXrayRuntime.stop() }
         engineStarted = false
-        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopForeground(true)
         publishState(YunoVpnService.STATE_DISCONNECTED)
         stopSelf()
     }

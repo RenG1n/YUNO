@@ -4,6 +4,7 @@
 package app.yuno.vpn
 
 import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 /**
  * A single OkHttp client for image loading and Media3.
@@ -16,6 +17,9 @@ object YunoHttpClient {
     private val clientDelegate = lazy(LazyThreadSafetyMode.SYNCHRONIZED) {
         OkHttpClient.Builder()
             .proxySelector(YunoProxyRouting.proxySelector)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(25, TimeUnit.SECONDS)
             .build()
     }
 

@@ -19,6 +19,8 @@ builds an Android AAR with gomobile in GitHub Actions.
 - Coil image requests and Media3 playback share one OkHttp client. When the
   local route changes, active calls are cancelled and pooled sockets are evicted;
   the current media item is re-prepared at its previous position.
+- NewPipe Extractor uses the same client, so search, metadata, comments and
+  stream resolution follow the same route and are cancelled when it changes.
 - Xray outbound sockets are bound to a physical network interface to avoid
   routing Xray's own connections back into the VPN tunnel.
 - Network callbacks track non-VPN physical networks and attempt to restart

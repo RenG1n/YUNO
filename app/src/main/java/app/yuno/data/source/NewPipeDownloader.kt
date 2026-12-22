@@ -3,64 +3,59 @@
 
 package app.yuno.data.source
 
+import app.yuno.vpn.YunoHttpClient
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
 import org.schabi.newpipe.extractor.downloader.Downloader
 import org.schabi.newpipe.extractor.downloader.Request
 import org.schabi.newpipe.extractor.downloader.Response
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.io.InputStream
-import java.net.HttpURLConnection
-import java.net.URL
+import java.util.Locale
 
 /**
- * Small Android-compatible HTTP transport for NewPipe Extractor.
- * All extractor work is dispatched to Dispatchers.IO by YunoVideoSource.
+ * HTTP transport for NewPipe Extractor backed by YUNO's shared OkHttp client.
+ * Routing, call cancellation and connection-pool invalidation are therefore
+ * consistent with Coil image loading and Media3 playback.
  */
 internal class YunoNewPipeDownloader : Downloader() {
     override fun execute(request: Request): Response {
-        val connection = URL(request.url()).openConnection() as HttpURLConnection
-        try {
-            connection.connectTimeout = 15_000
-            connection.readTimeout = 25_000
-            connection.instanceFollowRedirects = true
-            connection.requestMethod = request.httpMethod()
-            connection.setRequestProperty(
-                "User-Agent",
-                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
-                    "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
-            )
-            request.headers().forEach { (name, values) ->
-                values.forEach { value -> connection.addRequestProperty(name, value) }
-            }
+        val method = request.httpMethod().uppercase(Locale.ROOT)
+        val headers = request.headers().orEmpty()
+        val contentType = headers.entries
+            .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }
+            ?.value
+            ?.lastOrNull()
+            ?.toMediaTypeOrNull()
+        val data = request.dataToSend()
+        val requestBody = when {
+            method == "GET" || method == "HEAD" -> null
+            data != null -> data.toRequestBody(contentType)
+            method in METHODS_REQUIRING_BODY -> ByteArray(0).toRequestBody(contentType)
+            else -> null
+        }
 
-            val body = request.dataToSend()
-            if (body != null) {
-                connection.doOutput = true
-                connection.outputStream.use { it.write(body) }
-            }
+        val builder = okhttp3.Request.Builder()
+            .url(request.url())
+            .header("User-Agent", USER_AGENT)
+            .method(method, requestBody)
 
-            val status = connection.responseCode
-            val responseStream = if (status >= 400) {
-                connection.errorStream
-            } else {
-                connection.inputStream
-            }
-            val responseBody = responseStream.useBoundedText(MAX_RESPONSE_BYTES)
+        headers.forEach { (name, values) ->
+            builder.removeHeader(name)
+            values.forEach { value -> builder.addHeader(name, value) }
+        }
 
-            val headers = connection.headerFields
-                .filterKeys { it != null }
-                .mapKeys { it.key!! }
-                .mapValues { entry -> entry.value.filterNotNull() }
-
+        YunoHttpClient.client.newCall(builder.build()).execute().use { response ->
+            val responseBody = response.body?.byteStream().useBoundedText(MAX_RESPONSE_BYTES)
+            val responseHeaders = response.headers.toMultimap()
             return Response(
-                status,
-                connection.responseMessage ?: "",
-                headers,
+                response.code,
+                response.message,
+                responseHeaders,
                 responseBody,
-                connection.url.toString()
+                response.request.url.toString()
             )
-        } finally {
-            connection.disconnect()
         }
     }
 
@@ -85,5 +80,9 @@ internal class YunoNewPipeDownloader : Downloader() {
 
     private companion object {
         const val MAX_RESPONSE_BYTES = 8 * 1024 * 1024
+        const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        val METHODS_REQUIRING_BODY = setOf("POST", "PUT", "PATCH", "PROPPATCH", "REPORT")
     }
 }
