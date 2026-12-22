@@ -14,10 +14,12 @@ internal object YunoXrayRuntime {
 
     fun startTun(config: String, tunFd: Int) {
         invoke("start", config, tunFd)
+        requireRunning("TUN")
     }
 
     fun startLocalProxy(config: String) {
         invoke("startLocalProxy", config)
+        requireRunning("локального SOCKS5-прокси")
     }
 
     fun stop() {
@@ -26,6 +28,12 @@ internal object YunoXrayRuntime {
 
     fun isRunning(): Boolean = runCatching { invoke("isRunning") as? Boolean == true }
         .getOrDefault(false)
+
+    private fun requireRunning(route: String) {
+        check(invoke("isRunning") as? Boolean == true) {
+            "Xray не подтвердил запуск $route. Маршрут не считается подключённым."
+        }
+    }
 
     private fun invoke(name: String, vararg args: Any): Any? {
         val binding = try {
