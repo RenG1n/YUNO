@@ -403,7 +403,8 @@ fun YunoVpnScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(
-                        enabled = !diagnosticBusy && selectedConfigId != null && !vpnActive,
+                        enabled = !diagnosticBusy && selectedConfigId != null &&
+                            (!vpnActive || routingMode == VpnRoutingMode.YUNO_ONLY),
                         onClick = {
                             val selected = configs.firstOrNull { it.id == selectedConfigId }
                             if (selected == null) {
@@ -412,19 +413,27 @@ fun YunoVpnScreen(
                             } else {
                                 scope.launch {
                                     diagnosticBusy = true
-                                    diagnosticMessage = "Проверяю доступность TCP-порта…"
+                                    diagnosticMessage = if (vpnActive) {
+                                        "Проверяю выход через Xray до YouTube…"
+                                    } else {
+                                        "Проверяю доступность TCP-порта…"
+                                    }
                                     try {
-                                        val result = ProxyDiagnostics.check(
-                                            selected,
-                                            context.getSystemService(ConnectivityManager::class.java)
-                                        )
+                                        val result = if (vpnActive && routingMode == VpnRoutingMode.YUNO_ONLY) {
+                                            ProxyDiagnostics.checkThroughLocalSocks()
+                                        } else {
+                                            ProxyDiagnostics.check(
+                                                selected,
+                                                context.getSystemService(ConnectivityManager::class.java)
+                                            )
+                                        }
                                         diagnosticReachable = result.reachable
                                         diagnosticMessage = if (result.reachable == true) {
                                             "${result.message} Задержка: ${result.latencyMs} мс."
                                         } else result.message
                                     } catch (_: Exception) {
                                         diagnosticReachable = null
-                                        diagnosticMessage = "Ошибка проверки сервера. Попробуй ещё раз."
+                                        diagnosticMessage = "Ошибка проверки соединения. Попробуй ещё раз."
                                     } finally {
                                         diagnosticBusy = false
                                     }
@@ -432,11 +441,21 @@ fun YunoVpnScreen(
                             }
                         }
                     ) {
-                        Text(if (diagnosticBusy) "Проверка…" else "Проверить сервер")
+                        Text(
+                            if (diagnosticBusy) "Проверка…"
+                            else if (vpnActive) "Проверить маршрут"
+                            else "Проверить сервер"
+                        )
                     }
                     Text(
-                        if (vpnActive) "Прямая TCP-проверка отключена при активном маршруте."
-                        else "Проверка TCP напрямую, не тест полного VPN-туннеля.",
+                        when {
+                            vpnActive && routingMode == VpnRoutingMode.YUNO_ONLY ->
+                                "Проверяется реальное TCP-соединение до YouTube через локальный SOCKS5/Xray."
+                            vpnActive ->
+                                "Для режима выбранных приложений проверка маршрута здесь недоступна."
+                            else ->
+                                "Проверка TCP-порта сервера напрямую; она не подтверждает работу VPN."
+                        },
                         color = YunoVisual.Muted,
                         style = MaterialTheme.typography.labelSmall
                     )
