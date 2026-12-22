@@ -9,6 +9,10 @@ import android.os.SystemClock
 import java.io.IOException
 import java.io.InputStream
 import java.net.InetSocketAddress
+import javax.net.ssl.HttpsURLConnection
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLSocket
+import javax.net.ssl.SSLSocketFactory
 import java.net.Socket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -71,12 +75,12 @@ object ProxyDiagnostics {
     }
 
     /**
-     * Verifies a real outbound TCP CONNECT through the running local SOCKS5
-     * listener. This does not start Xray and must only be called while the
-     * local proxy service is active. The destination is sent as a domain name,
-     * so DNS resolution is performed by the Xray outbound, not Android.
+     * Verifies SOCKS5 CONNECT and a certificate-validated TLS handshake through
+     * the running local Xray listener. This does not start Xray and must only
+     * be called while the local proxy service is active. The destination is
+     * sent as a domain name, so DNS resolution is performed by Xray.
      */
-    suspend fun checkThroughLocalSocks(
+    suspend fun checkHttpsThroughLocalSocks(
         localPort: Int = XrayConfigBuilder.LOCAL_PROXY_PORT,
         destinationHost: String = "www.youtube.com",
         destinationPort: Int = 443,
@@ -119,14 +123,31 @@ object ProxyDiagnostics {
                         false, null, "Xray не смог открыть TCP-соединение до $destinationHost:$destinationPort."
                     )
                 }
+
+                // Validate the certificate chain and requested hostname.
+                val tlsFactory = SSLSocketFactory.getDefault() as SSLSocketFactory
+                val tlsSocket = tlsFactory.createSocket(
+                    socket, destinationHost, destinationPort, true
+                ) as SSLSocket
+                tlsSocket.use { secureSocket ->
+                    secureSocket.soTimeout = timeoutMs
+                    secureSocket.startHandshake()
+                    if (!HttpsURLConnection.getDefaultHostnameVerifier()
+                            .verify(destinationHost, secureSocket.session)
+                    ) {
+                        throw SSLHandshakeException("TLS hostname verification failed.")
+                    }
+                }
             }
             val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0)
             ProxyDiagnosticResult(
                 true, elapsed,
-                "Xray установил TCP-соединение до $destinationHost:$destinationPort через локальный SOCKS5."
+                "Xray установил TLS-соединение с проверкой сертификата до $destinationHost:$destinationPort через локальный SOCKS5."
             )
         } catch (_: java.net.SocketTimeoutException) {
             ProxyDiagnosticResult(false, null, "Тайм-аут проверки маршрута через Xray.")
+        } catch (_: SSLHandshakeException) {
+            ProxyDiagnosticResult(false, null, "TLS-проверка не прошла: сертификат или имя узла не подтверждены.")
         } catch (_: java.net.ConnectException) {
             ProxyDiagnosticResult(false, null, "Локальный SOCKS5 не запущен или недоступен.")
         } catch (_: Exception) {

@@ -414,13 +414,13 @@ fun YunoVpnScreen(
                                 scope.launch {
                                     diagnosticBusy = true
                                     diagnosticMessage = if (vpnActive) {
-                                        "Проверяю выход через Xray до YouTube…"
+                                        "Проверяю HTTPS/TLS через Xray до YouTube…"
                                     } else {
                                         "Проверяю доступность TCP-порта…"
                                     }
                                     try {
                                         val result = if (vpnActive && routingMode == VpnRoutingMode.YUNO_ONLY) {
-                                            ProxyDiagnostics.checkThroughLocalSocks()
+                                            ProxyDiagnostics.checkHttpsThroughLocalSocks()
                                         } else {
                                             ProxyDiagnostics.check(
                                                 selected,
@@ -450,7 +450,7 @@ fun YunoVpnScreen(
                     Text(
                         when {
                             vpnActive && routingMode == VpnRoutingMode.YUNO_ONLY ->
-                                "Проверяется реальное TCP-соединение до YouTube через локальный SOCKS5/Xray."
+                                "Проверяется TLS-соединение с проверкой сертификата до YouTube через локальный SOCKS5/Xray."
                             vpnActive ->
                                 "Для режима выбранных приложений проверка маршрута здесь недоступна."
                             else ->

@@ -37,11 +37,15 @@ profiles/arrays for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2.
 Encrypted Happ subscription containers (happ://crypto / happ://crypt) are
 not supported because their decryption format has not been implemented.
 
-The VPN screen includes a TCP endpoint diagnostic for TCP-based protocols. It
-resolves the configured server on a physical network and measures TCP connection
-time. Hysteria2 uses UDP, so a TCP probe is explicitly marked as inapplicable;
-a real Xray handshake test is still needed. These diagnostics do not authenticate
-to the proxy or prove that remote Internet traffic traverses the tunnel.
+The VPN screen includes a direct TCP endpoint diagnostic for TCP-based protocols.
+It resolves the configured server on a physical network and measures TCP
+connection time; this does not authenticate to the proxy. For YUNO-only mode,
+the live route diagnostic connects to the local SOCKS5 inbound, sends a CONNECT
+request for www.youtube.com:443 through Xray, and performs a TLS handshake with
+certificate-chain and hostname validation. This verifies an outbound HTTPS/TLS
+connection through the configured Xray route, but does not prove that YouTube
+video playback or every app network stack works end-to-end. Hysteria2 is covered
+by the Xray route test rather than a direct TCP port probe.
 
 ## Build and automated checks
 
