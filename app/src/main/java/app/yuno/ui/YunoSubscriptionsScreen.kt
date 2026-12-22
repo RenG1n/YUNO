@@ -2,6 +2,7 @@
 // Copyright (C) 2026 YUNO contributors
 package app.yuno.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
@@ -12,9 +13,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -61,6 +64,7 @@ fun YunoSubscriptionsScreen(
     var loading by remember { mutableStateOf(false) }
     var errors by remember { mutableStateOf<List<String>>(emptyList()) }
     var refreshVersion by remember { mutableStateOf(0) }
+    var manageSubscriptions by remember { mutableStateOf(false) }
 
     LaunchedEffect(subscriptions, refreshVersion) {
         errors = emptyList()
@@ -119,33 +123,91 @@ fun YunoSubscriptionsScreen(
         }
         if (subscriptions.isEmpty()) {
             item {
-                Column(Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(18.dp)).padding(18.dp)) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(YunoVisual.Surface)
+                        .padding(18.dp)
+                ) {
                     Text("Пока нет подписок", fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(5.dp))
-                    Text("Найди видео и нажми на значок подписки рядом с названием канала.", color = YunoVisual.Muted)
+                    Text("Найди видео и нажми «Подписаться» у нужного канала. Новые ролики появятся здесь.", color = YunoVisual.Muted)
                 }
             }
         } else {
-            item { Text("Твои каналы · ${subscriptions.size}", fontWeight = FontWeight.Bold) }
-            items(subscriptions, key = { it.url }) { channel ->
+            item {
                 Row(
-                    Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(15.dp)).padding(10.dp),
+                    Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    AsyncImage(
-                        model = channel.avatarUrl, contentDescription = channel.name,
-                        modifier = Modifier.size(44.dp).clip(CircleShape), contentScale = ContentScale.Crop
-                    )
-                    Column(Modifier.weight(1f).padding(horizontal = 11.dp)) {
-                        Text(channel.name, fontWeight = FontWeight.SemiBold, maxLines = 1, modifier = Modifier.clickable { onChannelClick(channel) })
-                        Text("Канал YouTube", color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
-                    }
-                    IconButton(onClick = { onUnsubscribe(channel) }) {
-                        Icon(Icons.Filled.PersonRemove, contentDescription = "Отписаться", tint = YunoVisual.Muted)
+                    Text("Каналы", fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                    TextButton(onClick = { manageSubscriptions = !manageSubscriptions }) {
+                        Text(if (manageSubscriptions) "Готово" else "Изменить")
                     }
                 }
             }
-            item { Text("Новые видео", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium) }
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(vertical = 4.dp)
+                ) {
+                    items(subscriptions, key = { "sub-chip:${it.url}" }) { channel ->
+                        Column(
+                            Modifier.width(68.dp).clickable { onChannelClick(channel) },
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AsyncImage(
+                                model = channel.avatarUrl,
+                                contentDescription = channel.name,
+                                modifier = Modifier.size(56.dp).clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                channel.name,
+                                maxLines = 2,
+                                minLines = 2,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = YunoVisual.Text
+                            )
+                        }
+                    }
+                }
+            }
+            if (manageSubscriptions) {
+                items(subscriptions, key = { "manage-sub:${it.url}" }) { channel ->
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AsyncImage(
+                            model = channel.avatarUrl,
+                            contentDescription = channel.name,
+                            modifier = Modifier.size(42.dp).clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(channel.name, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Подписка YUNO", color = YunoVisual.Muted, style = MaterialTheme.typography.labelSmall)
+                        }
+                        IconButton(onClick = { onUnsubscribe(channel) }) {
+                            Icon(Icons.Filled.PersonRemove, contentDescription = "Отписаться", tint = YunoVisual.Muted)
+                        }
+                    }
+                }
+            }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Новые видео", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { refreshVersion++ }, enabled = !loading) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Обновить ленту", tint = YunoVisual.Muted)
+                    }
+                }
+            }
             if (loading) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -163,7 +225,7 @@ fun YunoSubscriptionsScreen(
                             model = video.thumbnailUrl,
                             contentDescription = video.title,
                             modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .clickable { onVideoClick(video) },
                             contentScale = ContentScale.Crop
                         )
