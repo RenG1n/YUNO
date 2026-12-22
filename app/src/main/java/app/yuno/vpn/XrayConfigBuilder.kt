@@ -22,9 +22,12 @@ object XrayConfigBuilder {
             .put("port", 0)
             .put("protocol", "tun")
             .put("settings", JSONObject()
+                // Android's VpnService owns the TUN fd. Give the Xray tun
+                // inbound a deterministic name and never ask Xray to discover
+                // interfaces through net.Interfaces() on Android 11+.
+                .put("name", TUN_INTERFACE_NAME)
                 .put("mtu", MTU)
                 .put("stack", "system")
-                .put("autoOutboundsInterface", physicalInterface)
             )
 
         val outbounds = JSONArray()
@@ -307,6 +310,7 @@ object XrayConfigBuilder {
     }
 
     private const val TUN_TAG = "yuno-tun"
+    private const val TUN_INTERFACE_NAME = "yuno0"
     private const val LOCAL_SOCKS_TAG = "yuno-local-socks"
     private const val LOCAL_SOCKS_HOST = "127.0.0.1"
     const val LOCAL_PROXY_PORT = 10808
