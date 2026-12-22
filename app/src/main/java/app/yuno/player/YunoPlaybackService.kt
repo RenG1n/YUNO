@@ -9,10 +9,16 @@ import android.os.Looper
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.yuno.data.YunoLibraryStore
+import app.yuno.vpn.YunoProxyRouting
+import okhttp3.OkHttpClient
 
 /**
  * Owns playback separately from the Compose screen. MediaSessionService
@@ -42,11 +48,20 @@ class YunoPlaybackService : MediaSessionService() {
         }
     }
 
+    @OptIn(UnstableApi::class)
     override fun onCreate() {
         super.onCreate()
         libraryStore = YunoLibraryStore(applicationContext)
 
-        val player = ExoPlayer.Builder(this)
+        val httpDataSourceFactory = OkHttpDataSource.Factory(
+            OkHttpClient.Builder()
+                .proxySelector(YunoProxyRouting.proxySelector)
+                .build()
+        ).setUserAgent(USER_AGENT)
+        val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
+
+        val player = ExoPlayer.Builder(this, mediaSourceFactory)
             .setHandleAudioBecomingNoisy(true)
             .build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
@@ -99,5 +114,8 @@ class YunoPlaybackService : MediaSessionService() {
     private companion object {
         const val SESSION_ID = "yuno-playback"
         const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
+        const val USER_AGENT =
+            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
+                "Chrome/131.0.0.0 Mobile Safari/537.36"
     }
 }

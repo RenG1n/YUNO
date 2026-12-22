@@ -7,9 +7,15 @@ builds an Android AAR with gomobile in GitHub Actions.
 ## Runtime bridge and Android service
 
 - xraybridge.Start(configJSON, tunFD) starts Xray using the Android-owned TUN file descriptor.
-- xraybridge.Stop() stops the active Xray instance.
+- xraybridge.StartLocalProxy(configJSON) starts Xray without a TUN descriptor for a loopback-only SOCKS inbound.
+- xraybridge.Stop() stops the active process-wide Xray instance.
 - YunoVpnService creates the TUN interface, configures IPv4 and IPv6 default routes,
   and applies Android's per-app allow-list.
+- YunoLocalProxyService binds the local SOCKS inbound to 127.0.0.1:10808. A
+  process-local ProxySelector routes YUNO HTTP requests through it; other Android
+  applications are not included in this route.
+- The Media3 player uses OkHttpDataSource with the same dynamic ProxySelector,
+  so HLS/DASH/progressive playback follows the selected YUNO route as well.
 - Xray outbound sockets are bound to a physical network interface to avoid
   routing Xray's own connections back into the VPN tunnel.
 - Network callbacks track non-VPN physical networks and attempt to restart
@@ -47,13 +53,17 @@ ANDROID_HOME, then run scripts/build-xray-aar.sh.
 
 ## Known limitations and verification
 
-- The 'YUNO only' routing mode is not available yet. Android's standard
-  per-app VPN allow-list cannot include the VPN-owning application itself.
-  A separate local-proxy architecture is needed for this mode.
+- 'YUNO only' uses the local SOCKS route, not Android's system VpnService. The
+  route is implemented for the app process, but still needs physical-device
+  validation across NewPipe, Media3, image loading, DNS behaviour and app
+  lifecycle. A failed local proxy must remain fail-closed; no direct fallback
+  is intended while this mode is active.
 - IPv6 routes are configured, but leak resistance has not been proven on
   physical devices or across all Android OEM implementations.
-- Automatic network recovery is implemented, but Wi-Fi/mobile handover and
-  repeated reconnect behaviour still require physical-device testing.
+- Automatic network recovery for the TUN mode is implemented, but Wi-Fi/mobile
+  handover and repeated reconnect behaviour still require physical-device testing.
+- Local SOCKS mode is mutually exclusive with the system TUN mode because the
+  embedded Go bridge intentionally permits only one Xray instance at a time.
 - The UI deliberately labels a successful Xray start as 'Xray запущен · трафик не проверен'; it is not presented as verified proxy connectivity.
 - A successful Xray start is not equivalent to a successful end-to-end
   Internet connectivity test through the proxy.

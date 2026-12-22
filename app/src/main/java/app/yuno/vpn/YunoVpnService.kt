@@ -20,7 +20,6 @@ import android.os.ParcelFileDescriptor
 import androidx.core.app.NotificationCompat
 import app.yuno.MainActivity
 import org.json.JSONObject
-import java.lang.reflect.InvocationTargetException
 
 /**
  * Owns Android's TUN interface and the lifetime of the embedded Xray runtime.
@@ -82,7 +81,7 @@ class YunoVpnService : VpnService() {
                     // Mark as potentially started before calling into Go so a
                     // partially failed startup is also rolled back in catch.
                     engineStarted = true
-                    XrayRuntime.start(initialConfig, requireNotNull(tun).fd)
+                    YunoXrayRuntime.startTun(initialConfig, requireNotNull(tun).fd)
                     startNetworkMonitoring()
                     updateNotification("Xray запущен · трафик не проверен")
                     publishState(STATE_CONNECTED)
@@ -200,7 +199,7 @@ class YunoVpnService : VpnService() {
             val updatedConfig = withPhysicalInterface(requireNotNull(activeConfig), interfaceName)
             stopEngine()
             engineStarted = true
-            XrayRuntime.start(updatedConfig, requireNotNull(tun).fd)
+            YunoXrayRuntime.startTun(updatedConfig, requireNotNull(tun).fd)
             activeConfig = updatedConfig
             physicalInterfaceName = interfaceName
             publishState(STATE_CONNECTED)
@@ -238,7 +237,7 @@ class YunoVpnService : VpnService() {
 
     private fun stopEngine() {
         if (engineStarted) {
-            runCatching { XrayRuntime.stop() }
+            runCatching { YunoXrayRuntime.stop() }
             engineStarted = false
         }
     }
@@ -318,30 +317,6 @@ class YunoVpnService : VpnService() {
     private fun updateNotification(status: String) {
         getSystemService(NotificationManager::class.java)
             .notify(NOTIFICATION_ID, notification(status))
-    }
-
-    private object XrayRuntime {
-        private const val BINDING_CLASS = "go.xraybridge.Xraybridge"
-
-        fun start(config: String, tunFd: Int) {
-            invoke("start", config, tunFd)
-        }
-
-        fun stop() {
-            invoke("stop")
-        }
-
-        private fun invoke(name: String, vararg args: Any) {
-            val binding = Class.forName(BINDING_CLASS)
-            val method = binding.methods.firstOrNull {
-                it.name == name && it.parameterCount == args.size
-            } ?: error("Xray Android binding method '$name' is missing.")
-            try {
-                method.invoke(null, *args)
-            } catch (error: InvocationTargetException) {
-                throw (error.targetException ?: error)
-            }
-        }
     }
 
     companion object {

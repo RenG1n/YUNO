@@ -61,6 +61,7 @@ import app.yuno.vpn.VpnRoutingMode
 import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoVpnService
+import app.yuno.vpn.YunoLocalProxyService
 import app.yuno.vpn.YunoNetworkCandidate
 import app.yuno.vpn.YunoNetworkSelector
 import androidx.core.content.ContextCompat
@@ -171,9 +172,29 @@ fun YunoVpnScreen(
             error = true
             return
         }
-        if (routingMode == VpnRoutingMode.YUNO_ONLY) {
-            message = "Режим «Только YUNO» пока недоступен: Android не направляет трафик VPN-приложения в его собственный VpnService. Сейчас доступна маршрутизация выбранных сторонних приложений."
+        if (vpnActive || vpnBusy) {
+            message = "Сначала отключи текущий маршрут, затем выбери другой режим."
             error = true
+            return
+        }
+        if (routingMode == VpnRoutingMode.YUNO_ONLY) {
+            try {
+                val localConfig = XrayConfigBuilder.buildLocalProxy(config)
+                val serviceIntent = Intent(context, YunoLocalProxyService::class.java).apply {
+                    action = YunoLocalProxyService.ACTION_START
+                    putExtra(YunoLocalProxyService.EXTRA_CONFIG_JSON, localConfig)
+                    putExtra(
+                        YunoLocalProxyService.EXTRA_LOCAL_PROXY_PORT,
+                        XrayConfigBuilder.LOCAL_PROXY_PORT
+                    )
+                }
+                ContextCompat.startForegroundService(context, serviceIntent)
+                message = "Запрос на запуск локального маршрута YUNO отправлен."
+                error = false
+            } catch (failure: Exception) {
+                message = failure.message ?: "Не удалось подготовить локальный прокси."
+                error = true
+            }
             return
         }
         val packages = selectedPackages.filter { it != context.packageName }
@@ -228,7 +249,17 @@ fun YunoVpnScreen(
     }
 
     fun disconnect() {
-        context.startService(Intent(context, YunoVpnService::class.java).setAction(YunoVpnService.ACTION_STOP))
+        if (routingMode == VpnRoutingMode.YUNO_ONLY) {
+            context.startService(
+                Intent(context, YunoLocalProxyService::class.java)
+                    .setAction(YunoLocalProxyService.ACTION_STOP)
+            )
+        } else {
+            context.startService(
+                Intent(context, YunoVpnService::class.java)
+                    .setAction(YunoVpnService.ACTION_STOP)
+            )
+        }
         message = "Команда отключения отправлена."
         error = false
     }
@@ -424,6 +455,7 @@ fun YunoVpnScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
                         selected = routingMode == VpnRoutingMode.YUNO_ONLY,
+                        enabled = !vpnActive && !vpnBusy && vpnState != YunoVpnService.STATE_ERROR,
                         onClick = {
                             routingMode = VpnRoutingMode.YUNO_ONLY
                             routingStore.setMode(VpnRoutingMode.YUNO_ONLY)
@@ -431,12 +463,13 @@ fun YunoVpnScreen(
                     )
                     Column {
                         Text("Только YUNO")
-                        Text("Через VPN пойдёт только трафик самого клиента.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                        Text("Локальный SOCKS-маршрут для сетевых запросов YUNO. Другие приложения не затрагиваются.", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
                         selected = routingMode == VpnRoutingMode.SELECTED_APPS,
+                        enabled = !vpnActive && !vpnBusy && vpnState != YunoVpnService.STATE_ERROR,
                         onClick = {
                             routingMode = VpnRoutingMode.SELECTED_APPS
                             routingStore.setMode(VpnRoutingMode.SELECTED_APPS)
