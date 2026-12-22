@@ -8,7 +8,7 @@ import android.util.Log
 import app.yuno.vpn.YunoProxyRouting
 import coil.ImageLoader
 import coil.ImageLoaderFactory
-import okhttp3.OkHttpClient
+import app.yuno.vpn.YunoHttpClient
 
 class YunoApplication : Application(), ImageLoaderFactory {
     override fun onCreate() {
@@ -20,11 +20,7 @@ class YunoApplication : Application(), ImageLoaderFactory {
 
     override fun newImageLoader(): ImageLoader =
         ImageLoader.Builder(this)
-            .okHttpClient {
-                OkHttpClient.Builder()
-                    .proxySelector(YunoProxyRouting.proxySelector)
-                    .build()
-            }
+            .okHttpClient { YunoHttpClient.client }
             .build()
 
     private companion object {

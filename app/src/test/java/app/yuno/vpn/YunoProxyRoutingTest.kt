@@ -70,8 +70,7 @@ class YunoProxyRoutingTest {
         val directServer = KeepAliveHttpServer()
         FakeSocks5Server().use { socks ->
             val previousSelector = ProxySelector.getDefault()
-            val client = OkHttpClient.Builder()
-                .proxySelector(YunoProxyRouting.proxySelector)
+            val client = YunoHttpClient.client.newBuilder()
                 .dns { listOf(InetAddress.getByName("127.0.0.1")) }
                 .build()
             val url = "http://cache.example:${directServer.port}/image.jpg"

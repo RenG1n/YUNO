@@ -9,6 +9,7 @@ import java.net.Proxy
 import java.net.ProxySelector
 import java.net.SocketAddress
 import java.net.URI
+import java.util.concurrent.CopyOnWriteArraySet
 
 /**
  * Process-local HTTP proxy routing for YUNO-only mode.
@@ -23,6 +24,8 @@ object YunoProxyRouting {
 
     @Volatile
     private var previousSelector: ProxySelector? = null
+
+    private val routeListeners = CopyOnWriteArraySet<() -> Unit>()
 
     val proxySelector: ProxySelector = object : ProxySelector() {
         override fun select(uri: URI): List<Proxy> {
@@ -53,14 +56,35 @@ object YunoProxyRouting {
 
     fun activateLocalProxy(port: Int) {
         require(port in 1..65535) { "Некорректный локальный SOCKS-порт." }
-        activeProxy = Proxy(
+        val nextProxy = Proxy(
             Proxy.Type.SOCKS,
             InetSocketAddress(LOCAL_HOST, port)
         )
+        if (activeProxy == nextProxy) return
+        activeProxy = nextProxy
+        notifyRouteChanged()
     }
 
     fun deactivateLocalProxy() {
+        if (activeProxy == null) return
         activeProxy = null
+        notifyRouteChanged()
+    }
+
+    fun addRouteListener(listener: () -> Unit) {
+        routeListeners += listener
+    }
+
+    fun removeRouteListener(listener: () -> Unit) {
+        routeListeners -= listener
+    }
+
+    private fun notifyRouteChanged() {
+        // Prevent a pooled direct connection from surviving a route switch.
+        YunoHttpClient.invalidateConnections()
+        routeListeners.forEach { listener ->
+            runCatching { listener() }
+        }
     }
 
     private const val LOCAL_HOST = "127.0.0.1"

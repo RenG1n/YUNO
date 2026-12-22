@@ -18,7 +18,7 @@ import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.yuno.data.YunoLibraryStore
 import app.yuno.vpn.YunoProxyRouting
-import okhttp3.OkHttpClient
+import app.yuno.vpn.YunoHttpClient
 
 /**
  * Owns playback separately from the Compose screen. MediaSessionService
@@ -41,6 +41,10 @@ class YunoPlaybackService : MediaSessionService() {
     }
 
     private val progressHandler = Handler(Looper.getMainLooper())
+    private val routeChangeListener: () -> Unit = {
+        progressHandler.post { restartPlaybackAfterRouteChange() }
+    }
+
     private val saveProgressRunnable = object : Runnable {
         override fun run() {
             savePlaybackProgress()
@@ -54,9 +58,7 @@ class YunoPlaybackService : MediaSessionService() {
         libraryStore = YunoLibraryStore(applicationContext)
 
         val httpDataSourceFactory = OkHttpDataSource.Factory(
-            OkHttpClient.Builder()
-                .proxySelector(YunoProxyRouting.proxySelector)
-                .build()
+            YunoHttpClient.client
         ).setUserAgent(USER_AGENT)
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
@@ -76,6 +78,7 @@ class YunoPlaybackService : MediaSessionService() {
             .setId(SESSION_ID)
             .build()
 
+        YunoProxyRouting.addRouteListener(routeChangeListener)
         progressHandler.postDelayed(saveProgressRunnable, PROGRESS_SAVE_INTERVAL_MS)
     }
 
@@ -90,6 +93,24 @@ class YunoPlaybackService : MediaSessionService() {
         }
     }
 
+    /**
+     * Restart the active item at its saved position after a proxy route switch.
+     * This prevents a cancelled direct OkHttp request from leaving playback in
+     * an error state after YUNO-only mode becomes active (or is disconnected).
+     */
+    private fun restartPlaybackAfterRouteChange() {
+        val player = playbackPlayer ?: return
+        val item = player.currentMediaItem ?: return
+        if (player.mediaItemCount == 0 || player.playbackState == Player.STATE_ENDED) return
+
+        val position = player.currentPosition.coerceAtLeast(0L)
+        val shouldResume = player.playWhenReady
+        savePlaybackProgress()
+        player.setMediaItem(item, position)
+        player.prepare()
+        if (shouldResume) player.play() else player.pause()
+    }
+
     private fun savePlaybackProgress() {
         val player = playbackPlayer ?: return
         val videoId = player.currentMediaItem?.mediaId?.takeIf { it.isNotBlank() } ?: return
@@ -101,6 +122,7 @@ class YunoPlaybackService : MediaSessionService() {
     }
 
     override fun onDestroy() {
+        YunoProxyRouting.removeRouteListener(routeChangeListener)
         progressHandler.removeCallbacks(saveProgressRunnable)
         savePlaybackProgress()
         mediaSession?.release()
