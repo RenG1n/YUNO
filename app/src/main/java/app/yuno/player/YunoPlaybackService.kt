@@ -20,6 +20,11 @@ import app.yuno.data.YunoLibraryStore
 import app.yuno.vpn.YunoProxyRouting
 import app.yuno.vpn.YunoHttpClient
 
+/** Build the same VPN-aware OkHttp-backed data source used by the playback service. */
+@OptIn(UnstableApi::class)
+internal fun createYunoMediaDataSourceFactory(userAgent: String): OkHttpDataSource.Factory =
+    OkHttpDataSource.Factory(YunoHttpClient.client).setUserAgent(userAgent)
+
 /**
  * Owns playback separately from the Compose screen. MediaSessionService
  * publishes the Android media notification and system playback controls.
@@ -57,9 +62,7 @@ class YunoPlaybackService : MediaSessionService() {
         super.onCreate()
         libraryStore = YunoLibraryStore(applicationContext)
 
-        val httpDataSourceFactory = OkHttpDataSource.Factory(
-            YunoHttpClient.client
-        ).setUserAgent(USER_AGENT)
+        val httpDataSourceFactory = createYunoMediaDataSourceFactory(USER_AGENT)
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
         val mediaSourceFactory = DefaultMediaSourceFactory(dataSourceFactory)
 

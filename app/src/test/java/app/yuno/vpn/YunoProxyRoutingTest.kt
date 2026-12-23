@@ -3,6 +3,10 @@
 package app.yuno.vpn
 
 import app.yuno.data.source.YunoNewPipeDownloader
+import app.yuno.player.createYunoMediaDataSourceFactory
+import android.net.Uri
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DataSpec
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -208,6 +212,29 @@ class YunoProxyRoutingTest {
                 YunoNewPipeDownloader().execute(request)
                 assertEquals("extractor.example", socks.requestedHost())
             } finally {
+                YunoProxyRouting.deactivateLocalProxy()
+            }
+        }
+    }
+
+    @OptIn(UnstableApi::class)
+    @Test
+    fun media3DataSourceUsesTheSharedLocalSocksClient() {
+        FakeSocks5Server().use { socks ->
+            YunoProxyRouting.activateLocalProxy(socks.port)
+            val dataSource = createYunoMediaDataSourceFactory("YUNO test").createDataSource()
+            try {
+                val length = dataSource.open(
+                    DataSpec(Uri.parse("http://media.example:8080/stream.mp4"))
+                )
+                assertEquals(2L, length)
+
+                val payload = ByteArray(2)
+                assertEquals(2, dataSource.read(payload, 0, payload.size))
+                assertEquals("ok", String(payload, Charsets.UTF_8))
+                assertEquals("media.example", socks.requestedHost())
+            } finally {
+                dataSource.close()
                 YunoProxyRouting.deactivateLocalProxy()
             }
         }
