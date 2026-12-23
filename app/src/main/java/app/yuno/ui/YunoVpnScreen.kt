@@ -109,6 +109,15 @@ fun YunoVpnScreen(
                 ?.let { runCatching { YunoServerCountry.valueOf(it) }.getOrNull() }
         )
     }
+    var manualNeighborCountry by remember(connectionPreferences) {
+        mutableStateOf(
+            connectionPreferences.getString("manual_neighbor_country", null)
+                ?.let { runCatching { YunoServerCountry.valueOf(it) }.getOrNull() }
+        )
+    }
+    var manualNeighborMode by remember(connectionPreferences) {
+        mutableStateOf(connectionPreferences.getBoolean("manual_neighbor_mode", false))
+    }
     var maxReconnectAttempts by remember(connectionPreferences) {
         mutableStateOf(connectionPreferences.getInt("max_reconnect_attempts", YunoReconnectPolicy.DEFAULT_MAX_ATTEMPTS)
             .coerceIn(YunoReconnectPolicy.MIN_ATTEMPTS, YunoReconnectPolicy.MAX_ATTEMPTS))
@@ -118,6 +127,7 @@ fun YunoVpnScreen(
     }
     var showOriginCountryDialog by remember { mutableStateOf(false) }
     var showPreferredCountryDialog by remember { mutableStateOf(false) }
+    var showManualCountryDialog by remember { mutableStateOf(false) }
     var selectedPackages by remember(routingStore) { mutableStateOf(routingStore.selectedPackages()) }
     val installedApps = remember(context) {
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -227,16 +237,24 @@ fun YunoVpnScreen(
     }
 
     fun connectSelected() {
-        val config = if (autoSelectNeighbor) {
-            YunoNeighboringServerSelector.select(configs, originCountry, preferredNeighborCountry)
-        } else {
-            configs.firstOrNull { it.id == selectedConfigId }
+        val config = when {
+            autoSelectNeighbor ->
+                YunoNeighboringServerSelector.select(configs, originCountry, preferredNeighborCountry)
+            manualNeighborMode ->
+                manualNeighborCountry?.let {
+                    YunoNeighboringServerSelector.selectInCountry(configs, originCountry, it)
+                }
+            else -> configs.firstOrNull { it.id == selectedConfigId }
         }
         if (config == null) {
-            message = if (autoSelectNeighbor) {
-                "Не найден сервер в соседних странах для ${originCountry.displayName}. Импортируй подходящий профиль или выбери сервер вручную."
-            } else {
-                "Сначала выбери сохранённый сервер."
+            message = when {
+                autoSelectNeighbor ->
+                    "Не найден сервер в соседних странах для ${originCountry.displayName}. Импортируй подходящий профиль или выбери сервер вручную."
+                manualNeighborMode && manualNeighborCountry == null ->
+                    "Сначала выбери соседнюю страну."
+                manualNeighborMode ->
+                    "Не найден сохранённый сервер в стране ${manualNeighborCountry?.displayName}. Импортируй подходящий профиль."
+                else -> "Сначала выбери сохранённый сервер."
             }
             error = true
             return
@@ -568,29 +586,35 @@ fun YunoVpnScreen(
                     Text("Страна пользователя: ${originCountry.displayName}", modifier = Modifier.weight(1f))
                     TextButton(onClick = { showOriginCountryDialog = true }) { Text("Изменить") }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Приоритетная соседняя страна: ${preferredNeighborCountry?.displayName ?: "Автоматически"}",
-                        modifier = Modifier.weight(1f)
-                    )
-                    TextButton(
-                        onClick = { showPreferredCountryDialog = true },
-                        enabled = !vpnActive && !vpnBusy
-                    ) { Text("Изменить") }
+                if (autoSelectNeighbor) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            "Приоритетная соседняя страна: ${preferredNeighborCountry?.displayName ?: "Автоматически"}",
+                            modifier = Modifier.weight(1f)
+                        )
+                        TextButton(
+                            onClick = { showPreferredCountryDialog = true },
+                            enabled = !vpnActive && !vpnBusy
+                        ) { Text("Изменить") }
+                    }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
-                        selected = !autoSelectNeighbor,
+                        selected = !autoSelectNeighbor && !manualNeighborMode,
                         enabled = !vpnActive && !vpnBusy,
                         onClick = {
                             autoSelectNeighbor = false
-                            connectionPreferences.edit().putBoolean("auto_select_neighbor", false).apply()
+                            manualNeighborMode = false
+                            connectionPreferences.edit()
+                                .putBoolean("auto_select_neighbor", false)
+                                .putBoolean("manual_neighbor_mode", false)
+                                .apply()
                         }
                     )
                     Column {
-                        Text("Вручную")
+                        Text("Вручную · конкретный сервер")
                         Text(
-                            "Использовать сервер, который выбран в списке сохранённых профилей.",
+                            "Использовать профиль, который выбран в списке серверов.",
                             color = YunoVisual.Muted,
                             style = MaterialTheme.typography.bodySmall
                         )
@@ -598,11 +622,41 @@ fun YunoVpnScreen(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
+                        selected = manualNeighborMode,
+                        enabled = !vpnActive && !vpnBusy,
+                        onClick = {
+                            autoSelectNeighbor = false
+                            manualNeighborMode = true
+                            connectionPreferences.edit()
+                                .putBoolean("auto_select_neighbor", false)
+                                .putBoolean("manual_neighbor_mode", true)
+                                .apply()
+                        }
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text("Вручную · соседняя страна")
+                        Text(
+                            "Самостоятельно выбрать страну, а YUNO возьмёт профиль из неё.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                    TextButton(
+                        onClick = { showManualCountryDialog = true },
+                        enabled = manualNeighborMode && !vpnActive && !vpnBusy
+                    ) { Text(manualNeighborCountry?.displayName ?: "Выбрать") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
                         selected = autoSelectNeighbor,
                         enabled = !vpnActive && !vpnBusy,
                         onClick = {
                             autoSelectNeighbor = true
-                            connectionPreferences.edit().putBoolean("auto_select_neighbor", true).apply()
+                            manualNeighborMode = false
+                            connectionPreferences.edit()
+                                .putBoolean("auto_select_neighbor", true)
+                                .putBoolean("manual_neighbor_mode", false)
+                                .apply()
                         }
                     )
                     Column {
@@ -650,16 +704,24 @@ fun YunoVpnScreen(
                     steps = YunoReconnectPolicy.MAX_ATTEMPTS - YunoReconnectPolicy.MIN_ATTEMPTS - 1,
                     enabled = autoReconnect
                 )
-                val neighborCandidates = YunoNeighboringServerSelector.candidates(configs, originCountry, preferredNeighborCountry)
-                Text(
-                    if (neighborCandidates.isEmpty()) {
-                        "Профилей из соседних стран не найдено."
-                    } else {
-                        "Найдено профилей: ${neighborCandidates.size}. Кандидат первым по приоритету: ${neighborCandidates.first().name}."
-                    },
-                    color = YunoVisual.Muted,
-                    style = MaterialTheme.typography.labelSmall
-                )
+                val neighborCandidates = when {
+                    autoSelectNeighbor ->
+                        YunoNeighboringServerSelector.candidates(configs, originCountry, preferredNeighborCountry)
+                    manualNeighborMode && manualNeighborCountry != null ->
+                        YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, manualNeighborCountry!!)
+                    else -> emptyList()
+                }
+                if (autoSelectNeighbor || manualNeighborMode) {
+                    Text(
+                        if (neighborCandidates.isEmpty()) {
+                            "Профилей в выбранных соседних странах не найдено."
+                        } else {
+                            "Найдено профилей: ${neighborCandidates.size}. Первый кандидат: ${neighborCandidates.first().name}."
+                        },
+                        color = YunoVisual.Muted,
+                        style = MaterialTheme.typography.labelSmall
+                    )
+                }
             }
         }
         item {
@@ -792,6 +854,37 @@ fun YunoVpnScreen(
             },
             confirmButton = {
                 TextButton(onClick = { showOriginCountryDialog = false }) { Text("Закрыть") }
+            }
+        )
+    }
+
+    if (showManualCountryDialog) {
+        val availableCountries = YunoNeighboringServerSelector.availableNeighborCountries(originCountry)
+        AlertDialog(
+            onDismissRequest = { showManualCountryDialog = false },
+            title = { Text("Выбрать соседнюю страну") },
+            text = {
+                Column {
+                    availableCountries.forEach { country ->
+                        TextButton(
+                            onClick = {
+                                manualNeighborCountry = country
+                                connectionPreferences.edit().putString("manual_neighbor_country", country.name).apply()
+                                showManualCountryDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                country.displayName,
+                                color = if (manualNeighborCountry == country) YunoVisual.Accent
+                                    else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showManualCountryDialog = false }) { Text("Закрыть") }
             }
         )
     }

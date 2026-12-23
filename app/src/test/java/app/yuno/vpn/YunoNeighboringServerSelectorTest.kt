@@ -37,6 +37,36 @@ class YunoNeighboringServerSelectorTest {
             ))
     }
 
+    @Test fun manualCountrySelectionReturnsOnlyThatNeighborCountry() {
+        val poland = profile("Poland", "edge.example.pl")
+        val netherlands = profile("Netherlands", "edge.example.nl")
+        val france = profile("France", "edge.example.fr")
+        assertEquals(
+            listOf(france),
+            YunoNeighboringServerSelector.candidatesInCountry(
+                listOf(poland, netherlands, france),
+                YunoServerCountry.GERMANY,
+                YunoServerCountry.FRANCE
+            )
+        )
+        assertEquals(
+            france,
+            YunoNeighboringServerSelector.selectInCountry(
+                listOf(poland, netherlands, france),
+                YunoServerCountry.GERMANY,
+                YunoServerCountry.FRANCE
+            )
+        )
+        assertEquals(
+            emptyList<ProxyConfig>(),
+            YunoNeighboringServerSelector.candidatesInCountry(
+                listOf(profile("Russia", "node.example.ru")),
+                YunoServerCountry.GERMANY,
+                YunoServerCountry.POLAND
+            )
+        )
+    }
+
     @Test fun preferredNeighborCountryMovesItsProfilesToTheFront() {
         val poland = profile("Poland", "edge.example.pl")
         val netherlands = profile("Netherlands", "edge.example.nl")

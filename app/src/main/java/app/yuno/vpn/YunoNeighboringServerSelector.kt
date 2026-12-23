@@ -80,6 +80,23 @@ internal object YunoNeighboringServerSelector {
     fun availableNeighborCountries(originCountry: YunoServerCountry): List<YunoServerCountry> =
         priority.filter { it in neighbors[originCountry].orEmpty() }
 
+    /** Profiles matching one explicitly selected neighboring country. */
+    fun candidatesInCountry(
+        configs: List<ProxyConfig>,
+        originCountry: YunoServerCountry,
+        country: YunoServerCountry
+    ): List<ProxyConfig> {
+        if (country !in neighbors[originCountry].orEmpty()) return emptyList()
+        return configs.filter { countryOf(it) == country }
+            .sortedBy { it.name.lowercase() }
+    }
+
+    fun selectInCountry(
+        configs: List<ProxyConfig>,
+        originCountry: YunoServerCountry,
+        country: YunoServerCountry
+    ): ProxyConfig? = candidatesInCountry(configs, originCountry, country).firstOrNull()
+
     /** Only profiles in countries adjacent to the user's selected home country. */
     fun candidates(
         configs: List<ProxyConfig>,
