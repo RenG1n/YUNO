@@ -165,7 +165,7 @@ fun YunoShortsScreen(
                         when (val result = YunoVideoSource.resolveStream(requestedVideo.id)) {
                             is VideoSourceResult.Success -> {
                                 val streamUrl = result.value.streamUrl
-                                if (streamUrl.isBlank()) {
+                                if (streamUrl.isNullOrBlank()) {
                                     clipError = "Для этого Shorts не удалось получить видеопоток."
                                     clipLoading = false
                                 } else {
