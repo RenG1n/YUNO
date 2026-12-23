@@ -110,8 +110,16 @@ class YunoVpnService : VpnService() {
                     YunoXrayRuntime.startTun(config, requireNotNull(tun).fd)
                     startNetworkMonitoring()
                     startXrayHealthCheck()
-                    updateNotification("Xray запущен · трафик не проверен")
-                    publishState(STATE_CONNECTED)
+                    if (isUnderlyingNetworkValidated(underlying)) {
+                        updateNotification("Xray запущен · трафик не проверен")
+                        publishState(STATE_CONNECTED)
+                    } else {
+                        updateNotification("Ожидание проверки физической сети…")
+                        publishState(
+                            STATE_RECONNECTING,
+                            "Сеть обнаружена, Android ещё не подтвердил доступ в интернет."
+                        )
+                    }
                 } catch (failure: Exception) {
                     stopXrayHealthCheck()
                     stopNetworkMonitoring()
@@ -203,11 +211,23 @@ class YunoVpnService : VpnService() {
             return
         }
         setUnderlyingNetworks(arrayOf(underlying))
+        if (!isUnderlyingNetworkValidated(underlying)) {
+            publishState(
+                STATE_RECONNECTING,
+                "Физическая сеть доступна, ожидается подтверждение доступа в интернет."
+            )
+            updateNotification("Ожидание проверки сети…")
+            return
+        }
         if (engineStarted) {
             publishState(STATE_CONNECTED)
             updateNotification("Xray запущен · трафик не проверен")
         }
     }
+
+    private fun isUnderlyingNetworkValidated(network: Network): Boolean =
+        connectivity.getNetworkCapabilities(network)
+            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 
     private fun stopEngine() {
         if (engineStarted) {
