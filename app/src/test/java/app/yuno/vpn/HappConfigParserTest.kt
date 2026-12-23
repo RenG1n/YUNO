@@ -61,6 +61,58 @@ class HappConfigParserTest {
     }
 
     @Test
+    fun importsWireGuardXrayJsonOutboundAndKeepsPeerSettings() {
+        val input = """
+            {
+              "outbounds": [{
+                "tag": "wg-primary",
+                "protocol": "wireguard",
+                "settings": {
+                  "secretKey": "client-private-key",
+                  "address": ["10.0.0.2/32"],
+                  "peers": [{
+                    "endpoint": "wg.example.net:51820",
+                    "publicKey": "server-public-key",
+                    "preSharedKey": "peer-secret",
+                    "allowedIPs": ["0.0.0.0/0", "::/0"],
+                    "keepAlive": 25
+                  }]
+                }
+              }]
+            }
+        """.trimIndent()
+
+        val result = HappConfigParser.parse(input)
+        assertTrue(result is ConfigImportResult.Success)
+        val config = (result as ConfigImportResult.Success).configs.single()
+        assertEquals(ProxyProtocol.WIREGUARD, config.protocol)
+        assertEquals("wg.example.net", config.server)
+        assertEquals(51820, config.port)
+        assertTrue(config.rawConfig.contains("client-private-key"))
+        assertTrue(config.rawConfig.contains("peer-secret"))
+    }
+
+    @Test
+    fun rejectsWireGuardJsonWithoutAValidPeerEndpoint() {
+        val input = """
+            {
+              "protocol": "wireguard",
+              "settings": {
+                "secretKey": "client-private-key",
+                "peers": [{
+                  "endpoint": "wg.example.net",
+                  "publicKey": "server-public-key"
+                }]
+              }
+            }
+        """.trimIndent()
+
+        val result = HappConfigParser.parse(input)
+        assertTrue(result is ConfigImportResult.Failure)
+        assertTrue((result as ConfigImportResult.Failure).message.contains("endpoint"))
+    }
+
+    @Test
     fun rejectsEncryptedHappSubscriptionWithExplicitExplanation() {
         val result = HappConfigParser.parse("happ://crypto?payload=opaque")
         assertTrue(result is ConfigImportResult.Failure)

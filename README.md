@@ -34,8 +34,9 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Vertical Shorts feed using NewPipe's short-form metadata rather than duration alone
 - [x] Shorts playback on the shared MediaSession player and the same VPN-aware OkHttp route as regular video playback
 - [x] Shared dark/glass-inspired visual system
-- [x] Public proxy URI parsing for VLESS, VMess, Shadowsocks, SOCKS5, Trojan, Hysteria2/Hy2 and WireGuard
-- [x] Xray JSON outbound and outbound-array import for supported proxy protocols
+- [x] Public proxy URI parsing for VLESS, VMess, Shadowsocks, SOCKS5, Trojan and Hysteria2/Hy2
+- [x] WireGuard import from Xray JSON outbound profiles (generic `wireguard://` share links are not supported)
+- [x] Xray JSON outbound and outbound-array import for VLESS, VMess, Shadowsocks, SOCKS5, Trojan, Hysteria2/Hy2 and WireGuard
 - [x] HTTPS subscription import and clipboard-paste workflow
 - [x] AES-GCM encrypted local proxy-profile storage using Android Keystore
 - [x] Android VpnService with a TUN interface and Xray Go engine

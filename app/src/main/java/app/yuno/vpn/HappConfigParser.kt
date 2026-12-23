@@ -9,7 +9,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.nio.charset.StandardCharsets
 
-enum class ProxyProtocol { VLESS, VMESS, SHADOWSOCKS, SOCKS5, TROJAN, HYSTERIA2 }
+enum class ProxyProtocol { VLESS, VMESS, SHADOWSOCKS, SOCKS5, TROJAN, HYSTERIA2, WIREGUARD }
 
 data class ProxyConfig(
     val id: String,
@@ -112,9 +112,11 @@ object HappConfigParser {
             "socks" -> ProxyProtocol.SOCKS5
             "trojan" -> ProxyProtocol.TROJAN
             "hysteria", "hysteria2", "hy2" -> ProxyProtocol.HYSTERIA2
+            "wireguard" -> ProxyProtocol.WIREGUARD
             else -> error("Неподдерживаемый JSON outbound.")
         }
-        val settings = outbound.optJSONObject("settings") ?: error("В outbound отсутствует settings.")
+        val settings = outbound.optJSONObject("settings")
+            ?: error("В outbound отсутствует settings.")
         val endpoint: JSONObject
         val user: JSONObject?
         when (protocol) {
@@ -124,17 +126,41 @@ object HappConfigParser {
                 user = endpoint.optJSONArray("users")?.optJSONObject(0)
                     ?: error("В outbound отсутствует пользователь.")
             }
+            ProxyProtocol.WIREGUARD -> {
+                require(settings.optString("secretKey").isNotBlank()) {
+                    "В WireGuard outbound отсутствует secretKey."
+                }
+                val peers = settings.optJSONArray("peers")
+                    ?: error("В WireGuard outbound отсутствует peers.")
+                require(peers.length() > 0) { "В WireGuard outbound нет ни одного peer." }
+                for (index in 0 until peers.length()) {
+                    val peer = peers.optJSONObject(index)
+                        ?: error("Некорректный WireGuard peer.")
+                    parseWireGuardEndpoint(peer.optString("endpoint"))
+                    require(peer.optString("publicKey").isNotBlank()) {
+                        "В WireGuard peer отсутствует publicKey."
+                    }
+                }
+                endpoint = peers.getJSONObject(0)
+                user = null
+            }
             else -> {
                 endpoint = settings.optJSONArray("servers")?.optJSONObject(0)
                     ?: settings
                 user = endpoint.optJSONArray("users")?.optJSONObject(0)
             }
         }
-        val server = endpoint.optString("address").ifBlank {
-            endpoint.optString("server")
-        }.takeIf { it.isNotBlank() } ?: error("В JSON не указан адрес сервера.")
-        val port = endpoint.optInt("port", -1).takeIf { it in 1..65535 }
-            ?: error("В JSON указан некорректный порт.")
+        val (server, port) = if (protocol == ProxyProtocol.WIREGUARD) {
+            parseWireGuardEndpoint(endpoint.optString("endpoint"))
+        } else {
+            val address = endpoint.optString("address").ifBlank {
+                endpoint.optString("server")
+            }.takeIf { it.isNotBlank() } ?: error("В JSON не указан адрес сервера.")
+            val endpointPort = endpoint.optInt("port", -1).takeIf { it in 1..65535 }
+                ?: error("В JSON указан некорректный порт сервера.")
+            address to endpointPort
+        }
+
         val parameters = linkedMapOf<String, String>()
         fun add(key: String, value: String?) {
             if (!value.isNullOrBlank()) parameters[key] = value
@@ -225,6 +251,36 @@ object HappConfigParser {
             parameters = parameters,
             rawConfig = outbound.toString()
         )
+    }
+
+    private fun parseWireGuardEndpoint(value: String): Pair<String, Int> {
+        val endpoint = value.trim()
+        require(endpoint.isNotBlank() && endpoint.none(Char::isWhitespace)) {
+            "В WireGuard peer некорректный endpoint."
+        }
+
+        val host: String
+        val portText: String
+        if (endpoint.startsWith("[")) {
+            val closingBracket = endpoint.indexOf(']')
+            require(closingBracket > 1 && endpoint.getOrNull(closingBracket + 1) == ':') {
+                "IPv6 endpoint WireGuard должен быть записан как [адрес]:порт."
+            }
+            host = endpoint.substring(1, closingBracket)
+            portText = endpoint.substring(closingBracket + 2)
+        } else {
+            val separator = endpoint.lastIndexOf(':')
+            require(separator > 0 && endpoint.indexOf(':') == separator) {
+                "WireGuard endpoint должен содержать адрес и порт; IPv6 записывай в квадратных скобках."
+            }
+            host = endpoint.substring(0, separator)
+            portText = endpoint.substring(separator + 1)
+        }
+
+        require(host.isNotBlank()) { "В WireGuard peer не указан адрес endpoint." }
+        val port = portText.toIntOrNull()?.takeIf { it in 1..65535 }
+            ?: error("В WireGuard peer указан некорректный порт endpoint.")
+        return host to port
     }
 
     private fun jsonStringList(array: JSONArray?): String? {

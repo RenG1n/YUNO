@@ -331,6 +331,53 @@ class XrayConfigBuilderTest {
         assertTrue(failure is IllegalArgumentException)
     }
 
+    @Test
+    fun preservesWireGuardJsonOutboundAndForcesUserspaceStack() {
+        val raw = JSONObject()
+            .put("protocol", "wireguard")
+            .put("settings", JSONObject()
+                .put("secretKey", "client-private-key")
+                .put("address", org.json.JSONArray().put("10.0.0.2/32"))
+                .put("peers", org.json.JSONArray().put(
+                    JSONObject()
+                        .put("endpoint", "wg.example.net:51820")
+                        .put("publicKey", "server-public-key")
+                        .put("allowedIPs", org.json.JSONArray().put("0.0.0.0/0"))
+                )))
+            .toString()
+
+        val config = config(raw = raw, protocol = ProxyProtocol.WIREGUARD, username = null)
+        val root = JSONObject(XrayConfigBuilder.build(config))
+        val outbound = root.getJSONArray("outbounds").getJSONObject(0)
+        val settings = outbound.getJSONObject("settings")
+
+        assertEquals("wireguard", outbound.getString("protocol"))
+        assertEquals("client-private-key", settings.getString("secretKey"))
+        assertEquals("wg.example.net:51820",
+            settings.getJSONArray("peers").getJSONObject(0).getString("endpoint"))
+        assertTrue(settings.getBoolean("noKernelTun"))
+    }
+
+    @Test
+    fun rejectsWireGuardJsonWithoutSecretKey() {
+        val raw = JSONObject()
+            .put("protocol", "wireguard")
+            .put("settings", JSONObject().put("peers", org.json.JSONArray().put(
+                JSONObject()
+                    .put("endpoint", "wg.example.net:51820")
+                    .put("publicKey", "server-public-key")
+            )))
+            .toString()
+
+        val failure = runCatching {
+            XrayConfigBuilder.build(
+                config(raw = raw, protocol = ProxyProtocol.WIREGUARD, username = null)
+            )
+        }.exceptionOrNull()
+        assertTrue(failure is IllegalArgumentException)
+        assertTrue(failure?.message.orEmpty().contains("secretKey"))
+    }
+
     private fun config(
         raw: String,
         protocol: ProxyProtocol = ProxyProtocol.VLESS,

@@ -110,13 +110,16 @@ object XrayConfigBuilder {
                 val rawProtocol = parsed.optString("protocol").lowercase()
                 val protocolMatches = when (config.protocol) {
                     ProxyProtocol.HYSTERIA2 -> rawProtocol in setOf("hysteria", "hysteria2", "hy2")
+                    ProxyProtocol.WIREGUARD -> rawProtocol == "wireguard"
                     else -> rawProtocol == protocolName(config.protocol)
                 }
                 require(protocolMatches) { "JSON outbound не соответствует выбранному протоколу." }
-                require(parsed.optJSONObject("settings") != null) {
-                    "В JSON outbound отсутствует settings."
-                }
+                val settings = parsed.optJSONObject("settings")
+                    ?: error("В JSON outbound отсутствует settings.")
                 validateImportedStreamSettings(parsed.optJSONObject("streamSettings"))
+                if (config.protocol == ProxyProtocol.WIREGUARD) {
+                    validateWireGuardSettings(settings)
+                }
                 return parsed.put("tag", PROXY_TAG)
             }
         }
@@ -149,6 +152,28 @@ object XrayConfigBuilder {
         }
     }
 
+    private fun validateWireGuardSettings(settings: JSONObject) {
+        require(settings.optString("secretKey").isNotBlank()) {
+            "В WireGuard outbound отсутствует secretKey."
+        }
+        val peers = settings.optJSONArray("peers")
+            ?: error("В WireGuard outbound отсутствует peers.")
+        require(peers.length() > 0) { "В WireGuard outbound нет ни одного peer." }
+        for (index in 0 until peers.length()) {
+            val peer = peers.optJSONObject(index)
+                ?: error("Некорректный WireGuard peer.")
+            require(peer.optString("endpoint").isNotBlank()) {
+                "В WireGuard peer отсутствует endpoint."
+            }
+            require(peer.optString("publicKey").isNotBlank()) {
+                "В WireGuard peer отсутствует publicKey."
+            }
+        }
+        // Android's VpnService already owns the app's TUN descriptor. Keep
+        // WireGuard on Xray's userspace stack instead of creating a nested OS TUN.
+        settings.put("noKernelTun", true)
+    }
+
     private fun protocolName(protocol: ProxyProtocol): String = when (protocol) {
         ProxyProtocol.VLESS -> "vless"
         ProxyProtocol.VMESS -> "vmess"
@@ -156,6 +181,7 @@ object XrayConfigBuilder {
         ProxyProtocol.SOCKS5 -> "socks"
         ProxyProtocol.TROJAN -> "trojan"
         ProxyProtocol.HYSTERIA2 -> "hysteria"
+        ProxyProtocol.WIREGUARD -> "wireguard"
     }
 
     private fun protocolSettings(config: ProxyConfig): JSONObject = when (config.protocol) {
@@ -225,11 +251,15 @@ object XrayConfigBuilder {
                 .put("port", config.port)
                 .put("password", password)
         }
+        ProxyProtocol.WIREGUARD -> error(
+            "WireGuard импортируется как Xray JSON outbound; универсальные wireguard:// ссылки не поддерживаются."
+        )
     }
 
     private fun streamSettings(config: ProxyConfig): JSONObject? {
         if (config.protocol == ProxyProtocol.SHADOWSOCKS ||
-            config.protocol == ProxyProtocol.SOCKS5) return null
+            config.protocol == ProxyProtocol.SOCKS5 ||
+            config.protocol == ProxyProtocol.WIREGUARD) return null
 
         if (config.parameters["insecure"] == "1" ||
             config.parameters["insecure"].equals("true", ignoreCase = true)
