@@ -166,11 +166,11 @@ object ProxyDiagnostics {
                         destinationPort == 443
                     ) "/generate_204" else "/"
                     val writer = OutputStreamWriter(secureSocket.outputStream, Charsets.US_ASCII)
-                    writer.write("GET $requestPath HTTP/1.1\\r\\n")
-                    writer.write("Host: $destinationHost\\r\\n")
-                    writer.write("User-Agent: YUNO-Diagnostics/1.0\\r\\n")
-                    writer.write("Accept: */*\\r\\n")
-                    writer.write("Connection: close\\r\\n\\r\\n")
+                    writer.write("GET $requestPath HTTP/1.1\r\n")
+                    writer.write("Host: $destinationHost\r\n")
+                    writer.write("User-Agent: YUNO-Diagnostics/1.0\r\n")
+                    writer.write("Accept: */*\r\n")
+                    writer.write("Connection: close\r\n\r\n")
                     writer.flush()
 
                     val statusLine = BufferedReader(
