@@ -37,6 +37,34 @@ class YunoNeighboringServerSelectorTest {
             ))
     }
 
+    @Test fun preferredNeighborCountryMovesItsProfilesToTheFront() {
+        val poland = profile("Poland", "edge.example.pl")
+        val netherlands = profile("Netherlands", "edge.example.nl")
+        val france = profile("France", "edge.example.fr")
+        assertEquals(
+            listOf(france, netherlands, poland),
+            YunoNeighboringServerSelector.candidates(
+                listOf(poland, netherlands, france),
+                YunoServerCountry.GERMANY,
+                YunoServerCountry.FRANCE
+            )
+        )
+        assertEquals(
+            listOf(
+                YunoServerCountry.NETHERLANDS,
+                YunoServerCountry.BELGIUM,
+                YunoServerCountry.LUXEMBOURG,
+                YunoServerCountry.FRANCE,
+                YunoServerCountry.SWITZERLAND,
+                YunoServerCountry.AUSTRIA,
+                YunoServerCountry.CZECHIA,
+                YunoServerCountry.POLAND,
+                YunoServerCountry.DENMARK
+            ),
+            YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.GERMANY)
+        )
+    }
+
     @Test fun excludesRussiaAndUnknownProfiles() {
         val russia = profile("Russia", "server.example.ru")
         val unknown = profile("Unknown", "203.0.113.8")

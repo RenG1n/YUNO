@@ -32,6 +32,7 @@ class YunoLocalProxyService : Service() {
     private var networkCallbackRegistered = false
     private var lastNetwork: Network? = null
     private var reconnectRetryAttempt = 0
+    private var reconnectAttemptsExhausted = false
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
     private val reconnectRetry = object : Runnable {
@@ -97,10 +98,22 @@ class YunoLocalProxyService : Service() {
 
     private fun scheduleReconnectRetry() {
         handler.removeCallbacks(reconnectRetry)
-        if (!automaticReconnectEnabled()) return
-        val exponent = reconnectRetryAttempt.coerceAtMost(4)
-        val delay = (5_000L shl exponent).coerceAtMost(MAX_RECONNECT_RETRY_MS)
-        reconnectRetryAttempt = (reconnectRetryAttempt + 1).coerceAtMost(5)
+        if (!automaticReconnectEnabled() || reconnectAttemptsExhausted) return
+
+        val configuredAttempts = getSharedPreferences("yuno_connection_preferences", MODE_PRIVATE)
+            .getInt("max_reconnect_attempts", YunoReconnectPolicy.DEFAULT_MAX_ATTEMPTS)
+        val maximumAttempts = YunoReconnectPolicy.maxAttempts(configuredAttempts)
+        if (!YunoReconnectPolicy.canRetry(reconnectRetryAttempt, maximumAttempts)) {
+            reconnectAttemptsExhausted = true
+            stopEngine(force = true)
+            val reason = "Не удалось восстановить соединение после $maximumAttempts попыток. Нажми «Подключить», чтобы попробовать снова."
+            publishState(YunoVpnService.STATE_ERROR, reason)
+            updateNotification("Не удалось восстановить соединение")
+            return
+        }
+
+        val delay = YunoReconnectPolicy.retryDelayMillis(reconnectRetryAttempt)
+        reconnectRetryAttempt += 1
         handler.postDelayed(reconnectRetry, delay)
     }
 
@@ -150,6 +163,7 @@ class YunoLocalProxyService : Service() {
                 updateNotification("Локальный маршрут уже активен · трафик не проверен")
                 return
             }
+            reconnectAttemptsExhausted = false
             check(!config.isNullOrBlank()) {
                 "Не передана конфигурация локального прокси."
             }
@@ -196,6 +210,7 @@ class YunoLocalProxyService : Service() {
     private fun stopProxy() {
         handler.removeCallbacks(reconnectRetry)
         reconnectRetryAttempt = 0
+        reconnectAttemptsExhausted = false
         stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
@@ -250,6 +265,7 @@ class YunoLocalProxyService : Service() {
      */
     private fun refreshDefaultNetwork() {
         val config = activeConfig ?: return
+        if (reconnectAttemptsExhausted) return
         val current = connectivity.activeNetwork
         val networkChanged = current != lastNetwork
         lastNetwork = current
@@ -299,6 +315,7 @@ class YunoLocalProxyService : Service() {
         // Restart Media3 only after the SOCKS listener is actually ready.
         YunoProxyRouting.refreshActiveRoute()
         reconnectRetryAttempt = 0
+        reconnectAttemptsExhausted = false
         startXrayHealthCheck()
     }
 

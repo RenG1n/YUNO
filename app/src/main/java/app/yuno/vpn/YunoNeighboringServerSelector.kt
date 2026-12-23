@@ -76,16 +76,28 @@ internal object YunoNeighboringServerSelector {
         }
     }
 
+    /** Sorted list of supported neighboring countries for the selected origin. */
+    fun availableNeighborCountries(originCountry: YunoServerCountry): List<YunoServerCountry> =
+        priority.filter { it in neighbors[originCountry].orEmpty() }
+
     /** Only profiles in countries adjacent to the user's selected home country. */
     fun candidates(
         configs: List<ProxyConfig>,
-        originCountry: YunoServerCountry
+        originCountry: YunoServerCountry,
+        preferredCountry: YunoServerCountry? = null
     ): List<ProxyConfig> {
         val allowed = neighbors[originCountry].orEmpty()
         return configs.filter { countryOf(it) in allowed }
-            .sortedWith(compareBy<ProxyConfig> { priority.indexOf(countryOf(it)) }.thenBy { it.name.lowercase() })
+            .sortedWith(
+                compareBy<ProxyConfig> { if (countryOf(it) == preferredCountry) 0 else 1 }
+                    .thenBy { priority.indexOf(countryOf(it)) }
+                    .thenBy { it.name.lowercase() }
+            )
     }
 
-    fun select(configs: List<ProxyConfig>, originCountry: YunoServerCountry): ProxyConfig? =
-        candidates(configs, originCountry).firstOrNull()
+    fun select(
+        configs: List<ProxyConfig>,
+        originCountry: YunoServerCountry,
+        preferredCountry: YunoServerCountry? = null
+    ): ProxyConfig? = candidates(configs, originCountry, preferredCountry).firstOrNull()
 }
