@@ -180,7 +180,9 @@ fun YunoShortsScreen(
                                         )
                                         .build()
                                     player.repeatMode = Player.REPEAT_MODE_OFF
-                                    player.volume = if (muted) 0f else 1f
+                                    if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
+                                        player.volume = if (muted) 0f else 1f
+                                    }
                                     player.setMediaItem(item)
                                     player.prepare()
                                     player.play()
@@ -200,7 +202,11 @@ fun YunoShortsScreen(
                 }
 
                 LaunchedEffect(mediaPlayer, muted) {
-                    mediaPlayer?.volume = if (muted) 0f else 1f
+                    mediaPlayer?.let { player ->
+                        if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
+                            player.volume = if (muted) 0f else 1f
+                        }
+                    }
                 }
 
                 DisposableEffect(mediaPlayer, activeVideo?.id) {
@@ -401,8 +407,9 @@ fun YunoShortsScreen(
                         ) {
                             IconButton(
                                 onClick = {
-                                    if (mediaPlayer?.isPlaying == true) mediaPlayer.pause()
-                                    else mediaPlayer?.play()
+                                    mediaPlayer?.let { player ->
+                                        if (player.isPlaying) player.pause() else player.play()
+                                    }
                                 },
                                 modifier = Modifier.background(Color(0x66000000), CircleShape),
                                 enabled = active && mediaPlayer != null
@@ -416,7 +423,8 @@ fun YunoShortsScreen(
                             IconButton(
                                 onClick = { muted = !muted },
                                 modifier = Modifier.background(Color(0x66000000), CircleShape),
-                                enabled = active && mediaPlayer != null
+                                enabled = active &&
+                                    mediaPlayer?.isCommandAvailable(Player.COMMAND_SET_VOLUME) == true
                             ) {
                                 Icon(
                                     if (muted) Icons.Filled.VolumeOff else Icons.Filled.VolumeUp,
