@@ -58,6 +58,7 @@ import app.yuno.vpn.HappConfigParser
 import app.yuno.vpn.ProxyConfig
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.ProxyDiagnostics
+import app.yuno.vpn.isUdpTransportProtocol
 import app.yuno.vpn.VpnRoutingMode
 import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.XrayConfigBuilder
@@ -433,10 +434,11 @@ fun YunoVpnScreen(
                             } else {
                                 scope.launch {
                                     diagnosticBusy = true
-                                    diagnosticMessage = if (vpnActive) {
-                                        "Проверяю HTTPS/TLS через Xray до YouTube…"
-                                    } else {
-                                        "Проверяю доступность TCP-порта…"
+                                    diagnosticMessage = when {
+                                        vpnActive -> "Проверяю HTTPS/TLS через Xray до YouTube…"
+                                        isUdpTransportProtocol(selected.protocol) ->
+                                            "Профиль использует UDP; проверка TCP-порта пропускается…"
+                                        else -> "Проверяю доступность TCP-порта…"
                                     }
                                     try {
                                         val result = if (vpnActive && routingMode == VpnRoutingMode.YUNO_ONLY) {
@@ -473,6 +475,9 @@ fun YunoVpnScreen(
                                 "Проверяется TLS-соединение с проверкой сертификата до YouTube через локальный SOCKS5/Xray."
                             vpnActive ->
                                 "Для режима выбранных приложений проверка маршрута здесь недоступна."
+                            configs.firstOrNull { it.id == selectedConfigId }?.protocol
+                                ?.let(::isUdpTransportProtocol) == true ->
+                                "Этот профиль использует UDP; TCP-проверка порта не подходит. Подключи профиль и проверь HTTPS/TLS через Xray."
                             else ->
                                 "Проверка TCP-порта сервера напрямую; она не подтверждает работу VPN."
                         },

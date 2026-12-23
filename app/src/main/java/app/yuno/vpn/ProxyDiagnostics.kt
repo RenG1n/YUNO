@@ -23,6 +23,10 @@ data class ProxyDiagnosticResult(
     val message: String
 )
 
+/** WireGuard and Hysteria2 use UDP, so a TCP port probe would be misleading. */
+internal fun isUdpTransportProtocol(protocol: ProxyProtocol): Boolean =
+    protocol == ProxyProtocol.WIREGUARD || protocol == ProxyProtocol.HYSTERIA2
+
 /**
  * Diagnostics distinguish a reachable server port from a working Xray route.
  * The first check is only physical-network TCP reachability; the second sends
@@ -34,10 +38,15 @@ object ProxyDiagnostics {
         connectivity: ConnectivityManager,
         timeoutMs: Int = 4_000
     ): ProxyDiagnosticResult = withContext(Dispatchers.IO) {
-        if (config.protocol == ProxyProtocol.HYSTERIA2) {
+        if (isUdpTransportProtocol(config.protocol)) {
+            val protocolName = when (config.protocol) {
+                ProxyProtocol.WIREGUARD -> "WireGuard"
+                ProxyProtocol.HYSTERIA2 -> "Hysteria2"
+                else -> config.protocol.name
+            }
             return@withContext ProxyDiagnosticResult(
                 null, null,
-                "Hysteria2 использует UDP. TCP-проверка неприменима; используйте проверку маршрута Xray."
+                "$protocolName использует UDP. Проверка TCP-порта неприменима; подключите профиль и проверьте HTTPS/TLS через маршрут Xray."
             )
         }
         val network = findPhysicalNetwork(connectivity)

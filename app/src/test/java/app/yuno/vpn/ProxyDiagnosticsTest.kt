@@ -11,6 +11,14 @@ import org.junit.Assert.assertThrows
 
 class ProxyDiagnosticsTest {
     @Test
+    fun tcpServerProbeIsSkippedForUdpBasedProfiles() {
+        assertTrue(isUdpTransportProtocol(ProxyProtocol.WIREGUARD))
+        assertTrue(isUdpTransportProtocol(ProxyProtocol.HYSTERIA2))
+        assertFalse(isUdpTransportProtocol(ProxyProtocol.VLESS))
+        assertFalse(isUdpTransportProtocol(ProxyProtocol.TROJAN))
+    }
+
+    @Test
     fun acceptsSuccessfulIpv4ConnectReply() {
         val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127.toByte(), 0.toByte(), 0.toByte(), 1.toByte(), 0x1F, 0x90.toByte())
         assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
