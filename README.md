@@ -22,7 +22,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Playback speed controls (0.5x–2x)
 - [x] Playback quality ceiling selection (Auto, up to 2160p, subject to source availability)
 - [x] Subtitle enable/disable and selection of available audio/subtitle tracks
-- [x] On-demand YouTube comments with pagination, author badges, pinned state and creator hearts
+- [x] On-demand YouTube comments with automatic pagination while scrolling, retry after failures, author badges, pinned state and creator hearts
 - [x] Related-video queue and optional local auto-play-next preference
 - [x] Video information panel with description, views, likes, upload date and channel information
 - [x] Local watch history and saved videos

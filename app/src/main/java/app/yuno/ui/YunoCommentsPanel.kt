@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -28,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -39,6 +41,31 @@ import coil.compose.AsyncImage
 import app.yuno.data.model.VideoComment
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
+
+private data class CommentsPaginationSnapshot(
+    val lastVisibleIndex: Int,
+    val totalItemsCount: Int,
+    val nextToken: String?,
+    val loading: Boolean,
+    val loadingMore: Boolean,
+    val hasError: Boolean,
+    val hasComments: Boolean
+)
+
+internal fun mergeCommentPage(
+    existing: List<VideoComment>,
+    incoming: List<VideoComment>
+): List<VideoComment> {
+    val knownIds = existing.mapTo(mutableSetOf()) { it.id }
+    return existing + incoming.filter { knownIds.add(it.id) }
+}
+
+internal fun nextCommentPageToken(current: String?, next: String?): String? =
+    next?.takeUnless { it == current }
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
 @Composable
@@ -52,24 +79,83 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
     var totalCount by remember(videoId) { mutableStateOf<Int?>(null) }
     var retryVersion by remember(videoId) { mutableStateOf(0) }
     val scope = rememberCoroutineScope()
+    val commentsListState = rememberLazyListState()
+
+    suspend fun loadNextPage(token: String) {
+        if (loadingMore) return
+        loadingMore = true
+        error = null
+        try {
+            when (val result = YunoVideoSource.getComments(videoId, token)) {
+                is VideoSourceResult.Success -> {
+                    comments = mergeCommentPage(comments, result.value.comments)
+                    nextPageToken = nextCommentPageToken(token, result.value.nextPageToken)
+                    if (result.value.totalCount != null) totalCount = result.value.totalCount
+                }
+                is VideoSourceResult.Failure -> error = result.message
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: "Не удалось загрузить следующие комментарии."
+        } finally {
+            loadingMore = false
+        }
+    }
 
     LaunchedEffect(videoId, retryVersion) {
         loading = true
+        loadingMore = false
         disabled = false
         error = null
         comments = emptyList()
         nextPageToken = null
         totalCount = null
-        when (val result = YunoVideoSource.getComments(videoId)) {
-            is VideoSourceResult.Success -> {
-                comments = result.value.comments
-                nextPageToken = result.value.nextPageToken
-                totalCount = result.value.totalCount
-                disabled = result.value.commentsDisabled
+        try {
+            when (val result = YunoVideoSource.getComments(videoId)) {
+                is VideoSourceResult.Success -> {
+                    comments = result.value.comments
+                    nextPageToken = result.value.nextPageToken
+                    totalCount = result.value.totalCount
+                    disabled = result.value.commentsDisabled
+                }
+                is VideoSourceResult.Failure -> error = result.message
             }
-            is VideoSourceResult.Failure -> error = result.message
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: "Не удалось загрузить комментарии."
+        } finally {
+            loading = false
         }
-        loading = false
+    }
+
+    LaunchedEffect(videoId, retryVersion) {
+        snapshotFlow {
+            val layout = commentsListState.layoutInfo
+            CommentsPaginationSnapshot(
+                lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index ?: -1,
+                totalItemsCount = layout.totalItemsCount,
+                nextToken = nextPageToken,
+                loading = loading,
+                loadingMore = loadingMore,
+                hasError = error != null || disabled,
+                hasComments = comments.isNotEmpty()
+            )
+        }.distinctUntilChanged().collect { state ->
+            val token = state.nextToken
+            if (
+                state.loading ||
+                state.loadingMore ||
+                state.hasError ||
+                !state.hasComments ||
+                token == null ||
+                state.lastVisibleIndex < (state.totalItemsCount - 3).coerceAtLeast(0)
+            ) {
+                return@collect
+            }
+            loadNextPage(token)
+        }
     }
 
     Column(
@@ -104,6 +190,7 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
             }
             comments.isEmpty() -> Text("Комментариев пока нет.", color = YunoVisual.Muted)
             else -> LazyColumn(
+                state = commentsListState,
                 modifier = Modifier.weight(1f).fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -121,22 +208,7 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
                             enabled = !loadingMore,
                             onClick = {
                                 val token = nextPageToken ?: return@Button
-                                scope.launch {
-                                    loadingMore = true
-                                    error = null
-                                    try {
-                                        when (val result = YunoVideoSource.getComments(videoId, token)) {
-                                            is VideoSourceResult.Success -> {
-                                                val known = comments.mapTo(mutableSetOf()) { it.id }
-                                                comments = comments + result.value.comments.filter { known.add(it.id) }
-                                                nextPageToken = result.value.nextPageToken?.takeUnless { it == token }
-                                            }
-                                            is VideoSourceResult.Failure -> error = result.message
-                                        }
-                                    } finally {
-                                        loadingMore = false
-                                    }
-                                }
+                                scope.launch { loadNextPage(token) }
                             }
                         ) {
                             when {

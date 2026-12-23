@@ -45,6 +45,7 @@ class YunoLocalProxyService : Service() {
             try {
                 YunoXrayRuntime.startLocalProxy(config)
                 engineStarted = true
+                YunoProxyRouting.refreshActiveRoute()
                 reconnectRetryAttempt = 0
                 startXrayHealthCheck()
                 publishState(YunoVpnService.STATE_CONNECTED)
@@ -155,10 +156,12 @@ class YunoLocalProxyService : Service() {
             // Activate the fail-closed selector first: requests during startup
             // fail against localhost until Xray opens the SOCKS port; they never
             // escape through the device's direct Internet connection.
-            YunoProxyRouting.activateLocalProxy(port)
+            YunoProxyRouting.activateLocalProxy(port, notifyClients = false)
             activeConfig = config
             YunoXrayRuntime.startLocalProxy(config)
             engineStarted = true
+            // Restart Media3 only after the SOCKS listener is actually ready.
+            YunoProxyRouting.refreshActiveRoute()
             startXrayHealthCheck()
             lastNetwork = connectivity.activeNetwork
             startNetworkMonitoring()
@@ -249,8 +252,6 @@ class YunoLocalProxyService : Service() {
         if (current == lastNetwork) return
         lastNetwork = current
 
-        // Cancel pooled requests even when the SOCKS endpoint itself stays the same.
-        YunoProxyRouting.refreshActiveRoute()
         if (current == null) {
             stopEngine()
             publishState(YunoVpnService.STATE_RECONNECTING, "Ожидание физической сети…")
@@ -264,6 +265,7 @@ class YunoLocalProxyService : Service() {
             stopEngine()
             YunoXrayRuntime.startLocalProxy(config)
             engineStarted = true
+            YunoProxyRouting.refreshActiveRoute()
             startXrayHealthCheck()
             publishState(YunoVpnService.STATE_CONNECTED)
             updateNotification("Локальный маршрут активен · трафик не проверен")

@@ -73,7 +73,7 @@ object YunoProxyRouting {
         }.getOrDefault(false)
     }
 
-    fun activateLocalProxy(port: Int) {
+    fun activateLocalProxy(port: Int, notifyClients: Boolean = true) {
         require(port in 1..65535) { "Некорректный локальный SOCKS-порт." }
         val nextProxy = Proxy(
             Proxy.Type.SOCKS,
@@ -81,7 +81,9 @@ object YunoProxyRouting {
         )
         if (activeProxy == nextProxy) return
         activeProxy = nextProxy
-        notifyRouteChanged()
+        // Install the fail-closed selector and evict any old direct sockets
+        // immediately, but defer player restart until Xray has opened SOCKS.
+        notifyRouteChanged(notifyClients)
     }
 
     fun deactivateLocalProxy() {
@@ -103,11 +105,13 @@ object YunoProxyRouting {
         routeListeners -= listener
     }
 
-    private fun notifyRouteChanged() {
+    private fun notifyRouteChanged(notifyClients: Boolean = true) {
         // Prevent a pooled direct connection from surviving a route switch.
         YunoHttpClient.invalidateConnections()
-        routeListeners.forEach { listener ->
-            runCatching { listener() }
+        if (notifyClients) {
+            routeListeners.forEach { listener ->
+                runCatching { listener() }
+            }
         }
     }
 

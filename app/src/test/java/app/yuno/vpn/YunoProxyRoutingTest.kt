@@ -44,6 +44,24 @@ class YunoProxyRoutingTest {
     }
 
     @Test
+    fun activatingLocalProxyCanDeferPlaybackNotificationUntilXrayIsReady() {
+        val notifications = java.util.concurrent.atomic.AtomicInteger()
+        val listener: () -> Unit = { notifications.incrementAndGet() }
+        YunoProxyRouting.addRouteListener(listener)
+        try {
+            YunoProxyRouting.activateLocalProxy(10808, notifyClients = false)
+            assertTrue(YunoProxyRouting.isLocalProxyActive)
+            assertEquals(0, notifications.get())
+
+            YunoProxyRouting.refreshActiveRoute()
+            assertEquals(1, notifications.get())
+        } finally {
+            YunoProxyRouting.removeRouteListener(listener)
+            YunoProxyRouting.deactivateLocalProxy()
+        }
+    }
+
+    @Test
     fun localProxyGuardRestoresForPersistedYunoOnlySessions() {
         assertTrue(shouldRestoreLocalProxyGuard(VpnRoutingMode.YUNO_ONLY, YunoVpnService.STATE_CONNECTING))
         assertTrue(shouldRestoreLocalProxyGuard(VpnRoutingMode.YUNO_ONLY, YunoVpnService.STATE_CONNECTED))
