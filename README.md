@@ -32,6 +32,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Related-video suggestions based on the most recently watched video
 - [x] Category-based discovery backed by real YouTube searches
 - [x] Vertical Shorts feed using NewPipe's short-form metadata rather than duration alone
+- [x] Shorts playback on the shared MediaSession player and the same VPN-aware OkHttp route as regular video playback
 - [x] Shared dark/glass-inspired visual system
 - [x] Public proxy URI parsing for VLESS, VMess, Shadowsocks, SOCKS5, Trojan, Hysteria2/Hy2 and WireGuard
 - [x] Xray JSON outbound and outbound-array import for supported proxy protocols
