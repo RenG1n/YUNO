@@ -157,11 +157,13 @@ fun YunoShortsScreen(
                         return@LaunchedEffect
                     }
 
-                    // Stop the previous Shorts item immediately. The same
-                    // service-owned player is used by normal watch playback.
-                    player.pause()
-                    player.clearMediaItems()
                     try {
+                        // Stop the previous Shorts item immediately. The same
+                        // service-owned player is used by normal watch playback.
+                        // Keep these calls inside the guarded block: Media3 can
+                        // reject commands while the shared session is transitioning.
+                        player.pause()
+                        player.clearMediaItems()
                         when (val result = YunoVideoSource.resolveStream(requestedVideo.id)) {
                             is VideoSourceResult.Success -> {
                                 val streamUrl = result.value.streamUrl
@@ -254,12 +256,15 @@ fun YunoShortsScreen(
                         if (player != null && requestedId != null &&
                             player.currentMediaItem?.mediaId == requestedId
                         ) {
-                            player.pause()
-                            player.clearMediaItems()
+                            // Cleanup runs during composition disposal; isolate
+                            // each command so one rejected Media3 operation cannot
+                            // prevent the remaining cleanup or crash navigation.
+                            runCatching { player.pause() }
+                            runCatching { player.clearMediaItems() }
                             if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
                                 // Shorts mute is local to this screen; do not
                                 // leave the shared player muted for normal videos.
-                                player.volume = 1f
+                                runCatching { player.volume = 1f }
                             }
                         }
                     }
