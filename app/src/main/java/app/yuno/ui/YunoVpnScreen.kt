@@ -100,6 +100,9 @@ fun YunoVpnScreen(
     var autoSelectNeighbor by remember(connectionPreferences) {
         mutableStateOf(connectionPreferences.getBoolean("auto_select_neighbor", false))
     }
+    var autoReconnect by remember(connectionPreferences) {
+        mutableStateOf(connectionPreferences.getBoolean("auto_reconnect", true))
+    }
     var showOriginCountryDialog by remember { mutableStateOf(false) }
     var selectedPackages by remember(routingStore) { mutableStateOf(routingStore.selectedPackages()) }
     val installedApps = remember(context) {
@@ -582,6 +585,23 @@ fun YunoVpnScreen(
                         Text("Автоматический выбор соседней страны")
                         Text(
                             "При нажатии «Подключить» выбрать первый сохранённый профиль из соседних стран по приоритету. Это пока не проверка скорости и не автоматическое переподключение.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = autoReconnect,
+                        onCheckedChange = { enabled ->
+                            autoReconnect = enabled
+                            connectionPreferences.edit().putBoolean("auto_reconnect", enabled).apply()
+                        }
+                    )
+                    Column {
+                        Text("Автовосстановление соединения")
+                        Text(
+                            "Если сеть пропадёт или сменится, YUNO попробует восстановить Xray. Если выключить — потребуется ручное переподключение.",
                             color = YunoVisual.Muted,
                             style = MaterialTheme.typography.bodySmall
                         )

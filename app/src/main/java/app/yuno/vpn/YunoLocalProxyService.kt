@@ -91,8 +91,13 @@ class YunoLocalProxyService : Service() {
         }
     }
 
+    private fun automaticReconnectEnabled(): Boolean =
+        getSharedPreferences("yuno_connection_preferences", MODE_PRIVATE)
+            .getBoolean("auto_reconnect", true)
+
     private fun scheduleReconnectRetry() {
         handler.removeCallbacks(reconnectRetry)
+        if (!automaticReconnectEnabled()) return
         val exponent = reconnectRetryAttempt.coerceAtMost(4)
         val delay = (5_000L shl exponent).coerceAtMost(MAX_RECONNECT_RETRY_MS)
         reconnectRetryAttempt = (reconnectRetryAttempt + 1).coerceAtMost(5)
@@ -248,6 +253,17 @@ class YunoLocalProxyService : Service() {
         val current = connectivity.activeNetwork
         val networkChanged = current != lastNetwork
         lastNetwork = current
+
+        if (!automaticReconnectEnabled() && (networkChanged || !engineStarted)) {
+            handler.removeCallbacks(reconnectRetry)
+            stopEngine()
+            publishState(
+                YunoVpnService.STATE_ERROR,
+                "Автовосстановление выключено. Для продолжения подключись вручную."
+            )
+            updateNotification("Ожидает ручного переподключения")
+            return
+        }
 
         if (current == null) {
             stopEngine()
