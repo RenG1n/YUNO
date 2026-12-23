@@ -567,10 +567,10 @@ private fun YunoTopBar(onSearchClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Image(
-                painter = painterResource(id = R.drawable.yuno_launcher_art),
+                painter = painterResource(id = R.drawable.yuno_brand_mark),
                 contentDescription = "YUNO",
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(8.dp)),
-                contentScale = ContentScale.Crop
+                modifier = Modifier.size(38.dp),
+                contentScale = ContentScale.Fit
             )
             Spacer(Modifier.width(8.dp))
             Text(
