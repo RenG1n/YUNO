@@ -158,12 +158,37 @@ object ProxyDiagnostics {
                     ) {
                         throw SSLHandshakeException("TLS hostname verification failed.")
                     }
+
+                    // A TLS handshake alone does not prove that the destination
+                    // HTTP service responds. Ask YouTube's lightweight endpoint.
+                    val requestPath = if (
+                        destinationHost.equals("www.youtube.com", ignoreCase = true) &&
+                        destinationPort == 443
+                    ) "/generate_204" else "/"
+                    val writer = OutputStreamWriter(secureSocket.outputStream, Charsets.US_ASCII)
+                    writer.write("GET $requestPath HTTP/1.1\\r\\n")
+                    writer.write("Host: $destinationHost\\r\\n")
+                    writer.write("User-Agent: YUNO-Diagnostics/1.0\\r\\n")
+                    writer.write("Accept: */*\\r\\n")
+                    writer.write("Connection: close\\r\\n\\r\\n")
+                    writer.flush()
+
+                    val statusLine = BufferedReader(
+                        InputStreamReader(secureSocket.inputStream, Charsets.US_ASCII)
+                    ).readLine() ?: throw IOException("Empty HTTP response.")
+                    httpStatusCode = parseHttpStatusCode(statusLine)
+                        ?: throw IOException("Invalid HTTP status line.")
+                    if (httpStatusCode !in 200..299) {
+                        return@withContext ProxyDiagnosticResult(
+                            false, null, "HTTPS-маршрут работает, но $destinationHost вернул HTTP $httpStatusCode."
+                        )
+                    }
                 }
             }
             val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0)
             ProxyDiagnosticResult(
                 true, elapsed,
-                "Xray установил TLS-соединение с проверкой сертификата до $destinationHost:$destinationPort через локальный SOCKS5."
+                "Xray получил HTTP $httpStatusCode от $destinationHost через SOCKS5 с проверкой TLS-сертификата."
             )
         } catch (_: java.net.SocketTimeoutException) {
             ProxyDiagnosticResult(false, null, "Тайм-аут проверки маршрута через Xray.")
