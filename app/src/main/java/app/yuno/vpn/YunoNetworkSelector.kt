@@ -33,3 +33,19 @@ internal object YunoNetworkSelector {
             ?: preferredPool.sortedBy { it.interfaceName }.first()
     }
 }
+
+/** Distinguishes an available underlay from one Android has validated for internet access. */
+internal enum class YunoUnderlayReadiness {
+    NO_NETWORK,
+    WAITING_FOR_VALIDATION,
+    READY
+}
+
+internal fun yunoUnderlayReadiness(
+    networkAvailable: Boolean,
+    validated: Boolean
+): YunoUnderlayReadiness = when {
+    !networkAvailable -> YunoUnderlayReadiness.NO_NETWORK
+    !validated -> YunoUnderlayReadiness.WAITING_FOR_VALIDATION
+    else -> YunoUnderlayReadiness.READY
+}
