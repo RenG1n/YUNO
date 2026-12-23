@@ -53,6 +53,7 @@ import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
 import androidx.compose.runtime.snapshotFlow
@@ -108,14 +109,21 @@ fun YunoDiscoverScreen(
         pageError = null
         videos = emptyList()
         nextPageCursor = null
-        when (val result = YunoVideoSource.search(discoverCategories[selected].query)) {
-            is VideoSourceResult.Success -> {
-                videos = result.value.videos
-                nextPageCursor = result.value.nextPageCursor
+        try {
+            when (val result = YunoVideoSource.search(discoverCategories[selected].query)) {
+                is VideoSourceResult.Success -> {
+                    videos = result.value.videos
+                    nextPageCursor = result.value.nextPageCursor
+                }
+                is VideoSourceResult.Failure -> error = result.message
             }
-            is VideoSourceResult.Failure -> error = result.message
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: "Не удалось загрузить ленту. Проверь подключение и повтори попытку."
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     LaunchedEffect(selected, refreshVersion) {
@@ -159,6 +167,12 @@ fun YunoDiscoverScreen(
                     is VideoSourceResult.Failure -> if (selected == requestedCategory) {
                         pageError = result.message
                     }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (selected == requestedCategory) {
+                    pageError = failure.message ?: "Не удалось загрузить следующую страницу."
                 }
             } finally {
                 if (selected == requestedCategory) loadingMore = false
@@ -296,6 +310,12 @@ fun YunoDiscoverScreen(
                                         is VideoSourceResult.Failure -> if (selected == requestedCategory) {
                                             pageError = result.message
                                         }
+                                    }
+                                } catch (cancelled: CancellationException) {
+                                    throw cancelled
+                                } catch (failure: Exception) {
+                                    if (selected == requestedCategory) {
+                                        pageError = failure.message ?: "Не удалось загрузить следующую страницу."
                                     }
                                 } finally {
                                     if (selected == requestedCategory) loadingMore = false
