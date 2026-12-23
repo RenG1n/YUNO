@@ -176,11 +176,12 @@ object ProxyDiagnostics {
                     val statusLine = BufferedReader(
                         InputStreamReader(secureSocket.inputStream, Charsets.US_ASCII)
                     ).readLine() ?: throw IOException("Empty HTTP response.")
-                    httpStatusCode = parseHttpStatusCode(statusLine)
+                    val statusCode = parseHttpStatusCode(statusLine)
                         ?: throw IOException("Invalid HTTP status line.")
-                    if (httpStatusCode !in 200..299) {
+                    httpStatusCode = statusCode
+                    if (statusCode !in 200..299) {
                         return@withContext ProxyDiagnosticResult(
-                            false, null, "HTTPS-маршрут работает, но $destinationHost вернул HTTP $httpStatusCode."
+                            false, null, "HTTPS-маршрут работает, но $destinationHost вернул HTTP $statusCode."
                         )
                     }
                 }

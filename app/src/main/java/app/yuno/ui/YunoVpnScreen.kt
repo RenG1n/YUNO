@@ -435,7 +435,7 @@ fun YunoVpnScreen(
                                 scope.launch {
                                     diagnosticBusy = true
                                     diagnosticMessage = when {
-                                        vpnActive -> "Проверяю HTTPS/TLS через Xray до YouTube…"
+                                        vpnActive -> "Проверяю HTTPS и HTTP-ответ YouTube через Xray…"
                                         isUdpTransportProtocol(selected.protocol) ->
                                             "Профиль использует UDP; проверка TCP-порта пропускается…"
                                         else -> "Проверяю доступность TCP-порта…"
@@ -476,7 +476,7 @@ fun YunoVpnScreen(
                     Text(
                         when {
                             vpnActive && routingMode == VpnRoutingMode.YUNO_ONLY ->
-                                "Проверяется TLS-соединение с проверкой сертификата до YouTube через локальный SOCKS5/Xray."
+                                "Проверяется TLS-сертификат и HTTP-ответ YouTube через локальный SOCKS5/Xray."
                             vpnActive ->
                                 "Для режима выбранных приложений проверка маршрута здесь недоступна."
                             configs.firstOrNull { it.id == selectedConfigId }?.protocol
