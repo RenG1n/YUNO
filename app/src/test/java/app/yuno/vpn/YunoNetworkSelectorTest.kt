@@ -7,6 +7,23 @@ import org.junit.Assert.assertNull
 import org.junit.Test
 
 class YunoNetworkSelectorTest {
+
+    @Test
+    fun underlayReadinessWaitsForValidatedInternet() {
+        assertEquals(
+            YunoUnderlayReadiness.NO_NETWORK,
+            yunoUnderlayReadiness(networkAvailable = false, validated = false)
+        )
+        assertEquals(
+            YunoUnderlayReadiness.WAITING_FOR_VALIDATION,
+            yunoUnderlayReadiness(networkAvailable = true, validated = false)
+        )
+        assertEquals(
+            YunoUnderlayReadiness.READY,
+            yunoUnderlayReadiness(networkAvailable = true, validated = true)
+        )
+    }
+
     @Test
     fun keepsCurrentValidatedNetworkWhenSeveralAreAvailable() {
         val selected = YunoNetworkSelector.select(
