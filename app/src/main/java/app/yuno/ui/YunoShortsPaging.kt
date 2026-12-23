@@ -18,5 +18,6 @@ internal fun mergeShortsPage(existing: List<Video>, incoming: List<Video>): List
 /** Stop pagination when an extractor repeats the same continuation cursor. */
 internal fun nextShortsPageCursor(
     current: ExtractorPageCursor?,
-    candidate: ExtractorPageCursor?
-): ExtractorPageCursor? = candidate?.takeUnless { it == current }
+    candidate: ExtractorPageCursor?,
+    visited: Set<ExtractorPageCursor> = emptySet()
+): ExtractorPageCursor? = candidate?.takeUnless { it == current || it in visited }

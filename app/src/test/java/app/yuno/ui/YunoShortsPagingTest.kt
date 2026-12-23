@@ -46,6 +46,14 @@ class YunoShortsPagingTest {
     }
 
     @Test
+    fun nextShortsPageCursor_rejectsEarlierCursorInContinuationCycle() {
+        val current = cursor("page-3")
+        val earlier = cursor("page-1")
+
+        assertNull(nextShortsPageCursor(current, earlier, visited = setOf(earlier, cursor("page-2"))))
+    }
+
+    @Test
     fun nextShortsPageCursor_acceptsNewContinuationAndNull() {
         val current = cursor("page-2")
         val next = cursor("page-3")

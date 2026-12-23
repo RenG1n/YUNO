@@ -77,6 +77,7 @@ fun YunoShortsScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
+    var seenPageCursors by remember { mutableStateOf<Set<ExtractorPageCursor>>(emptySet()) }
     var loadingMore by remember { mutableStateOf(false) }
     var paginationError by remember { mutableStateOf<String?>(null) }
     var paginationRetry by remember { mutableStateOf(0) }
@@ -89,6 +90,7 @@ fun YunoShortsScreen(
         loadingMore = false
         videos = emptyList()
         nextPageCursor = null
+        seenPageCursors = emptySet()
         try {
             when (val result = YunoVideoSource.search(SHORTS_QUERY)) {
                 is VideoSourceResult.Success -> {
@@ -283,6 +285,7 @@ fun YunoShortsScreen(
                         val token = nextPageCursor ?: return@LaunchedEffect
                         val requestedRefresh = refresh
                         loadingMore = true
+                        seenPageCursors = seenPageCursors + token
                         paginationError = null
                         try {
                             when (val result = YunoVideoSource.search(SHORTS_QUERY, token)) {
@@ -290,7 +293,11 @@ fun YunoShortsScreen(
                                     refresh == requestedRefresh && nextPageCursor == token
                                 ) {
                                     videos = mergeShortsPage(videos, result.value.videos)
-                                    nextPageCursor = nextShortsPageCursor(token, result.value.nextPageCursor)
+                                    nextPageCursor = nextShortsPageCursor(
+                                        current = token,
+                                        candidate = result.value.nextPageCursor,
+                                        visited = seenPageCursors
+                                    )
                                 }
                                 is VideoSourceResult.Failure -> if (
                                     refresh == requestedRefresh && nextPageCursor == token
