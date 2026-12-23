@@ -469,6 +469,7 @@ private fun YunoApp(
                             onVideoClick = ::openVideo,
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
                             onToggleSubscription = ::toggleSubscription,
+                            mediaPlayer = mediaController,
                             onChannelClick = { video ->
                                 video.channelUrl?.let { url ->
                                     selectedChannel = ChannelSubscription(
