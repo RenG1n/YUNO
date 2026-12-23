@@ -93,7 +93,7 @@ fun YunoShortsScreen(
             when (val result = YunoVideoSource.search(SHORTS_QUERY)) {
                 is VideoSourceResult.Success -> {
                     if (refresh == requestedRefresh) {
-                        videos = result.value.videos.filter { it.isShortForm }.distinctBy { it.id }
+                        videos = mergeShortsPage(emptyList(), result.value.videos)
                         nextPageCursor = result.value.nextPageCursor
                         if (videos.isEmpty()) {
                             error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
@@ -273,13 +273,8 @@ fun YunoShortsScreen(
                                 is VideoSourceResult.Success -> if (
                                     refresh == requestedRefresh && nextPageCursor == token
                                 ) {
-                                    val ids = videos.mapTo(mutableSetOf()) { it.id }
-                                    val additions = result.value.videos.filter { item ->
-                                        item.isShortForm && ids.add(item.id)
-                                    }
-                                    videos = videos + additions
-                                    nextPageCursor = result.value.nextPageCursor
-                                        ?.takeUnless { it == token }
+                                    videos = mergeShortsPage(videos, result.value.videos)
+                                    nextPageCursor = nextShortsPageCursor(token, result.value.nextPageCursor)
                                 }
                                 is VideoSourceResult.Failure -> if (
                                     refresh == requestedRefresh && nextPageCursor == token
@@ -311,18 +306,19 @@ fun YunoShortsScreen(
                         if (active && mediaPlayer != null &&
                             mediaPlayer.currentMediaItem?.mediaId == video.id
                         ) {
+                            val activePlayer = mediaPlayer
                             AndroidView(
                                 modifier = Modifier.fillMaxSize(),
                                 factory = { viewContext ->
                                     PlayerView(viewContext).apply {
-                                        player = mediaPlayer
+                                        player = activePlayer
                                         useController = false
                                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
                                         keepScreenOn = true
                                     }
                                 },
                                 update = {
-                                    it.player = mediaPlayer
+                                    it.player = activePlayer
                                     it.keepScreenOn = active
                                 }
                             )
@@ -360,7 +356,9 @@ fun YunoShortsScreen(
 
                         Box(
                             Modifier.fillMaxSize().clickable(enabled = active && mediaPlayer != null) {
-                                if (mediaPlayer.isPlaying) mediaPlayer.pause() else mediaPlayer.play()
+                                mediaPlayer?.let { activePlayer ->
+                                    if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
+                                }
                             }
                         )
 

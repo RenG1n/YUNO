@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 YUNO contributors
+
+package app.yuno.ui
+
+import app.yuno.data.model.ExtractorPageCursor
+import app.yuno.data.model.Video
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class YunoShortsPagingTest {
+    @Test
+    fun mergeShortsPage_filtersRegularVideosAndDuplicateIds() {
+        val existing = listOf(video("first", isShort = true))
+        val incoming = listOf(
+            video("first", title = "duplicate", isShort = true),
+            video("regular", isShort = false),
+            video("second", isShort = true),
+            video("third", isShort = true)
+        )
+
+        val merged = mergeShortsPage(existing, incoming)
+
+        assertEquals(listOf("first", "second", "third"), merged.map { it.id })
+        assertEquals("first", merged.first().title)
+    }
+
+    @Test
+    fun mergeShortsPage_keepsExistingListWhenNoShortsAreAdded() {
+        val existing = listOf(video("first", isShort = true))
+
+        val merged = mergeShortsPage(
+            existing,
+            listOf(video("first", isShort = true), video("regular", isShort = false))
+        )
+
+        assertEquals(existing, merged)
+    }
+
+    @Test
+    fun nextShortsPageCursor_rejectsRepeatedContinuation() {
+        val current = cursor("page-2")
+
+        assertNull(nextShortsPageCursor(current, cursor("page-2")))
+    }
+
+    @Test
+    fun nextShortsPageCursor_acceptsNewContinuationAndNull() {
+        val current = cursor("page-2")
+        val next = cursor("page-3")
+
+        assertEquals(next, nextShortsPageCursor(current, next))
+        assertNull(nextShortsPageCursor(current, null))
+    }
+
+    private fun video(
+        id: String,
+        title: String = id,
+        isShort: Boolean
+    ) = Video(
+        id = id,
+        title = title,
+        channelName = "Channel",
+        thumbnailUrl = null,
+        durationSeconds = 20L,
+        viewCount = null,
+        isShortForm = isShort
+    )
+
+    private fun cursor(id: String) = ExtractorPageCursor(
+        url = "https://www.youtube.com/results?continuation=" + id,
+        id = id,
+        ids = null,
+        cookies = null,
+        bodyBase64 = null
+    )
+}
