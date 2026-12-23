@@ -5,10 +5,11 @@ package app.yuno.vpn
 /**
  * Country metadata is inferred only from explicit labels or country-code
  * hostnames. IP addresses are intentionally not geolocated here: a server's
- * physical country cannot be proven from an arbitrary IP without a trusted
- * geolocation source or provider metadata.
+ * physical country cannot be proven from an arbitrary IP without trusted
+ * provider metadata or a geolocation source.
  */
 internal enum class YunoServerCountry(val code: String, val displayName: String) {
+    GERMANY("DE", "Германия"),
     NETHERLANDS("NL", "Нидерланды"),
     BELGIUM("BE", "Бельгия"),
     LUXEMBOURG("LU", "Люксембург"),
@@ -30,12 +31,33 @@ internal object YunoNeighboringServerSelector {
         YunoServerCountry.AUSTRIA,
         YunoServerCountry.CZECHIA,
         YunoServerCountry.POLAND,
-        YunoServerCountry.DENMARK
+        YunoServerCountry.DENMARK,
+        YunoServerCountry.GERMANY
+    )
+
+    private val neighbors = mapOf(
+        YunoServerCountry.GERMANY to setOf(
+            YunoServerCountry.NETHERLANDS, YunoServerCountry.BELGIUM,
+            YunoServerCountry.LUXEMBOURG, YunoServerCountry.FRANCE,
+            YunoServerCountry.SWITZERLAND, YunoServerCountry.AUSTRIA,
+            YunoServerCountry.CZECHIA, YunoServerCountry.POLAND,
+            YunoServerCountry.DENMARK
+        ),
+        YunoServerCountry.NETHERLANDS to setOf(YunoServerCountry.GERMANY, YunoServerCountry.BELGIUM),
+        YunoServerCountry.BELGIUM to setOf(YunoServerCountry.GERMANY, YunoServerCountry.NETHERLANDS, YunoServerCountry.LUXEMBOURG, YunoServerCountry.FRANCE),
+        YunoServerCountry.LUXEMBOURG to setOf(YunoServerCountry.GERMANY, YunoServerCountry.BELGIUM, YunoServerCountry.FRANCE),
+        YunoServerCountry.FRANCE to setOf(YunoServerCountry.GERMANY, YunoServerCountry.BELGIUM, YunoServerCountry.LUXEMBOURG, YunoServerCountry.SWITZERLAND),
+        YunoServerCountry.SWITZERLAND to setOf(YunoServerCountry.GERMANY, YunoServerCountry.FRANCE, YunoServerCountry.AUSTRIA),
+        YunoServerCountry.AUSTRIA to setOf(YunoServerCountry.GERMANY, YunoServerCountry.SWITZERLAND, YunoServerCountry.CZECHIA),
+        YunoServerCountry.CZECHIA to setOf(YunoServerCountry.GERMANY, YunoServerCountry.AUSTRIA, YunoServerCountry.POLAND),
+        YunoServerCountry.POLAND to setOf(YunoServerCountry.GERMANY, YunoServerCountry.CZECHIA, YunoServerCountry.DENMARK),
+        YunoServerCountry.DENMARK to setOf(YunoServerCountry.GERMANY, YunoServerCountry.POLAND)
     )
 
     fun countryOf(config: ProxyConfig): YunoServerCountry? {
         val label = "${config.name} ${config.server}".lowercase()
         val explicit = listOf(
+            YunoServerCountry.GERMANY to listOf("germany", "deutschland", "германи", "berlin", "frankfurt", "мюнхен"),
             YunoServerCountry.NETHERLANDS to listOf("netherlands", "nederland", "нидерланд", "holland", "амстердам", "роттердам"),
             YunoServerCountry.BELGIUM to listOf("belgium", "belgie", "бельги", "brussels", "брюссел"),
             YunoServerCountry.LUXEMBOURG to listOf("luxembourg", "люксембург"),
@@ -49,15 +71,21 @@ internal object YunoNeighboringServerSelector {
         explicit.firstOrNull { (_, terms) -> terms.any(label::contains) }?.let { return it.first }
 
         val host = config.server.trimEnd('.').lowercase()
-        return priority.firstOrNull { country ->
+        return YunoServerCountry.entries.firstOrNull { country ->
             host.endsWith(".${country.code.lowercase()}")
         }
     }
 
-    /** Returns only profiles with recognizable neighboring-country metadata. */
-    fun candidates(configs: List<ProxyConfig>): List<ProxyConfig> =
-        configs.filter { countryOf(it) != null }
+    /** Only profiles in countries adjacent to the user's selected home country. */
+    fun candidates(
+        configs: List<ProxyConfig>,
+        originCountry: YunoServerCountry
+    ): List<ProxyConfig> {
+        val allowed = neighbors[originCountry].orEmpty()
+        return configs.filter { countryOf(it) in allowed }
             .sortedWith(compareBy<ProxyConfig> { priority.indexOf(countryOf(it)) }.thenBy { it.name.lowercase() })
+    }
 
-    fun select(configs: List<ProxyConfig>): ProxyConfig? = candidates(configs).firstOrNull()
+    fun select(configs: List<ProxyConfig>, originCountry: YunoServerCountry): ProxyConfig? =
+        candidates(configs, originCountry).firstOrNull()
 }

@@ -12,29 +12,38 @@ class YunoNeighboringServerSelectorTest {
         server = server, port = 443, username = "test-uuid", rawConfig = "{}"
     )
 
-    @Test fun recognizesExplicitCountryLabelsAndCcTlds() {
-        assertEquals(YunoServerCountry.NETHERLANDS,
-            YunoNeighboringServerSelector.countryOf(profile("Amsterdam", "edge.example.com")))
+    @Test fun recognizesGermanyAndNeighboringCountries() {
+        assertEquals(YunoServerCountry.GERMANY,
+            YunoNeighboringServerSelector.countryOf(profile("Frankfurt", "edge.example.com")))
         assertEquals(YunoServerCountry.POLAND,
             YunoNeighboringServerSelector.countryOf(profile("PL node", "edge.example.pl")))
     }
 
-    @Test fun prefersConfiguredNeighborByStablePriority() {
+    @Test fun selectsOnlyCountriesAdjacentToSelectedOrigin() {
+        val germany = profile("Germany", "de.example.net")
         val poland = profile("Poland", "pl.example.net")
-        val france = profile("France", "fr.example.net")
         val netherlands = profile("Netherlands", "nl.example.net")
-        assertEquals(netherlands, YunoNeighboringServerSelector.select(listOf(poland, france, netherlands)))
+        assertEquals(listOf(netherlands, poland),
+            YunoNeighboringServerSelector.candidates(
+                listOf(germany, poland, netherlands), YunoServerCountry.GERMANY
+            ))
+        assertEquals(listOf(germany),
+            YunoNeighboringServerSelector.candidates(
+                listOf(germany, poland, netherlands), YunoServerCountry.NETHERLANDS
+            ))
     }
 
-    @Test fun ignoresUnknownAndNonNeighboringCountries() {
-        assertNull(YunoNeighboringServerSelector.countryOf(profile("Germany", "server.example.de")))
-        assertNull(YunoNeighboringServerSelector.countryOf(profile("Russia", "server.example.ru")))
-        assertEquals(0, YunoNeighboringServerSelector.candidates(
-            listOf(profile("Russia", "server.example.ru"), profile("Unknown", "203.0.113.8"))
-        ).size)
+    @Test fun excludesRussiaAndUnknownProfiles() {
+        val russia = profile("Russia", "server.example.ru")
+        val unknown = profile("Unknown", "203.0.113.8")
+        assertNull(YunoNeighboringServerSelector.countryOf(russia))
+        assertEquals(emptyList<ProxyConfig>(),
+            YunoNeighboringServerSelector.candidates(listOf(russia, unknown), YunoServerCountry.GERMANY))
     }
 
     @Test fun returnsNullWhenNoNeighboringProfileExists() {
-        assertNull(YunoNeighboringServerSelector.select(listOf(profile("Unknown", "203.0.113.8"))))
+        assertNull(YunoNeighboringServerSelector.select(
+            listOf(profile("Russia", "server.example.ru")), YunoServerCountry.GERMANY
+        ))
     }
 }
