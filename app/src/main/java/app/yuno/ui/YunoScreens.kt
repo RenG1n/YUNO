@@ -592,15 +592,18 @@ fun YunoSearchScreen(
                                 scope.launch {
                                     loadingMore = true
                                     pageError = null
-                                    when (val result = YunoVideoSource.search(requestedQuery, token)) {
-                                        is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
-                                            val knownIds = videos.mapTo(mutableSetOf()) { it.id }
-                                            videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                                            nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                                    try {
+                                        when (val result = YunoVideoSource.search(requestedQuery, token)) {
+                                            is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
+                                                val knownIds = videos.mapTo(mutableSetOf()) { it.id }
+                                                videos = videos + result.value.videos.filter { knownIds.add(it.id) }
+                                                nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                                            }
+                                            is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) pageError = result.message
                                         }
-                                        is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) pageError = result.message
+                                    } finally {
+                                        loadingMore = false
                                     }
-                                    loadingMore = false
                                 }
                             }) { Text("Повторить загрузку") }
                         }

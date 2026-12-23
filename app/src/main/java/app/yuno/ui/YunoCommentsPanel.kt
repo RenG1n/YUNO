@@ -124,20 +124,26 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
                                 scope.launch {
                                     loadingMore = true
                                     error = null
-                                    when (val result = YunoVideoSource.getComments(videoId, token)) {
-                                        is VideoSourceResult.Success -> {
-                                            val known = comments.mapTo(mutableSetOf()) { it.id }
-                                            comments = comments + result.value.comments.filter { known.add(it.id) }
-                                            nextPageToken = result.value.nextPageToken
+                                    try {
+                                        when (val result = YunoVideoSource.getComments(videoId, token)) {
+                                            is VideoSourceResult.Success -> {
+                                                val known = comments.mapTo(mutableSetOf()) { it.id }
+                                                comments = comments + result.value.comments.filter { known.add(it.id) }
+                                                nextPageToken = result.value.nextPageToken?.takeUnless { it == token }
+                                            }
+                                            is VideoSourceResult.Failure -> error = result.message
                                         }
-                                        is VideoSourceResult.Failure -> error = result.message
+                                    } finally {
+                                        loadingMore = false
                                     }
-                                    loadingMore = false
                                 }
                             }
                         ) {
-                            if (loadingMore) CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
-                            else Text("Загрузить ещё")
+                            when {
+                                loadingMore -> CircularProgressIndicator(modifier = Modifier.size(17.dp), strokeWidth = 2.dp)
+                                error != null -> Text("Повторить загрузку")
+                                else -> Text("Загрузить ещё")
+                            }
                         }
                     }
                 }

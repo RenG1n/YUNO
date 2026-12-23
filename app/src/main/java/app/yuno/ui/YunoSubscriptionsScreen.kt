@@ -433,9 +433,6 @@ fun YunoSubscriptionsScreen(
                     }
                 }
             }
-            if (errors.isNotEmpty() && feed.isNotEmpty()) {
-                item { Text("Не удалось обновить некоторые каналы: ${errors.size}", color = Color(0xFFFFB36B)) }
-            }
         }
     }
 }
