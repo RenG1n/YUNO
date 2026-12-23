@@ -41,6 +41,10 @@ import coil.compose.AsyncImage
 import app.yuno.data.model.VideoComment
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
 
 private data class CommentsPaginationSnapshot(
     val lastVisibleIndex: Int,
@@ -63,10 +67,6 @@ internal fun mergeCommentPage(
 internal fun nextCommentPageToken(current: String?, next: String?): String? =
     next?.takeUnless { it == current }
 
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.collect
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.launch
 
 @Composable
 fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
