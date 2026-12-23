@@ -40,6 +40,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -59,6 +60,8 @@ import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 
 private const val SHORTS_QUERY = "youtube shorts #shorts короткие видео"
 
@@ -147,6 +150,9 @@ fun YunoShortsScreen(
                     mutableStateOf(mediaPlayer?.isPlaying == true)
                 }
                 var muted by remember { mutableStateOf(false) }
+                // Read the latest selected clip after a suspend call; an older
+                // stream response must never replace the clip now on screen.
+                val latestActiveVideoId by rememberUpdatedState(activeVideo?.id)
 
                 LaunchedEffect(activeVideo?.id, mediaPlayer, playbackRetry) {
                     val requestedVideo = activeVideo ?: return@LaunchedEffect
@@ -166,7 +172,18 @@ fun YunoShortsScreen(
                         // reject commands while the shared session is transitioning.
                         player.pause()
                         player.clearMediaItems()
-                        when (val result = YunoVideoSource.resolveStream(requestedVideo.id)) {
+                        val result = YunoVideoSource.resolveStream(requestedVideo.id)
+                        // LaunchedEffect cancellation is the primary guard. The
+                        // explicit checks also protect against a source that returns
+                        // after a blocking extractor call finishes late.
+                        currentCoroutineContext().ensureActive()
+                        if (!shouldApplyShortsPlaybackResult(
+                                requestedVideoId = requestedVideo.id,
+                                activeVideoId = latestActiveVideoId
+                            )
+                        ) return@LaunchedEffect
+
+                        when (result) {
                             is VideoSourceResult.Success -> {
                                 val streamUrl = result.value.streamUrl
                                 if (streamUrl.isNullOrBlank()) {

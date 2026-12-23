@@ -6,10 +6,19 @@ package app.yuno.ui
 import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.Video
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class YunoShortsPagingTest {
+    @Test
+    fun shouldApplyShortsPlaybackResult_rejectsResponseForPreviousClip() {
+        assertFalse(shouldApplyShortsPlaybackResult("clip-a", "clip-b"))
+        assertFalse(shouldApplyShortsPlaybackResult("clip-a", null))
+        assertTrue(shouldApplyShortsPlaybackResult("clip-a", "clip-a"))
+    }
+
     @Test
     fun mergeShortsPage_filtersRegularVideosAndDuplicateIds() {
         val existing = listOf(video("first", isShort = true))
