@@ -66,6 +66,7 @@ import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoVpnService
 import app.yuno.vpn.YunoLocalProxyService
 import app.yuno.vpn.YunoNeighboringServerSelector
+import app.yuno.vpn.YunoReconnectPolicy
 import app.yuno.vpn.YunoServerCountry
 import app.yuno.vpn.YunoXrayRuntime
 import androidx.core.content.ContextCompat

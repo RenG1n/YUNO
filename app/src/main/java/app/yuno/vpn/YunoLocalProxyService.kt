@@ -441,7 +441,6 @@ class YunoLocalProxyService : Service() {
         const val EXTRA_CONFIG_JSON = "app.yuno.localproxy.extra.CONFIG_JSON"
         const val EXTRA_LOCAL_PROXY_PORT = "app.yuno.localproxy.extra.PORT"
         private const val XRAY_HEALTH_CHECK_INTERVAL_MS = 2_500L
-        private const val MAX_RECONNECT_RETRY_MS = 60_000L
         private const val CHANNEL_ID = "yuno_local_proxy"
         private const val NOTIFICATION_ID = 7302
     }
