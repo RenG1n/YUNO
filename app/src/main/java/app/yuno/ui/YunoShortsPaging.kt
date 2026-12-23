@@ -6,13 +6,13 @@ package app.yuno.ui
 import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.Video
 
-/** Keep only short-form items and preserve the first occurrence of each video ID. */
 /** Ignore a resolved stream if the user has already selected another Shorts item. */
 internal fun shouldApplyShortsPlaybackResult(
     requestedVideoId: String,
     activeVideoId: String?
 ): Boolean = requestedVideoId == activeVideoId
 
+/** Keep only short-form items and preserve the first occurrence of each video ID. */
 internal fun mergeShortsPage(existing: List<Video>, incoming: List<Video>): List<Video> {
     val knownIds = existing.mapTo(mutableSetOf()) { it.id }
     val additions = incoming.filter { video ->

@@ -28,6 +28,12 @@ builds an Android AAR with gomobile in GitHub Actions.
 - The local SOCKS service monitors Android's default network and restarts Xray
   after Wi-Fi/mobile handover. During the transition the SOCKS route remains
   active and pooled HTTP connections are invalidated; requests stay fail-closed.
+- Both VPN modes require Android's internet-capable underlay/default network to
+  report NET_CAPABILITY_VALIDATED before publishing CONNECTED. The local SOCKS
+  mode also reevaluates readiness when capabilities change on the same Network
+  object (for example, after a captive portal is cleared).
+- CONNECTED still means Xray is running and Android validated the network; it
+  does not prove successful proxy authentication or end-to-end app traffic.
 - Runtime states and startup errors are persisted and broadcast to the UI.
 
 ## Supported configuration input

@@ -225,9 +225,15 @@ class YunoVpnService : VpnService() {
         }
     }
 
-    private fun isUnderlyingNetworkValidated(network: Network): Boolean =
-        connectivity.getNetworkCapabilities(network)
-            ?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+    private fun isUnderlyingNetworkValidated(network: Network): Boolean {
+        val capabilities = connectivity.getNetworkCapabilities(network)
+        val networkAvailable = capabilities != null &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+        val validated =
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        return yunoUnderlayReadiness(networkAvailable, validated) == YunoUnderlayReadiness.READY
+    }
 
     private fun stopEngine() {
         if (engineStarted) {

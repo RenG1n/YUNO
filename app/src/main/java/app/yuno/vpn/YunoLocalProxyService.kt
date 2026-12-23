@@ -37,19 +37,22 @@ class YunoLocalProxyService : Service() {
     private val reconnectRetry = object : Runnable {
         override fun run() {
             val config = activeConfig ?: return
-            if (engineStarted) return
-            if (connectivity.activeNetwork == null) {
-                scheduleReconnectRetry()
+            val network = connectivity.activeNetwork
+            if (network != lastNetwork) {
+                refreshDefaultNetwork()
+                return
+            }
+            if (engineStarted) {
+                updateDefaultNetworkReadiness()
+                return
+            }
+            if (network == null) {
+                updateDefaultNetworkReadiness()
                 return
             }
             try {
-                YunoXrayRuntime.startLocalProxy(config)
-                engineStarted = true
-                YunoProxyRouting.refreshActiveRoute()
-                reconnectRetryAttempt = 0
-                startXrayHealthCheck()
-                publishState(YunoVpnService.STATE_CONNECTED)
-                updateNotification("Локальный маршрут активен · трафик не проверен")
+                startLocalProxyEngine(config)
+                updateDefaultNetworkReadiness()
             } catch (failure: Exception) {
                 stopEngine(force = true)
                 publishState(
@@ -57,6 +60,7 @@ class YunoLocalProxyService : Service() {
                     failure.message?.take(180)?.ifBlank { null }
                         ?: "Не удалось восстановить локальный прокси. Повторная попытка…"
                 )
+                updateNotification("Повторное подключение…")
                 scheduleReconnectRetry()
             }
         }
@@ -165,14 +169,7 @@ class YunoLocalProxyService : Service() {
             startXrayHealthCheck()
             lastNetwork = connectivity.activeNetwork
             startNetworkMonitoring()
-
-            updateNotification("Локальный маршрут активен · трафик не проверен")
-            if (lastNetwork == null) {
-                publishState(YunoVpnService.STATE_RECONNECTING, "Ожидание физической сети…")
-                updateNotification("Ожидание сети…")
-            } else {
-                publishState(YunoVpnService.STATE_CONNECTED)
-            }
+            updateDefaultNetworkReadiness()
         } catch (failure: Exception) {
             stopXrayHealthCheck()
             stopNetworkMonitoring()
@@ -249,26 +246,25 @@ class YunoLocalProxyService : Service() {
     private fun refreshDefaultNetwork() {
         val config = activeConfig ?: return
         val current = connectivity.activeNetwork
-        if (current == lastNetwork) return
+        val networkChanged = current != lastNetwork
         lastNetwork = current
 
         if (current == null) {
             stopEngine()
-            publishState(YunoVpnService.STATE_RECONNECTING, "Ожидание физической сети…")
-            updateNotification("Ожидание сети…")
+            updateDefaultNetworkReadiness()
             return
         }
 
         try {
-            publishState(YunoVpnService.STATE_RECONNECTING, "Переподключение после смены сети…")
-            updateNotification("Перезапуск Xray после смены сети…")
-            stopEngine()
-            YunoXrayRuntime.startLocalProxy(config)
-            engineStarted = true
-            YunoProxyRouting.refreshActiveRoute()
-            startXrayHealthCheck()
-            publishState(YunoVpnService.STATE_CONNECTED)
-            updateNotification("Локальный маршрут активен · трафик не проверен")
+            if (networkChanged || !engineStarted) {
+                publishState(YunoVpnService.STATE_RECONNECTING, "Переподключение после смены сети…")
+                updateNotification("Перезапуск Xray после смены сети…")
+                stopEngine()
+                startLocalProxyEngine(config)
+            }
+            // Capabilities can change without the Network object changing
+            // (for example, when a captive portal becomes validated).
+            updateDefaultNetworkReadiness()
         } catch (failure: Exception) {
             // A failed native restart can leave partially initialized runtime state.
             stopEngine(force = true)
@@ -278,6 +274,50 @@ class YunoLocalProxyService : Service() {
             updateNotification("Повторное подключение…")
             scheduleReconnectRetry()
         }
+    }
+
+    private fun startLocalProxyEngine(config: String) {
+        handler.removeCallbacks(reconnectRetry)
+        YunoXrayRuntime.startLocalProxy(config)
+        engineStarted = true
+        // Restart Media3 only after the SOCKS listener is actually ready.
+        YunoProxyRouting.refreshActiveRoute()
+        reconnectRetryAttempt = 0
+        startXrayHealthCheck()
+    }
+
+    private fun isDefaultNetworkValidated(network: Network?): Boolean {
+        val capabilities = network?.let(connectivity::getNetworkCapabilities)
+        val networkAvailable =
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        val validated =
+            capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+        return yunoUnderlayReadiness(networkAvailable, validated) == YunoUnderlayReadiness.READY
+    }
+
+    private fun updateDefaultNetworkReadiness() {
+        val network = connectivity.activeNetwork
+        if (engineStarted && isDefaultNetworkValidated(network)) {
+            handler.removeCallbacks(reconnectRetry)
+            reconnectRetryAttempt = 0
+            publishState(YunoVpnService.STATE_CONNECTED)
+            updateNotification("Локальный маршрут активен · трафик не проверен")
+            return
+        }
+
+        val waitingForNetwork = network == null
+        publishState(
+            YunoVpnService.STATE_RECONNECTING,
+            if (waitingForNetwork) {
+                "Ожидание физической сети…"
+            } else {
+                "Сеть обнаружена, Android ещё не подтвердил доступ в интернет."
+            }
+        )
+        updateNotification(
+            if (waitingForNetwork) "Ожидание сети…" else "Ожидание проверки сети…"
+        )
+        scheduleReconnectRetry()
     }
 
     private fun stopEngine(force: Boolean = false) {

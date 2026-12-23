@@ -9,6 +9,14 @@ import org.junit.Test
 class YunoNetworkSelectorTest {
 
     @Test
+    fun validatedCapabilityWithoutInternetIsNotReady() {
+        assertEquals(
+            YunoUnderlayReadiness.NO_NETWORK,
+            yunoUnderlayReadiness(networkAvailable = false, validated = true)
+        )
+    }
+
+    @Test
     fun underlayReadinessWaitsForValidatedInternet() {
         assertEquals(
             YunoUnderlayReadiness.NO_NETWORK,
