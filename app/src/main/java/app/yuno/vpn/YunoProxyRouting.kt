@@ -18,6 +18,21 @@ import java.util.concurrent.CopyOnWriteArraySet
  * Xray SOCKS endpoint is active, HTTP clients in this process use it; otherwise
  * the previously configured system selector is preserved.
  */
+/**
+ * Restore the loopback guard after process death when YUNO-only routing had
+ * been requested. The guard deliberately remains active until explicit stop.
+ */
+internal fun shouldRestoreLocalProxyGuard(
+    mode: VpnRoutingMode,
+    persistedState: String?
+): Boolean =
+    mode == VpnRoutingMode.YUNO_ONLY && persistedState in setOf(
+        YunoVpnService.STATE_CONNECTING,
+        YunoVpnService.STATE_CONNECTED,
+        YunoVpnService.STATE_RECONNECTING,
+        YunoVpnService.STATE_ERROR
+    )
+
 object YunoProxyRouting {
     @Volatile
     private var activeProxy: Proxy? = null

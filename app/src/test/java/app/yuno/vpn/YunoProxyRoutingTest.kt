@@ -44,6 +44,16 @@ class YunoProxyRoutingTest {
     }
 
     @Test
+    fun localProxyGuardRestoresForPersistedYunoOnlySessions() {
+        assertTrue(shouldRestoreLocalProxyGuard(VpnRoutingMode.YUNO_ONLY, YunoVpnService.STATE_CONNECTING))
+        assertTrue(shouldRestoreLocalProxyGuard(VpnRoutingMode.YUNO_ONLY, YunoVpnService.STATE_CONNECTED))
+        assertTrue(shouldRestoreLocalProxyGuard(VpnRoutingMode.YUNO_ONLY, YunoVpnService.STATE_RECONNECTING))
+        assertTrue(shouldRestoreLocalProxyGuard(VpnRoutingMode.YUNO_ONLY, YunoVpnService.STATE_ERROR))
+        assertFalse(shouldRestoreLocalProxyGuard(VpnRoutingMode.YUNO_ONLY, YunoVpnService.STATE_DISCONNECTED))
+        assertFalse(shouldRestoreLocalProxyGuard(VpnRoutingMode.SELECTED_APPS, YunoVpnService.STATE_CONNECTED))
+    }
+
+    @Test
     fun localProxyActiveFlagTracksExplicitRouteState() {
         YunoProxyRouting.deactivateLocalProxy()
         assertFalse(YunoProxyRouting.isLocalProxyActive)

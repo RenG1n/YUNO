@@ -6,10 +6,10 @@ package app.yuno
 import android.app.Application
 import android.util.Log
 import app.yuno.vpn.YunoProxyRouting
+import app.yuno.vpn.shouldRestoreLocalProxyGuard
 import coil.ImageLoader
 import coil.ImageLoaderFactory
 import app.yuno.vpn.YunoHttpClient
-import app.yuno.vpn.VpnRoutingMode
 import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoVpnService
@@ -29,13 +29,7 @@ class YunoApplication : Application(), ImageLoaderFactory {
             YunoVpnService.STATE_PREFS,
             MODE_PRIVATE
         ).getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
-        val routeWasRequested = savedState in setOf(
-            YunoVpnService.STATE_CONNECTING,
-            YunoVpnService.STATE_CONNECTED,
-            YunoVpnService.STATE_RECONNECTING,
-            YunoVpnService.STATE_ERROR
-        )
-        if (routingMode == VpnRoutingMode.YUNO_ONLY && routeWasRequested) {
+        if (shouldRestoreLocalProxyGuard(routingMode, savedState)) {
             runCatching {
                 YunoProxyRouting.activateLocalProxy(XrayConfigBuilder.LOCAL_PROXY_PORT)
             }.onFailure { failure ->

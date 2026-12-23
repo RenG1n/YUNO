@@ -135,16 +135,24 @@ fun YunoVpnScreen(
         vpnError = statePreferences.getString(YunoVpnService.KEY_ERROR, null)
         // Persisted CONNECTED can survive an OS process kill. Reconcile it
         // against the native core before presenting an active VPN state.
-        if ((vpnState == YunoVpnService.STATE_CONNECTED ||
-                vpnState == YunoVpnService.STATE_RECONNECTING) &&
-            !YunoXrayRuntime.isRunning()
+        if (vpnState in setOf(
+                YunoVpnService.STATE_CONNECTING,
+                YunoVpnService.STATE_CONNECTED,
+                YunoVpnService.STATE_RECONNECTING
+            ) && !YunoXrayRuntime.isRunning()
         ) {
-            val staleMessage = "Процесс Xray не активен. Подключись повторно."
+            val staleMessage = if (routingStore.mode() == VpnRoutingMode.YUNO_ONLY) {
+                "Процесс Xray не активен после перезапуска. Прямой маршрут YUNO заблокирован до отключения или переподключения."
+            } else {
+                "Состояние Xray не подтверждено после перезапуска. Отключи VPN и подключись снова."
+            }
+            // Keep this as an error rather than DISCONNECTED so the UI exposes
+            // the explicit Disconnect action and never suggests a healthy route.
             statePreferences.edit()
-                .putString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
+                .putString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_ERROR)
                 .putString(YunoVpnService.KEY_ERROR, staleMessage)
                 .apply()
-            vpnState = YunoVpnService.STATE_DISCONNECTED
+            vpnState = YunoVpnService.STATE_ERROR
             vpnError = staleMessage
         }
         onDispose { context.unregisterReceiver(receiver) }

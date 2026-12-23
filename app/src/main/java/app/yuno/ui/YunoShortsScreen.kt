@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -134,6 +135,12 @@ fun YunoShortsScreen(
                                 ) {
                                     paginationError = result.message
                                 }
+                            }
+                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            if (refresh == requestedRefresh && nextPageCursor == token) {
+                                paginationError = failure.message ?: "Не удалось загрузить следующие Shorts."
                             }
                         } finally {
                             loadingMore = false
