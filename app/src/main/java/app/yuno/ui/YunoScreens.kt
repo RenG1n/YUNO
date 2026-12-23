@@ -66,6 +66,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.delay
@@ -271,6 +272,12 @@ fun YunoSearchScreen(
                         pageError = result.message
                     }
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (query.trim() == requestedQuery) {
+                    pageError = failure.message ?: "Не удалось загрузить следующую страницу."
+                }
             } finally {
                 loadingMore = false
             }
@@ -317,6 +324,12 @@ fun YunoSearchScreen(
                     is VideoSourceResult.Failure -> if (query.trim() == requestedUrl) {
                         playlistMoreError = result.message
                     }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (query.trim() == requestedUrl) {
+                    playlistMoreError = failure.message ?: "Не удалось загрузить следующую страницу плейлиста."
                 }
             } finally {
                 playlistLoadingMore = false
@@ -536,7 +549,9 @@ fun YunoSearchScreen(
                                 onClick = {
                                     val cursor = playlistNextPage ?: return@TextButton
                                     val requestedUrl = query.trim()
+                                    if (playlistLoadingMore || cursorQuery != requestedUrl) return@TextButton
                                     scope.launch {
+                                        if (query.trim() != requestedUrl) return@launch
                                         playlistLoadingMore = true
                                         playlistMoreError = null
                                         try {
@@ -549,6 +564,12 @@ fun YunoSearchScreen(
                                                 is VideoSourceResult.Failure -> if (query.trim() == requestedUrl) {
                                                     playlistMoreError = result.message
                                                 }
+                                            }
+                                        } catch (cancelled: CancellationException) {
+                                            throw cancelled
+                                        } catch (failure: Exception) {
+                                            if (query.trim() == requestedUrl) {
+                                                playlistMoreError = failure.message ?: "Не удалось загрузить следующую страницу плейлиста."
                                             }
                                         } finally {
                                             playlistLoadingMore = false
@@ -588,8 +609,9 @@ fun YunoSearchScreen(
                             TextButton(onClick = {
                                 val requestedQuery = query.trim()
                                 val token = nextPageCursor ?: return@TextButton
-                                if (loadingMore) return@TextButton
+                                if (loadingMore || cursorQuery != requestedQuery) return@TextButton
                                 scope.launch {
+                                    if (query.trim() != requestedQuery) return@launch
                                     loadingMore = true
                                     pageError = null
                                     try {
@@ -600,6 +622,12 @@ fun YunoSearchScreen(
                                                 nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
                                             }
                                             is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) pageError = result.message
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        if (query.trim() == requestedQuery) {
+                                            pageError = failure.message ?: "Не удалось загрузить следующую страницу."
                                         }
                                     } finally {
                                         loadingMore = false
