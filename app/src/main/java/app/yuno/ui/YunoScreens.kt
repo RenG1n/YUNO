@@ -770,7 +770,7 @@ fun YunoWatchScreen(
         loading = false
     }
 
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(YunoVisual.Background)) {
         if (!playerFullscreen && !inPictureInPictureMode) {
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
