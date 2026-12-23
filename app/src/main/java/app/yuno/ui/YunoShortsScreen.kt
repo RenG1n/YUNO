@@ -60,6 +60,8 @@ import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.CancellationException
 
+private const val SHORTS_QUERY = "youtube shorts #shorts короткие видео"
+
 @Composable
 fun YunoShortsScreen(
     modifier: Modifier = Modifier,
@@ -512,7 +514,4 @@ fun YunoShortsScreen(
         }
     }
 
-    private companion object {
-        const val SHORTS_QUERY = "youtube shorts #shorts короткие видео"
-    }
 }
