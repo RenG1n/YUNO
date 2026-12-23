@@ -55,6 +55,7 @@ import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collect
 import androidx.compose.runtime.snapshotFlow
@@ -100,11 +101,18 @@ fun YunoChannelScreen(
         nextPageCursor = null
         loadingMore = false
         moreError = null
-        when (val result = YunoVideoSource.getChannelVideoPage(channel.url, null)) {
-            is VideoSourceResult.Success -> { details = result.value.details; videos = result.value.videos; nextPageCursor = result.value.nextPageCursor }
-            is VideoSourceResult.Failure -> error = result.message
+        try {
+            when (val result = YunoVideoSource.getChannelVideoPage(channel.url, null)) {
+                is VideoSourceResult.Success -> { details = result.value.details; videos = result.value.videos; nextPageCursor = result.value.nextPageCursor }
+                is VideoSourceResult.Failure -> error = result.message
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            error = failure.message ?: "Не удалось загрузить канал. Попробуй обновить страницу."
+        } finally {
+            loading = false
         }
-        loading = false
     }
 
     LaunchedEffect(channel.url, refreshVersion) {
@@ -147,6 +155,12 @@ fun YunoChannelScreen(
                     is VideoSourceResult.Failure -> if (channel.url == requestedUrl) {
                         moreError = result.message
                     }
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                if (channel.url == requestedUrl) {
+                    moreError = failure.message ?: "Не удалось загрузить следующие видео."
                 }
             } finally {
                 if (channel.url == requestedUrl) loadingMore = false
