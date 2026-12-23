@@ -464,9 +464,13 @@ fun YunoVpnScreen(
                         }
                     ) {
                         Text(
-                            if (diagnosticBusy) "Проверка…"
-                            else if (vpnActive) "Проверить маршрут"
-                            else "Проверить сервер"
+                            when {
+                                diagnosticBusy -> "Проверка…"
+                                vpnActive -> "Проверить маршрут"
+                                configs.firstOrNull { it.id == selectedConfigId }?.protocol
+                                    ?.let(::isUdpTransportProtocol) == true -> "Как проверить UDP"
+                                else -> "Проверить сервер"
+                            }
                         )
                     }
                     Text(

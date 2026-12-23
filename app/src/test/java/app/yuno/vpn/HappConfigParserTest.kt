@@ -9,6 +9,14 @@ import org.junit.Test
 
 class HappConfigParserTest {
     @Test
+    fun explainsXrayJsonRequirementForGenericWireGuardUri() {
+        val result = HappConfigParser.parse("wireguard://edge.example.net:51820")
+
+        assertTrue(result is ConfigImportResult.Failure)
+        assertTrue((result as ConfigImportResult.Failure).message.contains("Xray JSON outbound"))
+    }
+
+    @Test
     fun parsesVlessRealityShareLinkAndKeepsTransportParameters() {
         val input = "vless://00000000-0000-4000-8000-000000000001@edge.example.net:443" +
             "?type=ws&security=reality&sni=cdn.example.net&fp=chrome&pbk=public-key&sid=abcd" +

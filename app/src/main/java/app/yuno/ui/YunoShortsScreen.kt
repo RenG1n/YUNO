@@ -256,6 +256,11 @@ fun YunoShortsScreen(
                         ) {
                             player.pause()
                             player.clearMediaItems()
+                            if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
+                                // Shorts mute is local to this screen; do not
+                                // leave the shared player muted for normal videos.
+                                player.volume = 1f
+                            }
                         }
                     }
                 }

@@ -55,7 +55,6 @@
                 <data android:scheme="hysteria2" />
                 <data android:scheme="hy2" />
                 <data android:scheme="happ" />
-                <data android:scheme="wireguard" />
             </intent-filter>
         </activity>
         <service

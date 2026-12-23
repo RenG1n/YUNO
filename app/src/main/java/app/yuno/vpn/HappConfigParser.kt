@@ -45,6 +45,11 @@ object HappConfigParser {
                 "Зашифрованные подписки Happ пока не поддерживаются: нужен отдельный совместимый механизм расшифровки."
             )
         }
+        if (text.startsWith("wireguard://", true)) {
+            return ConfigImportResult.Failure(
+                "Универсальные ссылки wireguard:// пока не поддерживаются. Для импорта WireGuard используй Xray JSON outbound."
+            )
+        }
 
         val candidates = text.lineSequence().map(String::trim)
             .filter { it.isNotEmpty() && !it.startsWith("#") }.toList()
