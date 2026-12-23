@@ -358,20 +358,31 @@ fun YunoChannelScreen(
                         Button(
                             onClick = {
                                 val token = nextPageCursor ?: return@Button
+                                if (loadingMore) return@Button
+                                val requestedUrl = channel.url
                                 scope.launch {
+                                    if (channel.url != requestedUrl) return@launch
                                     loadingMore = true
                                     moreError = null
                                     try {
-                                        when (val result = YunoVideoSource.getChannelVideoPage(channel.url, token)) {
-                                            is VideoSourceResult.Success -> {
+                                        when (val result = YunoVideoSource.getChannelVideoPage(requestedUrl, token)) {
+                                            is VideoSourceResult.Success -> if (channel.url == requestedUrl) {
                                                 val known = videos.mapTo(mutableSetOf()) { it.id }
                                                 videos = videos + result.value.videos.filter { known.add(it.id) }
                                                 nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
                                             }
-                                            is VideoSourceResult.Failure -> moreError = result.message
+                                            is VideoSourceResult.Failure -> if (channel.url == requestedUrl) {
+                                                moreError = result.message
+                                            }
+                                        }
+                                    } catch (cancelled: CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        if (channel.url == requestedUrl) {
+                                            moreError = failure.message ?: "Не удалось загрузить следующие видео."
                                         }
                                     } finally {
-                                        loadingMore = false
+                                        if (channel.url == requestedUrl) loadingMore = false
                                     }
                                 }
                             },

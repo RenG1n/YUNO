@@ -297,7 +297,9 @@ fun YunoDiscoverScreen(
                             val requestedCategory = selected
                             val categoryQuery = discoverCategories[requestedCategory].query
                             val token = nextPageCursor ?: return@Button
+                            if (loadingMore) return@Button
                             scope.launch {
+                                if (selected != requestedCategory) return@launch
                                 loadingMore = true
                                 pageError = null
                                 try {
