@@ -59,6 +59,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 
 private data class SubscriptionPaginationSnapshot(
     val lastVisibleIndex: Int,
@@ -113,6 +114,13 @@ fun YunoSubscriptionsScreen(
                     pageErrorChannelUrl = channel.url
                 }
             }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (subscriptions.any { it.url == channel.url }) {
+                pageError = failure.message ?: "Не удалось загрузить следующую страницу подписок."
+                pageErrorChannelUrl = channel.url
+            }
         } finally {
             loadingMore = false
         }
@@ -161,6 +169,10 @@ fun YunoSubscriptionsScreen(
                 feed = mergeSubscriptionFeed(emptyList(), loaded)
                 nextPageCursors = cursors
                 errors = failed
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                errors = listOf(failure.message ?: "Не удалось загрузить ленту подписок.")
             } finally {
                 loading = false
             }
