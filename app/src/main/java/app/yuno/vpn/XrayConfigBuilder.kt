@@ -114,8 +114,9 @@ object XrayConfigBuilder {
                     else -> rawProtocol == protocolName(config.protocol)
                 }
                 require(protocolMatches) { "JSON outbound не соответствует выбранному протоколу." }
-                val settings = parsed.optJSONObject("settings")
-                    ?: error("В JSON outbound отсутствует settings.")
+                val settings = requireNotNull(parsed.optJSONObject("settings")) {
+                    "В JSON outbound отсутствует settings."
+                }
                 validateImportedStreamSettings(parsed.optJSONObject("streamSettings"))
                 if (config.protocol == ProxyProtocol.WIREGUARD) {
                     validateWireGuardSettings(settings)
