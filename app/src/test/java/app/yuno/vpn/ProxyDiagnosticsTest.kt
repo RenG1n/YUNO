@@ -11,6 +11,19 @@ import org.junit.Assert.assertThrows
 
 class ProxyDiagnosticsTest {
     @Test
+    fun acceptsSafeAsciiDiagnosticHostnames() {
+        assertTrue(isSafeDiagnosticHost("www.youtube.com"))
+        assertTrue(isSafeDiagnosticHost("edge-01.example.net"))
+    }
+
+    @Test
+    fun rejectsHttpHeaderInjectionInDiagnosticHost() {
+        assertFalse(isSafeDiagnosticHost("youtube.com\\r\\nX-Injected: yes"))
+        assertFalse(isSafeDiagnosticHost(""))
+        assertFalse(isSafeDiagnosticHost("youtube.com/path"))
+    }
+
+    @Test
     fun parsesSuccessfulYoutubeNoContentResponse() {
         assertTrue(parseHttpStatusCode("HTTP/1.1 204 No Content") == 204)
     }

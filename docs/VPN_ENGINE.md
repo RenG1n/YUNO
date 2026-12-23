@@ -41,11 +41,12 @@ The VPN screen includes a direct TCP endpoint diagnostic for TCP-based protocols
 It resolves the configured server on a physical network and measures TCP
 connection time; this does not authenticate to the proxy. For YUNO-only mode,
 the live route diagnostic connects to the local SOCKS5 inbound, sends a CONNECT
-request for www.youtube.com:443 through Xray, and performs a TLS handshake with
-certificate-chain and hostname validation. This verifies an outbound HTTPS/TLS
-connection through the configured Xray route, but does not prove that YouTube
-video playback or every app network stack works end-to-end. Hysteria2 is covered
-by the Xray route test rather than a direct TCP port probe.
+request for www.youtube.com:443 through Xray, validates the TLS certificate chain
+and hostname, then requests /generate_204 and requires a successful HTTP 2xx
+response. This proves an HTTPS request/response through the configured Xray route,
+but does not prove YouTube video extraction or playback, nor every app network
+stack end-to-end. Hysteria2 is covered by the Xray route test rather than a
+direct TCP port probe.
 
 ## Build and automated checks
 

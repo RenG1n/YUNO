@@ -26,6 +26,12 @@ data class ProxyDiagnosticResult(
     val message: String
 )
 
+/** Only allow an ASCII DNS hostname or IPv4 literal in the HTTP Host header. */
+internal fun isSafeDiagnosticHost(host: String): Boolean =
+    host.isNotBlank() && host.length <= 253 && host.all {
+        it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '.' || it == '-'
+    }
+
 /** Return a valid HTTP status code from an HTTP/1.x status line. */
 internal fun parseHttpStatusCode(statusLine: String): Int? {
     val parts = statusLine.trim().split(Regex("\\s+"), limit = 3)
@@ -107,7 +113,7 @@ object ProxyDiagnostics {
         timeoutMs: Int = 5_000
     ): ProxyDiagnosticResult = withContext(Dispatchers.IO) {
         require(localPort in 1..65535) { "Некорректный локальный SOCKS-порт." }
-        require(destinationHost.isNotBlank() && destinationHost.toByteArray(Charsets.UTF_8).size <= 255) {
+        require(isSafeDiagnosticHost(destinationHost)) {
             "Некорректное имя узла для проверки."
         }
         require(destinationPort in 1..65535) { "Некорректный порт назначения." }

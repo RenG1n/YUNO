@@ -26,8 +26,13 @@ device. Complete this checklist before calling the affected feature ready.
 - [ ] Verify DNS and IPv4/IPv6 behaviour with independent leak tests while the
       selected app is using the tunnel. Do not infer leak resistance from the
       presence of TUN routes alone.
-- [ ] Verify real traffic through the proxy. A successful Xray start or TCP
-      port probe alone is not proof of proxy authentication or internet access.
+- [ ] In YUNO-only mode, run the route diagnostic and confirm a successful
+      HTTP response from www.youtube.com through SOCKS5/Xray. A successful
+      Xray start or TCP port probe alone is not proof of proxy authentication.
+- [ ] Open a real YouTube video and several Shorts while YUNO-only is active;
+      confirm playback and thumbnails load without direct-network fallback.
+- [ ] Repeat the HTTP route diagnostic after Wi-Fi/mobile handover and after
+      restoring connectivity from airplane mode.
 
 ## Playback and Android media controls
 
