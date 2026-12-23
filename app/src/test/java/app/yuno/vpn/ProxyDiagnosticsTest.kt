@@ -11,6 +11,28 @@ import org.junit.Assert.assertThrows
 
 class ProxyDiagnosticsTest {
     @Test
+    fun parsesSuccessfulYoutubeNoContentResponse() {
+        assertTrue(parseHttpStatusCode("HTTP/1.1 204 No Content") == 204)
+    }
+
+    @Test
+    fun parsesOrdinaryHttpSuccessResponse() {
+        assertTrue(parseHttpStatusCode("HTTP/1.1 200 OK") == 200)
+    }
+
+    @Test
+    fun parsesHttpFailureStatusForDiagnostic() {
+        assertTrue(parseHttpStatusCode("HTTP/1.1 403 Forbidden") == 403)
+    }
+
+    @Test
+    fun rejectsMalformedHttpStatusLines() {
+        assertTrue(parseHttpStatusCode("not an HTTP response") == null)
+        assertTrue(parseHttpStatusCode("HTTP/2 200 OK") == null)
+        assertTrue(parseHttpStatusCode("HTTP/1.1 20 OK") == null)
+    }
+
+    @Test
     fun tcpServerProbeIsSkippedForUdpBasedProfiles() {
         assertTrue(isUdpTransportProtocol(ProxyProtocol.WIREGUARD))
         assertTrue(isUdpTransportProtocol(ProxyProtocol.HYSTERIA2))

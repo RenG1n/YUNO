@@ -6,8 +6,11 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.SystemClock
+import java.io.BufferedReader
 import java.io.IOException
 import java.io.InputStream
+import java.io.InputStreamReader
+import java.io.OutputStreamWriter
 import java.net.InetSocketAddress
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLHandshakeException
@@ -22,6 +25,14 @@ data class ProxyDiagnosticResult(
     val latencyMs: Long?,
     val message: String
 )
+
+/** Return a valid HTTP status code from an HTTP/1.x status line. */
+internal fun parseHttpStatusCode(statusLine: String): Int? {
+    val parts = statusLine.trim().split(Regex("\\s+"), limit = 3)
+    if (parts.size < 2 || (parts[0] != "HTTP/1.0" && parts[0] != "HTTP/1.1")) return null
+    val code = parts[1].toIntOrNull() ?: return null
+    return code.takeIf { it in 100..599 && parts[1].length == 3 }
+}
 
 /** WireGuard and Hysteria2 use UDP, so a TCP port probe would be misleading. */
 internal fun isUdpTransportProtocol(protocol: ProxyProtocol): Boolean =
@@ -84,10 +95,10 @@ object ProxyDiagnostics {
     }
 
     /**
-     * Verifies SOCKS5 CONNECT and a certificate-validated TLS handshake through
-     * the running local Xray listener. This does not start Xray and must only
-     * be called while the local proxy service is active. The destination is
-     * sent as a domain name, so DNS resolution is performed by Xray.
+     * Verifies SOCKS5 CONNECT, a certificate-validated TLS handshake and an
+     * HTTP response through the running local Xray listener. This does not
+     * start Xray and must only be called while the local proxy service is active.
+     * The destination is sent as a domain name, so DNS resolution is performed by Xray.
      */
     suspend fun checkHttpsThroughLocalSocks(
         localPort: Int = XrayConfigBuilder.LOCAL_PROXY_PORT,
@@ -103,6 +114,7 @@ object ProxyDiagnostics {
         require(timeoutMs > 0) { "Тайм-аут должен быть положительным." }
 
         val startedAt = SystemClock.elapsedRealtime()
+        var httpStatusCode: Int? = null
         try {
             Socket().use { socket ->
                 socket.connect(InetSocketAddress("127.0.0.1", localPort), timeoutMs)
