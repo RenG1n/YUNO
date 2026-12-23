@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -35,6 +36,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -45,12 +48,27 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import app.yuno.data.model.ChannelSubscription
+import app.yuno.data.model.ChannelVideoPage
+import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.launch
+
+private data class SubscriptionPaginationSnapshot(
+    val lastVisibleIndex: Int,
+    val totalItemsCount: Int,
+    val cursorUrls: Set<String>,
+    val loading: Boolean,
+    val loadingMore: Boolean,
+    val pageError: String?,
+    val hasVideos: Boolean
+)
 
 @Composable
 fun YunoSubscriptionsScreen(
@@ -65,20 +83,63 @@ fun YunoSubscriptionsScreen(
     var errors by remember { mutableStateOf<List<String>>(emptyList()) }
     var refreshVersion by remember { mutableStateOf(0) }
     var manageSubscriptions by remember { mutableStateOf(false) }
+    var nextPageCursors by remember { mutableStateOf<Map<String, ExtractorPageCursor>>(emptyMap()) }
+    var loadingMore by remember { mutableStateOf(false) }
+    var pageError by remember { mutableStateOf<String?>(null) }
+    var pageErrorChannelUrl by remember { mutableStateOf<String?>(null) }
+    var nextChannelStartIndex by remember { mutableStateOf(0) }
+    var lastAutomaticViewport by remember { mutableStateOf<Pair<Int, Int>?>(null) }
+    val feedListState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+
+    suspend fun loadNextPage(channel: ChannelSubscription, cursor: ExtractorPageCursor) {
+        if (loadingMore) return
+        loadingMore = true
+        pageError = null
+        pageErrorChannelUrl = null
+        try {
+            when (val result = YunoVideoSource.getChannelVideoPage(channel.url, cursor)) {
+                is VideoSourceResult.Success -> if (subscriptions.any { it.url == channel.url }) {
+                    feed = mergeSubscriptionFeed(feed, result.value.videos)
+                    val nextCursor = result.value.nextPageCursor?.takeUnless { it == cursor }
+                    nextPageCursors = if (nextCursor == null) {
+                        nextPageCursors - channel.url
+                    } else {
+                        nextPageCursors + (channel.url to nextCursor)
+                    }
+                }
+                is VideoSourceResult.Failure -> if (subscriptions.any { it.url == channel.url }) {
+                    pageError = result.message
+                    pageErrorChannelUrl = channel.url
+                }
+            }
+        } finally {
+            loadingMore = false
+        }
+    }
 
     LaunchedEffect(subscriptions, refreshVersion) {
         errors = emptyList()
+        feed = emptyList()
+        nextPageCursors = emptyMap()
+        loadingMore = false
+        pageError = null
+        pageErrorChannelUrl = null
+        nextChannelStartIndex = 0
+        lastAutomaticViewport = null
+        feedListState.scrollToItem(0)
+
         if (subscriptions.isNotEmpty()) {
             loading = true
             try {
-                // Process small batches instead of creating one coroutine for every
-                // subscribed channel. Network concurrency stays capped at three.
-                val results = mutableListOf<Pair<ChannelSubscription, VideoSourceResult<List<Video>>>>()
+                // Fetch the first page in batches of three channels to cap network
+                // concurrency, while keeping a continuation cursor for each channel.
+                val results = mutableListOf<Pair<ChannelSubscription, VideoSourceResult<ChannelVideoPage>>>()
                 subscriptions.chunked(3).forEach { batch ->
                     val batchResults = coroutineScope {
                         batch.map { channel ->
                             async {
-                                channel to YunoVideoSource.getChannelVideos(channel.url)
+                                channel to YunoVideoSource.getChannelVideoPage(channel.url, null)
                             }
                         }.awaitAll()
                     }
@@ -87,27 +148,69 @@ fun YunoSubscriptionsScreen(
 
                 val loaded = mutableListOf<Video>()
                 val failed = mutableListOf<String>()
+                val cursors = linkedMapOf<String, ExtractorPageCursor>()
                 results.forEach { (channel, result) ->
                     when (result) {
-                        is VideoSourceResult.Success -> loaded += result.value
+                        is VideoSourceResult.Success -> {
+                            loaded += result.value.videos
+                            result.value.nextPageCursor?.let { cursors[channel.url] = it }
+                        }
                         is VideoSourceResult.Failure -> failed += "${channel.name}: ${result.message}"
                     }
                 }
-                feed = loaded.distinctBy { it.id }.sortedWith(
-                    compareByDescending<Video> { it.uploadTimestampMs ?: Long.MIN_VALUE }
-                        .thenByDescending { it.viewCount ?: 0L }
-                )
+                feed = mergeSubscriptionFeed(emptyList(), loaded)
+                nextPageCursors = cursors
                 errors = failed
             } finally {
                 loading = false
             }
         } else {
-            feed = emptyList()
             loading = false
         }
     }
 
+    LaunchedEffect(subscriptions, refreshVersion) {
+        snapshotFlow {
+            val layout = feedListState.layoutInfo
+            SubscriptionPaginationSnapshot(
+                lastVisibleIndex = layout.visibleItemsInfo.lastOrNull()?.index ?: -1,
+                totalItemsCount = layout.totalItemsCount,
+                cursorUrls = nextPageCursors.keys.toSet(),
+                loading = loading,
+                loadingMore = loadingMore,
+                pageError = pageError,
+                hasVideos = feed.isNotEmpty()
+            )
+        }.distinctUntilChanged().collect { state ->
+            if (
+                state.loading ||
+                state.loadingMore ||
+                state.pageError != null ||
+                !state.hasVideos ||
+                state.cursorUrls.isEmpty() ||
+                state.lastVisibleIndex < (state.totalItemsCount - 4).coerceAtLeast(0)
+            ) {
+                return@collect
+            }
+
+            val viewport = state.lastVisibleIndex to state.totalItemsCount
+            if (lastAutomaticViewport == viewport) return@collect
+
+            val index = nextSubscriptionIndex(
+                subscriptions,
+                state.cursorUrls,
+                nextChannelStartIndex
+            ) ?: return@collect
+            val channel = subscriptions[index]
+            val cursor = nextPageCursors[channel.url] ?: return@collect
+            lastAutomaticViewport = viewport
+            nextChannelStartIndex = (index + 1) % subscriptions.size
+            loadNextPage(channel, cursor)
+        }
+    }
+
     LazyColumn(
+        state = feedListState,
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -297,6 +400,36 @@ fun YunoSubscriptionsScreen(
                                 )
                             }
                         }
+                    }
+                }
+            }
+            if (loadingMore) {
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                        Text("  Загружаем новые видео…", color = YunoVisual.Muted)
+                    }
+                }
+            }
+            if (pageError != null) {
+                item {
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(pageError.orEmpty(), color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
+                        val failedChannel = subscriptions.firstOrNull { it.url == pageErrorChannelUrl }
+                        val failedCursor = failedChannel?.let { nextPageCursors[it.url] }
+                        TextButton(
+                            onClick = {
+                                if (failedChannel != null && failedCursor != null) {
+                                    scope.launch { loadNextPage(failedChannel, failedCursor) }
+                                }
+                            },
+                            enabled = !loadingMore && failedChannel != null && failedCursor != null,
+                            contentPadding = PaddingValues(0.dp)
+                        ) { Text("Повторить загрузку") }
                     }
                 }
             }

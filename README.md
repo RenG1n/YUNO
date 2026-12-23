@@ -28,7 +28,7 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Local watch history and saved videos
 - [x] Local channel subscriptions (device-local, not Google account sync)
 - [x] Channel pages with avatar, banner, description, subscriber count when exposed by the extractor, verification state and paginated video list
-- [x] Subscription feed sorted by upload date, newest first
+- [x] Subscription feed sorted by upload date, newest first, with automatic per-channel pagination as the list is scrolled
 - [x] Related-video suggestions based on the most recently watched video
 - [x] Category-based discovery backed by real YouTube searches
 - [x] Vertical Shorts feed using NewPipe's short-form metadata rather than duration alone
@@ -41,7 +41,10 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Per-app VPN routing for explicitly selected launchable apps
 - [x] Local SOCKS-based YUNO-only routing for NewPipe Extractor, Coil images and Media3 OkHttp requests, isolated from other app processes
 - [x] Physical-network change detection and tunnel engine restart/recovery handling
-- [x] TCP reachability diagnostic for TCP-based proxy endpoints
+- [x] Xray Java binding and native library presence verified in every ABI APK during CI
+- [x] Native Xray running-state checks after startup and during service health monitoring
+- [x] Direct TCP reachability diagnostic for TCP-based proxy endpoints
+- [x] YUNO-only route diagnostic using SOCKS5 CONNECT plus a certificate-validated TLS handshake to YouTube
 
 ## Current limitations
 
@@ -51,8 +54,8 @@ The project is under active development. A successful CI build confirms compilat
 - NewPipe Extractor may stop working temporarily if YouTube changes its website/API or requires additional anti-bot verification. Some videos may be unavailable because of age, region, account or DRM restrictions.
 - Happ encrypted subscription containers (happ://crypto / happ://crypt / happ://crypt5) are deliberately rejected because their private decryption keys are not available to YUNO. Import support is limited to the public URI and Xray JSON formats handled by the parser; not every advanced Happ/Xray feature has been verified.
 - YUNO-only routing uses a local Xray SOCKS service inside the app process. NewPipe Extractor, Coil image loading and Media3 playback share its process-local HTTP proxy route. The system TUN mode remains separate and routes only selected third-party apps. The local route still needs physical-device checks for DNS, failure and lifecycle behaviour; arbitrary native sockets are not automatically captured by the Java proxy selector.
-- VPN CONNECTED indicates that the Xray start call returned successfully; it does not yet prove that the configured server authenticated or that Internet traffic successfully passed through the tunnel.
-- The current proxy diagnostic tests TCP reachability only. It does not authenticate to the proxy or prove end-to-end tunnel traffic. Hysteria2 uses UDP and therefore cannot be assessed by this TCP diagnostic.
+- VPN CONNECTED indicates that the native Xray instance reports itself running; it does not by itself prove that the configured server authenticated or that application Internet traffic successfully passed through the route.
+- The direct server check only tests TCP reachability. In YUNO-only mode, the route diagnostic additionally performs SOCKS5 CONNECT and a certificate-validated TLS handshake to YouTube through Xray. This verifies one HTTPS destination, not every video, CDN, DNS or native-socket path. The selected-app TUN mode cannot currently be end-to-end tested from YUNO itself because YUNO is deliberately excluded from its own VPN allow-list. Hysteria2 uses UDP and is not assessed by the direct TCP check.
 - IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
 - Background playback compiles into the app but still needs physical-device checks for media notification, lock-screen controls, audio focus, headphone disconnect and task removal.
 - Picture-in-Picture compiles into the app but still needs testing with actual devices and Android launchers.

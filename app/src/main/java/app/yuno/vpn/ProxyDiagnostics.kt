@@ -170,10 +170,15 @@ object ProxyDiagnostics {
 internal fun readSocks5ConnectReply(input: InputStream): Boolean {
     val header = readSocksBytes(input, 4)
     if (header[0] != 0x05.toByte()) throw IOException("Invalid SOCKS version.")
+    if (header[2] != 0.toByte()) throw IOException("Invalid SOCKS reserved field.")
     val status = header[1].toInt() and 0xff
     val addressLength = when (header[3].toInt() and 0xff) {
         0x01 -> 4
-        0x03 -> readSocksBytes(input, 1)[0].toInt() and 0xff
+        0x03 -> {
+            val domainLength = readSocksBytes(input, 1)[0].toInt() and 0xff
+            if (domainLength == 0) throw IOException("Empty SOCKS bind domain.")
+            domainLength
+        }
         0x04 -> 16
         else -> throw IOException("Invalid SOCKS address type.")
     }

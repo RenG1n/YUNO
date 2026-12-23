@@ -52,4 +52,28 @@ class ProxyDiagnosticsTest {
             readSocks5ConnectReply(ByteArrayInputStream(reply))
         }
     }
+
+    @Test
+    fun rejectsNonZeroReservedField() {
+        val reply = byteArrayOf(0x05, 0x00, 0x01, 0x01, 127.toByte(), 0, 0, 1, 0, 80)
+        assertThrows(IOException::class.java) {
+            readSocks5ConnectReply(ByteArrayInputStream(reply))
+        }
+    }
+
+    @Test
+    fun rejectsEmptyDomainAddress() {
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x03, 0x00)
+        assertThrows(IOException::class.java) {
+            readSocks5ConnectReply(ByteArrayInputStream(reply))
+        }
+    }
+
+    @Test
+    fun rejectsUnknownAddressType() {
+        val reply = byteArrayOf(0x05, 0x00, 0x00, 0x05)
+        assertThrows(IOException::class.java) {
+            readSocks5ConnectReply(ByteArrayInputStream(reply))
+        }
+    }
 }
