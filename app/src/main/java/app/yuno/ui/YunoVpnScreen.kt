@@ -64,6 +64,8 @@ import app.yuno.vpn.VpnRoutingStore
 import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoVpnService
 import app.yuno.vpn.YunoLocalProxyService
+import app.yuno.vpn.YunoNeighboringServerSelector
+import app.yuno.vpn.YunoServerCountry
 import app.yuno.vpn.YunoXrayRuntime
 import androidx.core.content.ContextCompat
 import app.yuno.vpn.HappSubscriptionImporter
@@ -82,6 +84,23 @@ fun YunoVpnScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var routingMode by remember(routingStore) { mutableStateOf(routingStore.mode()) }
+    val connectionPreferences = remember(context) {
+        context.getSharedPreferences("yuno_connection_preferences", android.content.Context.MODE_PRIVATE)
+    }
+    var originCountry by remember(connectionPreferences) {
+        mutableStateOf(
+            runCatching {
+                YunoServerCountry.valueOf(
+                    connectionPreferences.getString("origin_country", YunoServerCountry.GERMANY.name)
+                        ?: YunoServerCountry.GERMANY.name
+                )
+            }.getOrDefault(YunoServerCountry.GERMANY)
+        )
+    }
+    var autoSelectNeighbor by remember(connectionPreferences) {
+        mutableStateOf(connectionPreferences.getBoolean("auto_select_neighbor", false))
+    }
+    var showOriginCountryDialog by remember { mutableStateOf(false) }
     var selectedPackages by remember(routingStore) { mutableStateOf(routingStore.selectedPackages()) }
     val installedApps = remember(context) {
         val launcherIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -191,9 +210,17 @@ fun YunoVpnScreen(
     }
 
     fun connectSelected() {
-        val config = configs.firstOrNull { it.id == selectedConfigId }
+        val config = if (autoSelectNeighbor) {
+            YunoNeighboringServerSelector.select(configs, originCountry)
+        } else {
+            configs.firstOrNull { it.id == selectedConfigId }
+        }
         if (config == null) {
-            message = "Сначала выбери сохранённый сервер."
+            message = if (autoSelectNeighbor) {
+                "Не найден сервер в соседних странах для ${originCountry.displayName}. Импортируй подходящий профиль или выбери сервер вручную."
+            } else {
+                "Сначала выбери сохранённый сервер."
+            }
             error = true
             return
         }
@@ -204,6 +231,7 @@ fun YunoVpnScreen(
         }
         if (routingMode == VpnRoutingMode.YUNO_ONLY) {
             try {
+                selectedConfigId = config.id
                 val localConfig = XrayConfigBuilder.buildLocalProxy(config)
                 val serviceIntent = Intent(context, YunoLocalProxyService::class.java).apply {
                     action = YunoLocalProxyService.ACTION_START
@@ -214,7 +242,11 @@ fun YunoVpnScreen(
                     )
                 }
                 ContextCompat.startForegroundService(context, serviceIntent)
-                message = "Запрос на запуск локального маршрута YUNO отправлен."
+                message = if (autoSelectNeighbor) {
+                    "Автовыбор: ${config.name} · ${originCountry.displayName}. Запрос на запуск маршрута YUNO отправлен."
+                } else {
+                    "Запрос на запуск локального маршрута YUNO отправлен."
+                }
                 error = false
             } catch (failure: Exception) {
                 message = failure.message ?: "Не удалось подготовить локальный прокси."
@@ -229,6 +261,7 @@ fun YunoVpnScreen(
             return
         }
         try {
+            selectedConfigId = config.id
             pendingConfigJson = XrayConfigBuilder.build(config)
             pendingPackages = packages
             val prepareIntent = VpnService.prepare(context)
@@ -239,7 +272,11 @@ fun YunoVpnScreen(
                     putStringArrayListExtra(YunoVpnService.EXTRA_ALLOWED_PACKAGES, ArrayList(packages))
                 }
                 ContextCompat.startForegroundService(context, serviceIntent)
-                message = "Запрос на подключение отправлен. Ожидаю подтверждение от VPN-сервиса."
+                message = if (autoSelectNeighbor) {
+                    "Автовыбор: ${config.name} · ${originCountry.displayName}. Ожидаю подтверждение VPN-сервиса."
+                } else {
+                    "Запрос на подключение отправлен. Ожидаю подтверждение от VPN-сервиса."
+                }
                 error = false
                 pendingConfigJson = null
             } else {
@@ -504,6 +541,69 @@ fun YunoVpnScreen(
                 Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Text("Настройки подключения", fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Выбери страну, откуда подключается пользователь. YUNO использует её только для определения соседних стран.",
+                    color = YunoVisual.Muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Страна пользователя: ${originCountry.displayName}", modifier = Modifier.weight(1f))
+                    TextButton(onClick = { showOriginCountryDialog = true }) { Text("Изменить") }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = !autoSelectNeighbor,
+                        enabled = !vpnActive && !vpnBusy,
+                        onClick = {
+                            autoSelectNeighbor = false
+                            connectionPreferences.edit().putBoolean("auto_select_neighbor", false).apply()
+                        }
+                    )
+                    Column {
+                        Text("Вручную")
+                        Text(
+                            "Использовать сервер, который выбран в списке сохранённых профилей.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RadioButton(
+                        selected = autoSelectNeighbor,
+                        enabled = !vpnActive && !vpnBusy,
+                        onClick = {
+                            autoSelectNeighbor = true
+                            connectionPreferences.edit().putBoolean("auto_select_neighbor", true).apply()
+                        }
+                    )
+                    Column {
+                        Text("Автоматический выбор соседней страны")
+                        Text(
+                            "При нажатии «Подключить» выбрать первый сохранённый профиль из соседних стран по приоритету. Это пока не проверка скорости и не автоматическое переподключение.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                val neighborCandidates = YunoNeighboringServerSelector.candidates(configs, originCountry)
+                Text(
+                    if (neighborCandidates.isEmpty()) {
+                        "Профилей из соседних стран не найдено."
+                    } else {
+                        "Найдено профилей: ${neighborCandidates.size}. Кандидат первым по приоритету: ${neighborCandidates.first().name}."
+                    },
+                    color = YunoVisual.Muted,
+                    style = MaterialTheme.typography.labelSmall
+                )
+            }
+        }
+        item {
+            Column(
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Text("Маршрутизация приложений", fontWeight = FontWeight.SemiBold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     RadioButton(
@@ -601,6 +701,36 @@ fun YunoVpnScreen(
                 }
             }
         }
+    }
+
+    if (showOriginCountryDialog) {
+        AlertDialog(
+            onDismissRequest = { showOriginCountryDialog = false },
+            title = { Text("Страна пользователя") },
+            text = {
+                Column {
+                    YunoServerCountry.entries.forEach { country ->
+                        TextButton(
+                            onClick = {
+                                originCountry = country
+                                connectionPreferences.edit().putString("origin_country", country.name).apply()
+                                showOriginCountryDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                country.displayName,
+                                color = if (originCountry == country) YunoVisual.Accent
+                                    else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showOriginCountryDialog = false }) { Text("Закрыть") }
+            }
+        )
     }
 
     selectedForDelete?.let { config ->

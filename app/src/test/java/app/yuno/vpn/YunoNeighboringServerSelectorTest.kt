@@ -31,6 +31,10 @@ class YunoNeighboringServerSelectorTest {
             YunoNeighboringServerSelector.candidates(
                 listOf(germany, poland, netherlands), YunoServerCountry.NETHERLANDS
             ))
+        assertEquals(netherlands,
+            YunoNeighboringServerSelector.select(
+                listOf(germany, poland, netherlands), YunoServerCountry.GERMANY
+            ))
     }
 
     @Test fun excludesRussiaAndUnknownProfiles() {
