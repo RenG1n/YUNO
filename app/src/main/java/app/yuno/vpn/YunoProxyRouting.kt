@@ -27,6 +27,10 @@ object YunoProxyRouting {
 
     private val routeListeners = CopyOnWriteArraySet<() -> Unit>()
 
+    /** True while the process must keep HTTP traffic pinned to the local SOCKS endpoint. */
+    val isLocalProxyActive: Boolean
+        get() = activeProxy != null
+
     val proxySelector: ProxySelector = object : ProxySelector() {
         override fun select(uri: URI): List<Proxy> {
             activeProxy?.let { return listOf(it) }

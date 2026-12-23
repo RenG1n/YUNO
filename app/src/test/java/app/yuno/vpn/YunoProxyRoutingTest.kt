@@ -19,6 +19,7 @@ import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -40,6 +41,18 @@ class YunoProxyRoutingTest {
         } finally {
             YunoProxyRouting.deactivateLocalProxy()
         }
+    }
+
+    @Test
+    fun localProxyActiveFlagTracksExplicitRouteState() {
+        YunoProxyRouting.deactivateLocalProxy()
+        assertFalse(YunoProxyRouting.isLocalProxyActive)
+
+        YunoProxyRouting.activateLocalProxy(10808)
+        assertTrue(YunoProxyRouting.isLocalProxyActive)
+
+        YunoProxyRouting.deactivateLocalProxy()
+        assertFalse(YunoProxyRouting.isLocalProxyActive)
     }
 
     @Test

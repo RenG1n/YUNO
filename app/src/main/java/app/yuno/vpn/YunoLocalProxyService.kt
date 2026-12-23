@@ -67,10 +67,12 @@ class YunoLocalProxyService : Service() {
             val running = runCatching { YunoXrayRuntime.isRunning() }.getOrDefault(false)
             if (!running) {
                 stopNetworkMonitoring()
+                // Xray may have exited without the Android service stopping it.
+                // Force native cleanup but keep the loopback selector active so
+                // YUNO requests cannot silently fall back to the device network.
+                stopEngine(force = true)
                 activeConfig = null
                 lastNetwork = null
-                engineStarted = false
-                YunoProxyRouting.deactivateLocalProxy()
                 publishState(
                     YunoVpnService.STATE_ERROR,
                     "Ядро Xray неожиданно завершило работу. Локальный маршрут отключён."
@@ -173,7 +175,8 @@ class YunoLocalProxyService : Service() {
             stopNetworkMonitoring()
             activeConfig = null
             lastNetwork = null
-            YunoProxyRouting.deactivateLocalProxy()
+            // If the selector was activated before Xray failed, leave it pointed
+            // at loopback. Only an explicit user disconnect restores direct routing.
             // startLocalProxy() may fail after partially starting native Xray,
             // before engineStarted can be set. Always attempt native cleanup.
             stopEngine(force = true)
@@ -336,15 +339,24 @@ class YunoLocalProxyService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        val hadActiveRoute = activeConfig != null || engineStarted
+        val preserveFailClosedRoute =
+            activeConfig != null || engineStarted || YunoProxyRouting.isLocalProxyActive
         handler.removeCallbacks(reconnectRetry)
         stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
         lastNetwork = null
-        YunoProxyRouting.deactivateLocalProxy()
-        stopEngine()
-        if (hadActiveRoute) publishState(YunoVpnService.STATE_DISCONNECTED)
+        stopEngine(force = preserveFailClosedRoute)
+        if (preserveFailClosedRoute) {
+            // The service disappeared unexpectedly. Keep YUNO HTTP traffic
+            // pointed at loopback and require an explicit disconnect to go direct.
+            publishState(
+                YunoVpnService.STATE_ERROR,
+                "Локальный Xray остановлен. Прямой маршрут заблокирован до отключения или переподключения."
+            )
+        } else {
+            YunoProxyRouting.deactivateLocalProxy()
+        }
         super.onDestroy()
     }
 

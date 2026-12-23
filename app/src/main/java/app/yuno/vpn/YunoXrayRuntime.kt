@@ -44,6 +44,11 @@ internal object YunoXrayRuntime {
                     "Проверьте упаковку xray.aar и libgojni.so в APK.",
                 failure
             )
+        } catch (failure: LinkageError) {
+            throw IllegalStateException(
+                "Не удалось загрузить нативную библиотеку Xray. Проверьте libgojni.so и ABI устройства.",
+                failure
+            )
         }
         val method = binding.methods.firstOrNull {
             it.name == name && it.parameterCount == args.size
@@ -51,7 +56,19 @@ internal object YunoXrayRuntime {
         return try {
             method.invoke(null, *args)
         } catch (failure: InvocationTargetException) {
-            throw (failure.targetException ?: failure)
+            val cause = failure.targetException ?: failure
+            if (cause is LinkageError) {
+                throw IllegalStateException(
+                    "Не удалось связаться с нативным Xray. Проверьте libgojni.so и ABI устройства.",
+                    cause
+                )
+            }
+            throw cause
+        } catch (failure: LinkageError) {
+            throw IllegalStateException(
+                "Ошибка загрузки нативного Xray. Проверьте libgojni.so и ABI устройства.",
+                failure
+            )
         }
     }
 }
