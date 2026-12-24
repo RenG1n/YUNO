@@ -68,6 +68,7 @@ import app.yuno.vpn.YunoVpnService
 import app.yuno.vpn.YunoLocalProxyService
 import app.yuno.vpn.YunoNeighboringServerSelector
 import app.yuno.vpn.YunoReconnectPolicy
+import app.yuno.vpn.YunoRouteHealthPolicy
 import app.yuno.vpn.YunoServerCountry
 import app.yuno.vpn.YunoXrayRuntime
 import app.yuno.vpn.YunoFallbackProfile
@@ -1055,8 +1056,7 @@ fun YunoVpnScreen(
                                 .setAction(YunoLocalProxyService.ACTION_REFRESH_HEALTH_CHECK)
                         )
                     },
-                    valueRange = YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS.toFloat()..
-                        YunoRouteHealthPolicy.MAX_CHECK_INTERVAL_SECONDS.toFloat(),
+                    valueRange = YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS.toFloat()..YunoRouteHealthPolicy.MAX_CHECK_INTERVAL_SECONDS.toFloat(),
                     steps = (
                         (YunoRouteHealthPolicy.MAX_CHECK_INTERVAL_SECONDS -
                             YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS) /
