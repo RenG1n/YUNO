@@ -142,6 +142,9 @@ fun YunoVpnScreen(
     var youtubeHealthCheck by remember(connectionPreferences) {
         mutableStateOf(connectionPreferences.getBoolean("youtube_health_check", true))
     }
+    var autoConnectOnLaunch by remember(connectionPreferences) {
+        mutableStateOf(connectionPreferences.getBoolean("auto_connect_on_launch", false))
+    }
     var youtubeHealthCheckIntervalSeconds by remember(connectionPreferences) {
         mutableStateOf(
             YunoRouteHealthPolicy.normalizeCheckIntervalSeconds(
@@ -173,7 +176,19 @@ fun YunoVpnScreen(
     var error by remember { mutableStateOf(false) }
     var selectedForDelete by remember { mutableStateOf<ProxyConfig?>(null) }
     var importing by remember { mutableStateOf(false) }
-    var selectedConfigId by remember(store) { mutableStateOf<String?>(configs.firstOrNull()?.id) }
+    var selectedConfigId by remember(store) {
+        val savedId = connectionPreferences.getString("selected_config_id", null)
+        mutableStateOf(
+            savedId?.takeIf { id -> configs.any { it.id == id } }
+                ?: configs.firstOrNull()?.id
+        )
+    }
+    androidx.compose.runtime.LaunchedEffect(selectedConfigId) {
+        connectionPreferences.edit().apply {
+            if (selectedConfigId.isNullOrBlank()) remove("selected_config_id")
+            else putString("selected_config_id", selectedConfigId)
+        }.apply()
+    }
     var pendingConfigJson by remember { mutableStateOf<String?>(null) }
     var pendingPackages by remember { mutableStateOf<List<String>>(emptyList()) }
     var vpnState by remember(context) {
@@ -1069,6 +1084,25 @@ fun YunoVpnScreen(
                     color = YunoVisual.Muted,
                     style = MaterialTheme.typography.bodySmall
                 )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = autoConnectOnLaunch,
+                        onCheckedChange = { enabled ->
+                            autoConnectOnLaunch = enabled
+                            connectionPreferences.edit()
+                                .putBoolean("auto_connect_on_launch", enabled)
+                                .apply()
+                        }
+                    )
+                    Column {
+                        Text("Автоподключение при запуске YUNO")
+                        Text(
+                            "При открытии приложения запустить ранее выбранный сервер. Работает только в режиме «Только YUNO»; соседняя страна и VPN для выбранных приложений автоматически не запускаются.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = autoReconnect,

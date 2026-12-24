@@ -64,6 +64,12 @@ import app.yuno.data.YunoPlaybackPreferences
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingStore
+import app.yuno.vpn.VpnRoutingMode
+import app.yuno.vpn.XrayConfigBuilder
+import app.yuno.vpn.YunoLocalProxyService
+import app.yuno.vpn.YunoVpnService
+import app.yuno.vpn.YunoAutoConnectPolicy
+import androidx.core.content.ContextCompat
 import app.yuno.data.model.Video
 import app.yuno.data.model.ChannelSubscription
 import app.yuno.ui.YunoEmptyScreen
@@ -159,6 +165,59 @@ private fun YunoApp(
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var recentSearches by remember(searchHistoryStore) { mutableStateOf(searchHistoryStore.all()) }
     var autoPlayNext by remember(playbackPreferences) { mutableStateOf(playbackPreferences.autoPlayNext()) }
+
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        val connectionPreferences = context.getSharedPreferences(
+            "yuno_connection_preferences",
+            android.content.Context.MODE_PRIVATE
+        )
+        if (!connectionPreferences.getBoolean("auto_connect_on_launch", false)) {
+            return@LaunchedEffect
+        }
+
+        val statePreferences = context.getSharedPreferences(
+            YunoVpnService.STATE_PREFS,
+            android.content.Context.MODE_PRIVATE
+        )
+        val currentState = statePreferences.getString(
+            YunoVpnService.KEY_STATE,
+            YunoVpnService.STATE_DISCONNECTED
+        )
+        if (!YunoAutoConnectPolicy.shouldAutoConnect(
+                enabled = true,
+                routingMode = vpnRoutingStore.mode(),
+                currentState = currentState
+            )
+        ) {
+            return@LaunchedEffect
+        }
+
+        val selectedId = connectionPreferences.getString("selected_config_id", null)
+            ?.takeIf { it.isNotBlank() }
+            ?: return@LaunchedEffect
+        val selectedConfig = proxyConfigStore.all()
+            .firstOrNull { it.id == selectedId }
+            ?: return@LaunchedEffect
+        val localConfig = runCatching {
+            XrayConfigBuilder.buildLocalProxy(selectedConfig)
+        }.getOrElse {
+            return@LaunchedEffect
+        }
+
+        val serviceIntent = Intent(context, YunoLocalProxyService::class.java).apply {
+            action = YunoLocalProxyService.ACTION_START
+            putExtra(YunoLocalProxyService.EXTRA_CONFIG_JSON, localConfig)
+            putExtra(YunoLocalProxyService.EXTRA_PROFILE_ID, selectedConfig.id)
+            putExtra(YunoLocalProxyService.EXTRA_PROFILE_NAME, selectedConfig.name)
+            putExtra(
+                YunoLocalProxyService.EXTRA_LOCAL_PROXY_PORT,
+                XrayConfigBuilder.LOCAL_PROXY_PORT
+            )
+        }
+        runCatching {
+            ContextCompat.startForegroundService(context, serviceIntent)
+        }
+    }
     val destinationSaver = remember {
         Saver<YunoDestination, String>(
             save = { it.name },
