@@ -227,7 +227,11 @@ class YunoLocalProxyService : Service() {
         } finally {
             routeFailoverInProgress = false
             if (engineStarted && activeConfig != null) {
-                scheduleNextHealthCheck()
+                if (connectivity.activeNetwork != lastNetwork) {
+                    handler.post { refreshDefaultNetwork() }
+                } else {
+                    scheduleNextHealthCheck()
+                }
             }
         }
     }
@@ -430,6 +434,7 @@ class YunoLocalProxyService : Service() {
      * selector active, so requests cannot escape through a direct connection.
      */
     private fun refreshDefaultNetwork() {
+        if (routeFailoverInProgress) return
         val config = activeConfig ?: return
         if (reconnectAttemptsExhausted) return
         val current = connectivity.activeNetwork
