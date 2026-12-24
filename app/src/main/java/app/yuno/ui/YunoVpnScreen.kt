@@ -70,10 +70,14 @@ import app.yuno.vpn.YunoNeighboringServerSelector
 import app.yuno.vpn.YunoReconnectPolicy
 import app.yuno.vpn.YunoServerCountry
 import app.yuno.vpn.YunoXrayRuntime
+import app.yuno.vpn.YunoConnectionAttempt
+import app.yuno.vpn.YunoConnectionHistoryStore
 import androidx.core.content.ContextCompat
 import app.yuno.vpn.HappSubscriptionImporter
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
+import java.text.DateFormat
+import java.util.Date
 
 private data class VpnAppChoice(val packageName: String, val label: String)
 
@@ -90,6 +94,10 @@ fun YunoVpnScreen(
     var routingMode by remember(routingStore) { mutableStateOf(routingStore.mode()) }
     val connectionPreferences = remember(context) {
         context.getSharedPreferences("yuno_connection_preferences", android.content.Context.MODE_PRIVATE)
+    }
+    val connectionHistoryStore = remember(context) { YunoConnectionHistoryStore(context) }
+    var connectionHistory by remember(connectionHistoryStore) {
+        mutableStateOf(connectionHistoryStore.all())
     }
     var originCountry by remember(connectionPreferences) {
         mutableStateOf(
@@ -240,6 +248,20 @@ fun YunoVpnScreen(
         pendingConfigJson = null
     }
 
+    fun recordConnectionAttempt(
+        profileName: String,
+        successful: Boolean,
+        message: String,
+        latencyMs: Long? = null
+    ) {
+        connectionHistory = connectionHistoryStore.record(
+            profileName = profileName,
+            successful = successful,
+            message = message,
+            latencyMs = latencyMs
+        )
+    }
+
     suspend fun waitForLocalProxyReady(timeoutMs: Long): String {
         val statePreferences = context.getSharedPreferences(
             YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
@@ -313,6 +335,8 @@ fun YunoVpnScreen(
                 vpnState = YunoVpnService.STATE_CONNECTING
                 message = "Проверяю сервер ${index + 1}/${candidates.size}: ${candidate.name}…"
                 error = false
+                var candidateFailure = "Профиль не прошёл проверку."
+                var candidateLatency: Long? = null
                 try {
                     val localConfig = XrayConfigBuilder.buildLocalProxy(candidate)
                     val serviceIntent = Intent(context, YunoLocalProxyService::class.java).apply {
@@ -341,6 +365,7 @@ fun YunoVpnScreen(
                             YunoVpnService.STATE_DISCONNECTED -> "Сервис отключился до проверки маршрута."
                             else -> "Не удалось подтвердить готовность сети за 20 секунд."
                         }
+                        candidateFailure = lastFailure
                     } else {
                         val result = ProxyDiagnostics.checkHttpsThroughLocalSocks(timeoutMs = 7_000)
                         diagnosticReachable = result.reachable
@@ -351,14 +376,19 @@ fun YunoVpnScreen(
                             vpnError = null
                             message = "Выбран сервер: ${candidate.name}. YouTube ответил по HTTPS через Xray. Задержка проверки: ${result.latencyMs ?: "—"} мс. Воспроизведение видео этим тестом не проверяется."
                             error = false
+                            recordConnectionAttempt(candidate.name, true, result.message, result.latencyMs)
                             return
                         }
                         lastFailure = result.message
+                        candidateFailure = result.message
                     }
                 } catch (failure: Exception) {
                     lastFailure = failure.message?.take(180)
                         ?: "Не удалось проверить сервер."
+                    candidateFailure = lastFailure
                 }
+
+                recordConnectionAttempt(candidate.name, false, candidateFailure, candidateLatency)
 
                 if (autoConnectCancelRequested) {
                     stopLocalProxyCandidate()
@@ -778,6 +808,63 @@ fun YunoVpnScreen(
                         enabled = autoConnectBusy || vpnActive || vpnState == YunoVpnService.STATE_ERROR
                     ) {
                         Text(if (autoConnectBusy) "Остановить подбор" else "Отключить")
+                    }
+                }
+            }
+        }
+        item {
+            Column(
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp)).padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("История подключений", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    TextButton(
+                        onClick = {
+                            connectionHistoryStore.clear()
+                            connectionHistory = emptyList()
+                        },
+                        enabled = connectionHistory.isNotEmpty()
+                    ) { Text("Очистить") }
+                }
+                if (connectionHistory.isEmpty()) {
+                    Text(
+                        "Попытки автоматического и ручного выбора страны появятся здесь.",
+                        color = YunoVisual.Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                } else {
+                    connectionHistory.take(8).forEach { attempt ->
+                        Row(verticalAlignment = Alignment.Top) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(attempt.profileName, fontWeight = FontWeight.Medium)
+                                Text(
+                                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                        .format(Date(attempt.timestampMs)) +
+                                        (attempt.latencyMs?.let { " · ${it} мс" } ?: ""),
+                                    color = YunoVisual.Muted,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                                Text(
+                                    attempt.message,
+                                    color = YunoVisual.Muted,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                            }
+                            Text(
+                                if (attempt.successful) "Успех" else "Ошибка",
+                                color = if (attempt.successful) YunoVisual.Accent
+                                    else MaterialTheme.colorScheme.error,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
+                    }
+                    if (connectionHistory.size > 8) {
+                        Text(
+                            "Показаны последние 8 из ${connectionHistory.size} записей. Максимум сохраняется 30.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.labelSmall
+                        )
                     }
                 }
             }
