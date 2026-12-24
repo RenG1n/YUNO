@@ -75,6 +75,16 @@ class YunoNetworkSelectorTest {
     }
 
     @Test
+    fun missingUnderlayMapsToExplicitEmptyNetworkList() {
+        assertTrue(yunoUnderlyingNetworkList<String>(null).isEmpty())
+    }
+
+    @Test
+    fun availableUnderlayMapsToSinglePreferredNetwork() {
+        assertEquals(listOf("wifi"), yunoUnderlyingNetworkList("wifi"))
+    }
+
+    @Test
     fun keepsCurrentValidatedNetworkWhenSeveralAreAvailable() {
         val selected = YunoNetworkSelector.select(
             listOf(

@@ -213,7 +213,8 @@ class YunoVpnService : VpnService() {
         val underlying = findUnderlyingNetwork()
         if (underlying == null) {
             underlyingNetwork = null
-            setUnderlyingNetworks(null)
+            // An empty array means no underlay; null would silently select the system default network.
+            setUnderlyingNetworks(emptyArray())
             publishState(STATE_RECONNECTING, "Ожидание физической сети…")
             updateNotification("Ожидание сети…")
             return

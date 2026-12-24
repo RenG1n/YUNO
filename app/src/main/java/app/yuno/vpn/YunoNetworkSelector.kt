@@ -52,6 +52,10 @@ internal object YunoNetworkSelector {
     }
 }
 
+/** Convert an optional underlay into Android's explicit network-list semantics. */
+internal fun <T> yunoUnderlyingNetworkList(network: T?): List<T> =
+    network?.let(::listOf) ?: emptyList()
+
 /** Distinguishes an available underlay from one Android has validated for internet access. */
 internal enum class YunoUnderlayReadiness {
     NO_NETWORK,
