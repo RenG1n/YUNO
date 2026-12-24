@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -1268,11 +1269,20 @@ fun YunoVpnScreen(
             onDismissRequest = { showOriginCountryDialog = false },
             title = { Text("Страна пользователя") },
             text = {
-                Column {
-                    YunoServerCountry.entries.forEach { country ->
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(YunoServerCountry.entries, key = { it.name }) { country ->
                         TextButton(
                             onClick = {
                                 originCountry = country
+                                val allowedNeighbors = YunoNeighboringServerSelector.availableNeighborCountries(country)
+                                if (manualNeighborCountry !in allowedNeighbors) {
+                                    manualNeighborCountry = null
+                                    connectionPreferences.edit().remove("manual_neighbor_country").apply()
+                                }
+                                if (preferredNeighborCountry !in allowedNeighbors) {
+                                    preferredNeighborCountry = null
+                                    connectionPreferences.edit().putString("preferred_neighbor_country", "AUTO").apply()
+                                }
                                 connectionPreferences.edit().putString("origin_country", country.name).apply()
                                 showOriginCountryDialog = false
                             },
@@ -1299,8 +1309,8 @@ fun YunoVpnScreen(
             onDismissRequest = { showManualCountryDialog = false },
             title = { Text("Выбрать соседнюю страну") },
             text = {
-                Column {
-                    availableCountries.forEach { country ->
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    items(availableCountries, key = { it.name }) { country ->
                         TextButton(
                             onClick = {
                                 manualNeighborCountry = country
@@ -1330,16 +1340,18 @@ fun YunoVpnScreen(
             onDismissRequest = { showPreferredCountryDialog = false },
             title = { Text("Приоритетная соседняя страна") },
             text = {
-                Column {
-                    TextButton(
-                        onClick = {
-                            preferredNeighborCountry = null
-                            connectionPreferences.edit().putString("preferred_neighbor_country", "AUTO").apply()
-                            showPreferredCountryDialog = false
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Автоматически по приоритету YUNO") }
-                    availableCountries.forEach { country ->
+                LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                    item {
+                        TextButton(
+                            onClick = {
+                                preferredNeighborCountry = null
+                                connectionPreferences.edit().putString("preferred_neighbor_country", "AUTO").apply()
+                                showPreferredCountryDialog = false
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Автоматически по приоритету YUNO") }
+                    }
+                    items(availableCountries, key = { it.name }) { country ->
                         TextButton(
                             onClick = {
                                 preferredNeighborCountry = country

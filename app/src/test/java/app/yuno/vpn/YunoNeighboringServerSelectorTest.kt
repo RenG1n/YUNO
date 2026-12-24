@@ -95,12 +95,66 @@ class YunoNeighboringServerSelectorTest {
         )
     }
 
-    @Test fun excludesRussiaAndUnknownProfiles() {
+    @Test fun recognizesRussiaAndUnknownProfilesRemainUnclassified() {
         val russia = profile("Russia", "server.example.ru")
         val unknown = profile("Unknown", "203.0.113.8")
-        assertNull(YunoNeighboringServerSelector.countryOf(russia))
-        assertEquals(emptyList<ProxyConfig>(),
-            YunoNeighboringServerSelector.candidates(listOf(russia, unknown), YunoServerCountry.GERMANY))
+        assertEquals(YunoServerCountry.RUSSIA, YunoNeighboringServerSelector.countryOf(russia))
+        assertNull(YunoNeighboringServerSelector.countryOf(unknown))
+        assertEquals(
+            listOf(russia),
+            YunoNeighboringServerSelector.candidates(listOf(russia, unknown), YunoServerCountry.GERMANY)
+        )
+    }
+
+    @Test fun recognizesRussiaAndItsNeighboringCountries() {
+        assertEquals(YunoServerCountry.KAZAKHSTAN,
+            YunoNeighboringServerSelector.countryOf(profile("Almaty", "edge.example.kz")))
+        assertEquals(YunoServerCountry.GEORGIA,
+            YunoNeighboringServerSelector.countryOf(profile("Tbilisi", "edge.example.ge")))
+        assertEquals(YunoServerCountry.CHINA,
+            YunoNeighboringServerSelector.countryOf(profile("Shanghai", "edge.example.cn")))
+        assertEquals(
+            listOf(
+                YunoServerCountry.POLAND, YunoServerCountry.NORWAY,
+                YunoServerCountry.FINLAND, YunoServerCountry.ESTONIA,
+                YunoServerCountry.LATVIA, YunoServerCountry.LITHUANIA,
+                YunoServerCountry.UKRAINE, YunoServerCountry.BELARUS,
+                YunoServerCountry.GEORGIA, YunoServerCountry.AZERBAIJAN,
+                YunoServerCountry.KAZAKHSTAN, YunoServerCountry.CHINA,
+                YunoServerCountry.MONGOLIA, YunoServerCountry.NORTH_KOREA
+            ),
+            YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.RUSSIA)
+        )
+    }
+
+    @Test fun selectsOnlyImportedProfilesFromRussianNeighborCountries() {
+        val finland = profile("Helsinki", "edge.example.fi")
+        val kazakhstan = profile("Almaty", "edge.example.kz")
+        val china = profile("Shanghai", "edge.example.cn")
+        val germany = profile("Frankfurt", "edge.example.de")
+        val unknown = profile("Unknown", "203.0.113.8")
+        assertEquals(
+            listOf(finland, kazakhstan, china),
+            YunoNeighboringServerSelector.candidates(
+                listOf(germany, china, unknown, kazakhstan, finland),
+                YunoServerCountry.RUSSIA
+            )
+        )
+        assertEquals(
+            kazakhstan,
+            YunoNeighboringServerSelector.selectInCountry(
+                listOf(finland, kazakhstan, china),
+                YunoServerCountry.RUSSIA,
+                YunoServerCountry.KAZAKHSTAN
+            )
+        )
+        assertNull(
+            YunoNeighboringServerSelector.selectInCountry(
+                listOf(finland, kazakhstan, china),
+                YunoServerCountry.RUSSIA,
+                YunoServerCountry.GERMANY
+            )
+        )
     }
 
     @Test fun supportsNeighborSelectionOutsideCentralEurope() {
