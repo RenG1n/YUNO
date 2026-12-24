@@ -24,14 +24,15 @@ class YunoShortsPagingTest {
         val existing = listOf(video("first", isShort = true))
         val incoming = listOf(
             video("first", title = "duplicate", isShort = true),
-            video("regular", isShort = false),
+            video("regular", duration = 240L, isShort = false),
             video("second", isShort = true),
-            video("third", isShort = true)
+            video("third", isShort = true),
+            video("short-by-duration", duration = 180L, isShort = false)
         )
 
         val merged = mergeShortsPage(existing, incoming)
 
-        assertEquals(listOf("first", "second", "third"), merged.map { it.id })
+        assertEquals(listOf("first", "second", "third", "short-by-duration"), merged.map { it.id })
         assertEquals("first", merged.first().title)
     }
 
@@ -74,13 +75,14 @@ class YunoShortsPagingTest {
     private fun video(
         id: String,
         title: String = id,
+        duration: Long = 20L,
         isShort: Boolean
     ) = Video(
         id = id,
         title = title,
         channelName = "Channel",
         thumbnailUrl = null,
-        durationSeconds = 20L,
+        durationSeconds = duration,
         viewCount = null,
         isShortForm = isShort
     )

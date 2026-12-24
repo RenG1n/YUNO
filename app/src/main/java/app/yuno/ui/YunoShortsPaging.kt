@@ -12,11 +12,13 @@ internal fun shouldApplyShortsPlaybackResult(
     activeVideoId: String?
 ): Boolean = requestedVideoId == activeVideoId
 
-/** Keep only short-form items and preserve the first occurrence of each video ID. */
+/** Keep Shorts flagged by the extractor, plus 1–180 second results from a Shorts-only query. */
 internal fun mergeShortsPage(existing: List<Video>, incoming: List<Video>): List<Video> {
     val knownIds = existing.mapTo(mutableSetOf()) { it.id }
     val additions = incoming.filter { video ->
-        video.isShortForm && knownIds.add(video.id)
+        val duration = video.durationSeconds ?: 0L
+        val looksLikeShort = video.isShortForm || duration in 1L..180L
+        looksLikeShort && knownIds.add(video.id)
     }
     return if (additions.isEmpty()) existing else existing + additions
 }
