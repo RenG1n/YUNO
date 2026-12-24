@@ -1275,11 +1275,11 @@ fun YunoVpnScreen(
                             onClick = {
                                 originCountry = country
                                 val allowedNeighbors = YunoNeighboringServerSelector.availableNeighborCountries(country)
-                                if (manualNeighborCountry !in allowedNeighbors) {
+                                if (manualNeighborCountry?.let { it !in allowedNeighbors } == true) {
                                     manualNeighborCountry = null
                                     connectionPreferences.edit().remove("manual_neighbor_country").apply()
                                 }
-                                if (preferredNeighborCountry !in allowedNeighbors) {
+                                if (preferredNeighborCountry?.let { it !in allowedNeighbors } == true) {
                                     preferredNeighborCountry = null
                                     connectionPreferences.edit().putString("preferred_neighbor_country", "AUTO").apply()
                                 }
