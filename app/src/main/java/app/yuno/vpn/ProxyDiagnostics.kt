@@ -11,6 +11,9 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStreamWriter
+import java.net.Inet4Address
+import java.net.Inet6Address
+import java.net.InetAddress
 import java.net.InetSocketAddress
 import javax.net.ssl.HttpsURLConnection
 import javax.net.ssl.SSLHandshakeException
@@ -19,6 +22,14 @@ import javax.net.ssl.SSLSocketFactory
 import java.net.Socket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+internal data class ProxyIpFamilyCounts(val ipv4: Int, val ipv6: Int)
+
+internal fun countProxyIpAddressFamilies(addresses: List<InetAddress>): ProxyIpFamilyCounts =
+    ProxyIpFamilyCounts(
+        ipv4 = addresses.count { it is Inet4Address },
+        ipv6 = addresses.count { it is Inet6Address }
+    )
 
 enum class ProxyDiagnosticStage(val title: String) {
     NETWORK("Сеть"), DNS("DNS"), TCP("TCP"), SOCKS5("SOCKS5"), TLS("TLS"), HTTP("HTTP")
@@ -84,26 +95,77 @@ object ProxyDiagnostics {
             return@withContext ProxyDiagnosticResult(false, null, "DNS не вернул адресов сервера.", ProxyDiagnosticStage.DNS)
         }
 
-        var lastFailure: Exception? = null
-        for (address in addresses) {
-            val startedAt = SystemClock.elapsedRealtime()
-            try {
-                network.socketFactory.createSocket().use { socket ->
-                    socket.connect(InetSocketAddress(address, config.port), timeoutMs)
+        val ipv4Addresses = addresses.filterIsInstance<Inet4Address>()
+        val ipv6Addresses = addresses.filterIsInstance<Inet6Address>()
+        val familyCounts = countProxyIpAddressFamilies(addresses.toList())
+        val addressGroups: List<Pair<String, List<InetAddress>>> = listOf(
+            "IPv4" to ipv4Addresses,
+            "IPv6" to ipv6Addresses
+        )
+        val familyMessages = mutableListOf<String>()
+        var anyFamilyReachable = false
+        val startedAt = SystemClock.elapsedRealtime()
+
+        for ((familyName, familyAddresses) in addressGroups) {
+            if (familyAddresses.isEmpty()) {
+                familyMessages += "$familyName: DNS-адреса не найдены"
+                continue
+            }
+
+            var familyReachable = false
+            var familyFailure: Exception? = null
+            // Give each address family its own timeout budget. One missing or
+            // blocked family must not hide a working path over the other one.
+            val deadline = SystemClock.elapsedRealtime() + timeoutMs
+            for (address in familyAddresses) {
+                val remainingMs = (deadline - SystemClock.elapsedRealtime())
+                    .coerceAtLeast(0L)
+                    .coerceAtMost(Int.MAX_VALUE.toLong())
+                    .toInt()
+                if (remainingMs == 0) {
+                    familyFailure = java.net.SocketTimeoutException()
+                    break
                 }
-                val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0)
-                return@withContext ProxyDiagnosticResult(true, elapsed, "TCP-порт сервера доступен.", ProxyDiagnosticStage.TCP)
-            } catch (failure: Exception) {
-                lastFailure = failure
+                try {
+                    network.socketFactory.createSocket().use { socket ->
+                        socket.connect(InetSocketAddress(address, config.port), remainingMs)
+                    }
+                    familyReachable = true
+                    break
+                } catch (failure: Exception) {
+                    familyFailure = failure
+                }
+            }
+
+            if (familyReachable) {
+                anyFamilyReachable = true
+                familyMessages += "$familyName: TCP доступен (${familyAddresses.size} DNS-адреса)"
+            } else {
+                val reason = when (familyFailure) {
+                    is java.net.SocketTimeoutException -> "тайм-аут"
+                    is java.net.ConnectException -> "соединение отклонено или порт недоступен"
+                    else -> "ошибка TCP"
+                }
+                familyMessages += "$familyName: TCP недоступен (${familyAddresses.size} DNS-адреса; $reason)"
             }
         }
 
-        val reason = when (lastFailure) {
-            is java.net.SocketTimeoutException -> "Сервер не ответил за ${timeoutMs / 1000} сек."
-            is java.net.ConnectException -> "Сервер отклонил TCP-соединение или порт недоступен."
-            else -> "Не удалось установить TCP-соединение с сервером."
+        val details = "DNS: IPv4 ${familyCounts.ipv4}, IPv6 ${familyCounts.ipv6}. " +
+            familyMessages.joinToString("; ")
+        if (anyFamilyReachable) {
+            val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0)
+            ProxyDiagnosticResult(
+                true, elapsed,
+                "TCP-порт сервера доступен хотя бы по одному семейству адресов. $details",
+                ProxyDiagnosticStage.TCP
+            )
+        } else {
+            ProxyDiagnosticResult(
+                false, null,
+                "TCP-порт сервера недоступен по IPv4 и IPv6. $details",
+                ProxyDiagnosticStage.TCP
+            )
         }
-        ProxyDiagnosticResult(false, null, reason, ProxyDiagnosticStage.TCP)
     }
 
     /**

@@ -4,6 +4,7 @@ package app.yuno.vpn
 
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -61,6 +62,29 @@ class ProxyDiagnosticsTest {
         assertTrue(isUdpTransportProtocol(ProxyProtocol.HYSTERIA2))
         assertFalse(isUdpTransportProtocol(ProxyProtocol.VLESS))
         assertFalse(isUdpTransportProtocol(ProxyProtocol.TROJAN))
+    }
+
+    @Test
+    fun countsIpv4AndIpv6DnsAnswersSeparately() {
+        val addresses = listOf(
+            InetAddress.getByAddress(byteArrayOf(192.toByte(), 0, 2, 1)),
+            InetAddress.getByAddress(ByteArray(16)),
+            InetAddress.getByAddress(byteArrayOf(198.toByte(), 51, 100, 2))
+        )
+        assertEquals(
+            ProxyIpFamilyCounts(ipv4 = 2, ipv6 = 1),
+            countProxyIpAddressFamilies(addresses)
+        )
+    }
+
+    @Test
+    fun reportsZeroIpv6RecordsWhenOnlyIpv4DnsAnswersExist() {
+        val addresses = listOf(
+            InetAddress.getByAddress(byteArrayOf(203.toByte(), 0, 113, 8))
+        )
+        val counts = countProxyIpAddressFamilies(addresses)
+        assertEquals(1, counts.ipv4)
+        assertEquals(0, counts.ipv6)
     }
 
     @Test
