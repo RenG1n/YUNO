@@ -98,9 +98,13 @@ class YunoVpnService : VpnService() {
                     stopNetworkMonitoring()
                     stopEngine()
                     closeTunnel()
+                    // Capture Android's current default physical network before
+                    // establish() creates the VPN network and changes activeNetwork.
+                    val preferredPhysicalNetwork = connectivity.activeNetwork
+                    val initialUnderlying = findUnderlyingNetwork(preferredPhysicalNetwork)
                     establishTunnel(packages)
 
-                    val underlying = findUnderlyingNetwork()
+                    val underlying = initialUnderlying ?: findUnderlyingNetwork()
                         ?: error("Не найдена активная физическая сеть Wi-Fi или мобильной связи.")
                     underlyingNetwork = underlying
                     setUnderlyingNetworks(arrayOf(underlying))
@@ -172,7 +176,7 @@ class YunoVpnService : VpnService() {
      * Xray does not need its interface name: its sockets are excluded from
      * the per-app VPN allow-list and follow Android's underlay routing.
      */
-    private fun findUnderlyingNetwork(): Network? {
+    private fun findUnderlyingNetwork(preferredNetwork: Network? = underlyingNetwork): Network? {
         val candidates = connectivity.allNetworks.mapNotNull { network ->
             val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
             if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) ||
@@ -180,7 +184,7 @@ class YunoVpnService : VpnService() {
             ) return@mapNotNull null
             network to caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }
-        return YunoNetworkSelector.selectNetwork(candidates, underlyingNetwork)
+        return YunoNetworkSelector.selectNetwork(candidates, preferredNetwork)
     }
 
     private fun startNetworkMonitoring() {
