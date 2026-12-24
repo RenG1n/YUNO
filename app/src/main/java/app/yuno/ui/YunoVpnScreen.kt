@@ -163,6 +163,7 @@ fun YunoVpnScreen(
     var diagnosticReachable by remember { mutableStateOf<Boolean?>(null) }
     var diagnosticBusy by remember { mutableStateOf(false) }
     var autoConnectBusy by remember { mutableStateOf(false) }
+    var autoConnectCancelRequested by remember { mutableStateOf(false) }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
@@ -287,6 +288,7 @@ fun YunoVpnScreen(
 
     suspend fun connectAutoNeighborValidated(candidates: List<ProxyConfig>) {
         autoConnectBusy = true
+        autoConnectCancelRequested = false
         var lastFailure = "Не удалось запустить ни один профиль."
         try {
             val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -303,6 +305,12 @@ fun YunoVpnScreen(
             }
 
             for ((index, candidate) in candidates.withIndex()) {
+                if (autoConnectCancelRequested) {
+                    message = "Автоматический подбор остановлен."
+                    error = false
+                    return
+                }
+                vpnState = YunoVpnService.STATE_CONNECTING
                 message = "Проверяю сервер ${index + 1}/${candidates.size}: ${candidate.name}…"
                 error = false
                 try {
@@ -352,6 +360,14 @@ fun YunoVpnScreen(
                         ?: "Не удалось проверить сервер."
                 }
 
+                if (autoConnectCancelRequested) {
+                    stopLocalProxyCandidate()
+                    message = "Автоматический подбор остановлен пользователем."
+                    error = false
+                    vpnState = YunoVpnService.STATE_DISCONNECTED
+                    return
+                }
+
                 message = "${candidate.name}: ${lastFailure} Перехожу к следующему профилю…"
                 if (!stopLocalProxyCandidate()) {
                     lastFailure = "Не удалось корректно остановить предыдущий профиль. Автоматический подбор остановлен."
@@ -368,6 +384,7 @@ fun YunoVpnScreen(
                 ?: YunoVpnService.STATE_DISCONNECTED
         } finally {
             autoConnectBusy = false
+            autoConnectCancelRequested = false
         }
     }
 
@@ -482,6 +499,20 @@ fun YunoVpnScreen(
     }
 
     fun disconnect() {
+        if (autoConnectBusy) {
+            autoConnectCancelRequested = true
+            if (routingMode == VpnRoutingMode.YUNO_ONLY) {
+                runCatching {
+                    context.startService(
+                        Intent(context, YunoLocalProxyService::class.java)
+                            .setAction(YunoLocalProxyService.ACTION_STOP)
+                    )
+                }
+            }
+            message = "Останавливаю автоматический подбор…"
+            error = false
+            return
+        }
         if (routingMode == VpnRoutingMode.YUNO_ONLY) {
             context.startService(
                 Intent(context, YunoLocalProxyService::class.java)
