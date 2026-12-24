@@ -80,6 +80,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
+import kotlin.math.roundToInt
 
 private data class VpnAppChoice(val packageName: String, val label: String)
 
@@ -139,6 +140,16 @@ fun YunoVpnScreen(
     }
     var youtubeHealthCheck by remember(connectionPreferences) {
         mutableStateOf(connectionPreferences.getBoolean("youtube_health_check", true))
+    }
+    var youtubeHealthCheckIntervalSeconds by remember(connectionPreferences) {
+        mutableStateOf(
+            YunoRouteHealthPolicy.normalizeCheckIntervalSeconds(
+                connectionPreferences.getInt(
+                    "youtube_health_check_interval_seconds",
+                    YunoRouteHealthPolicy.DEFAULT_CHECK_INTERVAL_SECONDS
+                )
+            )
+        )
     }
     var showOriginCountryDialog by remember { mutableStateOf(false) }
     var showPreferredCountryDialog by remember { mutableStateOf(false) }
@@ -1001,17 +1012,63 @@ fun YunoVpnScreen(
                         onCheckedChange = { enabled ->
                             youtubeHealthCheck = enabled
                             connectionPreferences.edit().putBoolean("youtube_health_check", enabled).apply()
+                            context.startService(
+                                Intent(context, YunoLocalProxyService::class.java)
+                                    .setAction(YunoLocalProxyService.ACTION_REFRESH_HEALTH_CHECK)
+                            )
                         }
                     )
                     Column {
                         Text("Проверять доступность YouTube автоматически")
                         Text(
-                            "Проверка раз в 45 секунд. После двух ошибок подряд YUNO попробует резервные профили, если они есть.",
+                            "После двух ошибок подряд YUNO попробует резервные профили. Доступно только для локального режима YUNO-only.",
                             color = YunoVisual.Muted,
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                 }
+                Text(
+                    "Интервал проверки YouTube: $youtubeHealthCheckIntervalSeconds сек.",
+                    color = YunoVisual.Muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Slider(
+                    value = youtubeHealthCheckIntervalSeconds.toFloat(),
+                    onValueChange = { value ->
+                        val step = YunoRouteHealthPolicy.CHECK_INTERVAL_STEP_SECONDS
+                        val interval = (
+                            YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS +
+                                ((value - YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS) / step)
+                                    .roundToInt() * step
+                            ).coerceIn(
+                                YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS,
+                                YunoRouteHealthPolicy.MAX_CHECK_INTERVAL_SECONDS
+                            )
+                        youtubeHealthCheckIntervalSeconds = interval
+                        connectionPreferences.edit()
+                            .putInt("youtube_health_check_interval_seconds", interval)
+                            .apply()
+                    },
+                    onValueChangeFinished = {
+                        context.startService(
+                            Intent(context, YunoLocalProxyService::class.java)
+                                .setAction(YunoLocalProxyService.ACTION_REFRESH_HEALTH_CHECK)
+                        )
+                    },
+                    valueRange = YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS.toFloat()..
+                        YunoRouteHealthPolicy.MAX_CHECK_INTERVAL_SECONDS.toFloat(),
+                    steps = (
+                        (YunoRouteHealthPolicy.MAX_CHECK_INTERVAL_SECONDS -
+                            YunoRouteHealthPolicy.MIN_CHECK_INTERVAL_SECONDS) /
+                            YunoRouteHealthPolicy.CHECK_INTERVAL_STEP_SECONDS
+                        ) - 1,
+                    enabled = youtubeHealthCheck
+                )
+                Text(
+                    "Можно выбрать от 15 до 120 секунд с шагом 15 секунд. Новое значение применяется сразу после изменения.",
+                    color = YunoVisual.Muted,
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Checkbox(
                         checked = autoReconnect,

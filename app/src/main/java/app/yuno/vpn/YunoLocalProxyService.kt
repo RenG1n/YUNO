@@ -136,11 +136,32 @@ class YunoLocalProxyService : Service() {
         getSharedPreferences("yuno_connection_preferences", MODE_PRIVATE)
             .getBoolean("youtube_health_check", true)
 
+    private fun youtubeHealthCheckIntervalMs(): Long {
+        val seconds = getSharedPreferences("yuno_connection_preferences", MODE_PRIVATE)
+            .getInt(
+                "youtube_health_check_interval_seconds",
+                YunoRouteHealthPolicy.DEFAULT_CHECK_INTERVAL_SECONDS
+            )
+        return YunoRouteHealthPolicy.checkIntervalMillis(seconds)
+    }
+
     private fun scheduleNextHealthCheck() {
-        if (engineStarted && activeConfig != null && !routeFailoverInProgress) {
+        if (
+            engineStarted && activeConfig != null &&
+            !routeFailoverInProgress && youtubeHealthCheckEnabled()
+        ) {
             handler.removeCallbacks(xrayHealthCheck)
-            handler.postDelayed(xrayHealthCheck, YunoRouteHealthPolicy.CHECK_INTERVAL_MS)
+            handler.postDelayed(xrayHealthCheck, youtubeHealthCheckIntervalMs())
         }
+    }
+
+    private fun refreshHealthCheckSchedule(startId: Int) {
+        if (!engineStarted || activeConfig == null) {
+            stopSelf(startId)
+            return
+        }
+        stopXrayHealthCheck()
+        scheduleNextHealthCheck()
     }
 
     private suspend fun handleYouTubeRouteFailure(reason: String) {
@@ -298,6 +319,7 @@ class YunoLocalProxyService : Service() {
                 startId
             )
             ACTION_STOP -> stopProxy()
+            ACTION_REFRESH_HEALTH_CHECK -> refreshHealthCheckSchedule(startId)
             else -> stopSelf(startId)
         }
         return START_NOT_STICKY
@@ -617,6 +639,7 @@ class YunoLocalProxyService : Service() {
     companion object {
         const val ACTION_START = "app.yuno.localproxy.action.START"
         const val ACTION_STOP = "app.yuno.localproxy.action.STOP"
+        const val ACTION_REFRESH_HEALTH_CHECK = "app.yuno.localproxy.action.REFRESH_HEALTH_CHECK"
         const val EXTRA_CONFIG_JSON = "app.yuno.localproxy.extra.CONFIG_JSON"
         const val EXTRA_LOCAL_PROXY_PORT = "app.yuno.localproxy.extra.PORT"
         const val EXTRA_PROFILE_ID = "app.yuno.localproxy.extra.PROFILE_ID"
