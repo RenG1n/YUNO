@@ -17,6 +17,24 @@ internal data class YunoNetworkCandidate<T>(
 )
 
 internal object YunoNetworkSelector {
+    /**
+     * Keep the current Android Network while it remains present and validated.
+     * If it disappears or loses validation, prefer a validated alternative;
+     * if none are validated yet, retain the current candidate when possible.
+     */
+    fun <T> selectNetwork(
+        candidates: List<Pair<T, Boolean>>,
+        currentNetwork: T?
+    ): T? {
+        if (candidates.isEmpty()) return null
+        return candidates.firstOrNull { (network, validated) ->
+            network == currentNetwork && validated
+        }?.first
+            ?: candidates.firstOrNull { it.second }?.first
+            ?: candidates.firstOrNull { it.first == currentNetwork }?.first
+            ?: candidates.first().first
+    }
+
     fun <T> select(
         candidates: List<YunoNetworkCandidate<T>>,
         currentInterfaceName: String?

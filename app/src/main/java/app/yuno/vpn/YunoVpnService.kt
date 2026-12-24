@@ -30,6 +30,7 @@ class YunoVpnService : VpnService() {
     private var engineStarted = false
     private var activeConfig: String? = null
     private var networkCallbackRegistered = false
+    private var underlyingNetwork: Network? = null
 
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val serviceHandler = Handler(Looper.getMainLooper())
@@ -101,6 +102,7 @@ class YunoVpnService : VpnService() {
 
                     val underlying = findUnderlyingNetwork()
                         ?: error("Не найдена активная физическая сеть Wi-Fi или мобильной связи.")
+                    underlyingNetwork = underlying
                     setUnderlyingNetworks(arrayOf(underlying))
                     activeConfig = config
 
@@ -126,6 +128,7 @@ class YunoVpnService : VpnService() {
                     stopEngine()
                     closeTunnel()
                     activeConfig = null
+                    underlyingNetwork = null
                     setUnderlyingNetworks(null)
                     val reason = failure.message
                         ?.take(180)
@@ -177,7 +180,7 @@ class YunoVpnService : VpnService() {
             ) return@mapNotNull null
             network to caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
         }
-        return candidates.firstOrNull { it.second }?.first ?: candidates.firstOrNull()?.first
+        return YunoNetworkSelector.selectNetwork(candidates, underlyingNetwork)
     }
 
     private fun startNetworkMonitoring() {
@@ -205,11 +208,13 @@ class YunoVpnService : VpnService() {
         if (tun == null || activeConfig == null) return
         val underlying = findUnderlyingNetwork()
         if (underlying == null) {
+            underlyingNetwork = null
             setUnderlyingNetworks(null)
             publishState(STATE_RECONNECTING, "Ожидание физической сети…")
             updateNotification("Ожидание сети…")
             return
         }
+        underlyingNetwork = underlying
         setUnderlyingNetworks(arrayOf(underlying))
         if (!isUnderlyingNetworkValidated(underlying)) {
             publishState(
@@ -249,6 +254,7 @@ class YunoVpnService : VpnService() {
         stopEngine()
         closeTunnel()
         activeConfig = null
+        underlyingNetwork = null
         setUnderlyingNetworks(null)
         stopForeground(STOP_FOREGROUND_REMOVE)
         publishState(STATE_DISCONNECTED)
@@ -284,6 +290,7 @@ class YunoVpnService : VpnService() {
         stopEngine()
         closeTunnel()
         activeConfig = null
+        underlyingNetwork = null
         setUnderlyingNetworks(null)
         publishState(STATE_DISCONNECTED)
         super.onDestroy()

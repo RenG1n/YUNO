@@ -8,6 +8,48 @@ import org.junit.Test
 
 class YunoNetworkSelectorTest {
 
+
+    @Test
+    fun keepsCurrentAndroidNetworkWhileItRemainsValidated() {
+        val selected = YunoNetworkSelector.selectNetwork(
+            listOf("wifi" to true, "cellular" to true),
+            currentNetwork = "cellular"
+        )
+        assertEquals("cellular", selected)
+    }
+
+    @Test
+    fun switchesToValidatedAlternativeWhenCurrentNetworkIsUnvalidated() {
+        val selected = YunoNetworkSelector.selectNetwork(
+            listOf("wifi" to false, "cellular" to true),
+            currentNetwork = "wifi"
+        )
+        assertEquals("cellular", selected)
+    }
+
+    @Test
+    fun retainsCurrentNetworkWhileNoAlternativeIsValidated() {
+        val selected = YunoNetworkSelector.selectNetwork(
+            listOf("wifi" to false, "cellular" to false),
+            currentNetwork = "cellular"
+        )
+        assertEquals("cellular", selected)
+    }
+
+    @Test
+    fun choosesFirstValidatedNetworkWhenCurrentNetworkDisappears() {
+        val selected = YunoNetworkSelector.selectNetwork(
+            listOf("wifi" to true, "cellular" to true),
+            currentNetwork = "ethernet"
+        )
+        assertEquals("wifi", selected)
+    }
+
+    @Test
+    fun returnsNullWhenAllPhysicalNetworksDisappear() {
+        assertNull(YunoNetworkSelector.selectNetwork(emptyList<Pair<String, Boolean>>(), "wifi"))
+    }
+
     @Test
     fun validatedCapabilityWithoutInternetIsNotReady() {
         assertEquals(
