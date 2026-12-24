@@ -127,6 +127,21 @@ class YunoNeighboringServerSelectorTest {
         )
     }
 
+    @Test fun RussiaIsAnOriginOnlyAndNotOfferedAsADestination() {
+        assertEquals(false, YunoServerCountry.RUSSIA in
+            YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.POLAND))
+        assertEquals(false, YunoServerCountry.RUSSIA in
+            YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.KAZAKHSTAN))
+        assertEquals(
+            emptyList<ProxyConfig>(),
+            YunoNeighboringServerSelector.candidatesInCountry(
+                listOf(profile("Russia", "server.example.ru")),
+                YunoServerCountry.GERMANY,
+                YunoServerCountry.RUSSIA
+            )
+        )
+    }
+
     @Test fun selectsOnlyImportedProfilesFromRussianNeighborCountries() {
         val finland = profile("Helsinki", "edge.example.fi")
         val kazakhstan = profile("Almaty", "edge.example.kz")
