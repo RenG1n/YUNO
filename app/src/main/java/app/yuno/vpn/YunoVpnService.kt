@@ -158,6 +158,7 @@ class YunoVpnService : VpnService() {
             .addDnsServer("1.1.1.1")
             .addDnsServer("1.0.0.1")
             .addDnsServer("2606:4700:4700::1111")
+            .addDnsServer("2606:4700:4700::1001")
             .addRoute("0.0.0.0", 0)
             .addRoute("::", 0)
 
