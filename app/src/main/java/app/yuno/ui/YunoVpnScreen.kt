@@ -315,6 +315,16 @@ fun YunoVpnScreen(
                             XrayConfigBuilder.LOCAL_PROXY_PORT
                         )
                     }
+                    // Clear a previous ERROR/DISCONNECTED value before asking Android
+                    // to start this candidate; otherwise the poller could read stale state.
+                    context.getSharedPreferences(
+                        YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
+                    ).edit()
+                        .putString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_CONNECTING)
+                        .remove(YunoVpnService.KEY_ERROR)
+                        .apply()
+                    vpnState = YunoVpnService.STATE_CONNECTING
+                    vpnError = null
                     ContextCompat.startForegroundService(context, serviceIntent)
                     val state = waitForLocalProxyReady(timeoutMs = 20_000L)
                     if (state != YunoVpnService.STATE_CONNECTED) {
