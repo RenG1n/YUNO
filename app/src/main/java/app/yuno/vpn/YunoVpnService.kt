@@ -214,7 +214,7 @@ class YunoVpnService : VpnService() {
         if (underlying == null) {
             underlyingNetwork = null
             // An empty array means no underlay; null would silently select the system default network.
-            setUnderlyingNetworks(emptyArray())
+            setUnderlyingNetworks(yunoUnderlyingNetworkList(underlying).toTypedArray())
             publishState(STATE_RECONNECTING, "Ожидание физической сети…")
             updateNotification("Ожидание сети…")
             return
