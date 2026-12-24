@@ -156,10 +156,13 @@ class YunoLocalProxyService : Service() {
     }
 
     private fun refreshHealthCheckSchedule(startId: Int) {
-        if (!engineStarted || activeConfig == null) {
+        if (activeConfig == null) {
             stopSelf(startId)
             return
         }
+        // Keep the service alive while Xray is temporarily stopped during a
+        // physical-network recovery. Scheduling is a no-op until the engine
+        // is running again; startXrayHealthCheck() will resume it afterwards.
         stopXrayHealthCheck()
         scheduleNextHealthCheck()
     }

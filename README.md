@@ -48,6 +48,8 @@ The project is under active development. A successful CI build confirms compilat
 - [x] Native Xray running-state checks after startup and during service health monitoring
 - [x] Direct TCP reachability diagnostic for TCP-based proxy endpoints
 - [x] YUNO-only route diagnostic using SOCKS5 CONNECT, certificate-validated TLS, and an HTTP response check against YouTube's `/generate_204` endpoint
+- [x] Configurable periodic YouTube HTTPS route health checks (15–120 seconds, 45 seconds by default) with sequential backup-profile failover after two consecutive failures
+- [x] Optional launch-time auto-connect to the previously selected server in YUNO-only mode (disabled by default)
 
 ## Current limitations
 
@@ -59,6 +61,7 @@ The project is under active development. A successful CI build confirms compilat
 - YUNO-only routing uses a local Xray SOCKS service inside the app process. NewPipe Extractor, Coil image loading and Media3 playback share its process-local HTTP proxy route. After an Xray startup or health failure, the local HTTP selector stays pinned to loopback until the user explicitly disconnects or reconnects; the guard is restored on app relaunch from the saved routing state. The system TUN mode remains separate and routes only selected third-party apps. The local route still needs physical-device checks for DNS, failure and lifecycle behaviour; arbitrary native sockets are not automatically captured by the Java proxy selector.
 - VPN CONNECTED is published only while the native Xray instance reports itself running and Android reports a validated internet-capable underlay/default network (for both TUN and YUNO-only modes). It still does not prove that the configured server authenticated or that application Internet traffic successfully passed through the route.
 - The direct server check only tests TCP reachability. In YUNO-only mode, the route diagnostic additionally performs SOCKS5 CONNECT, validates the TLS certificate and hostname, then requests YouTube's `/generate_204` endpoint and requires an HTTP 2xx response through Xray. This verifies one HTTPS request/response path, but does not prove that video extraction, playback, every CDN, DNS handling or native-socket traffic works. The selected-app TUN mode cannot currently be end-to-end tested from YUNO itself because YUNO is deliberately excluded from its own VPN allow-list. Hysteria2 uses UDP and is not assessed by the direct TCP check.
+- YouTube route health checks, backup-profile failover and launch-time auto-connect currently apply to the YUNO-only local SOCKS route. The selected-app TUN mode does not use this HTTPS health check. Launch-time auto-connect is opt-in, disabled by default, and uses the previously selected server rather than automatically choosing a neighboring country.
 - IPv4/IPv6 routing, DNS handling, Wi-Fi-to-mobile recovery, battery behavior and proxy traffic must be tested on physical devices before the VPN can be called production-ready.
 - Background playback compiles into the app but still needs physical-device checks for media notification, lock-screen controls, audio focus, headphone disconnect and task removal.
 - Picture-in-Picture compiles into the app but still needs testing with actual devices and Android launchers.
