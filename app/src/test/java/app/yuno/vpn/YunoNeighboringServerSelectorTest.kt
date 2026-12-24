@@ -103,6 +103,20 @@ class YunoNeighboringServerSelectorTest {
             YunoNeighboringServerSelector.candidates(listOf(russia, unknown), YunoServerCountry.GERMANY))
     }
 
+    @Test fun supportsNeighborSelectionOutsideCentralEurope() {
+        val canada = profile("Toronto", "edge.example.ca")
+        val mexico = profile("Mexico City", "edge.example.mx")
+        val usa = profile("US East", "edge.example.us")
+        assertEquals(listOf(canada, mexico), YunoNeighboringServerSelector.candidates(listOf(usa, mexico, canada), YunoServerCountry.UNITED_STATES))
+        assertEquals(listOf(usa), YunoNeighboringServerSelector.candidates(listOf(usa, mexico, canada), YunoServerCountry.CANADA))
+        assertEquals(listOf(YunoServerCountry.CANADA, YunoServerCountry.MEXICO), YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.UNITED_STATES))
+    }
+
+    @Test fun recognizesMoreEuropeanServerCountries() {
+        assertEquals(YunoServerCountry.ITALY, YunoNeighboringServerSelector.countryOf(profile("Milan", "edge.example.it")))
+        assertEquals(listOf(YunoServerCountry.ITALY), YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.SWITZERLAND).filter { it == YunoServerCountry.ITALY })
+    }
+
     @Test fun returnsNullWhenNoNeighboringProfileExists() {
         assertNull(YunoNeighboringServerSelector.select(
             listOf(profile("Russia", "server.example.ru")), YunoServerCountry.GERMANY

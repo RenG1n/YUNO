@@ -18,7 +18,15 @@ internal enum class YunoServerCountry(val code: String, val displayName: String)
     AUSTRIA("AT", "Австрия"),
     CZECHIA("CZ", "Чехия"),
     POLAND("PL", "Польша"),
-    DENMARK("DK", "Дания")
+    DENMARK("DK", "Дания"), ITALY("IT", "Италия"), LIECHTENSTEIN("LI", "Лихтенштейн"),
+    SLOVAKIA("SK", "Словакия"), HUNGARY("HU", "Венгрия"), SLOVENIA("SI", "Словения"),
+    CROATIA("HR", "Хорватия"), BOSNIA_HERZEGOVINA("BA", "Босния и Герцеговина"),
+    SWEDEN("SE", "Швеция"), NORWAY("NO", "Норвегия"), FINLAND("FI", "Финляндия"),
+    ESTONIA("EE", "Эстония"), LATVIA("LV", "Латвия"), LITHUANIA("LT", "Литва"),
+    UKRAINE("UA", "Украина"), BELARUS("BY", "Беларусь"), ROMANIA("RO", "Румыния"),
+    BULGARIA("BG", "Болгария"), GREECE("GR", "Греция"), SERBIA("RS", "Сербия"),
+    SPAIN("ES", "Испания"), PORTUGAL("PT", "Португалия"), UNITED_KINGDOM("UK", "Великобритания"),
+    IRELAND("IE", "Ирландия"), UNITED_STATES("US", "США"), CANADA("CA", "Канада"), MEXICO("MX", "Мексика")
 }
 
 internal object YunoNeighboringServerSelector {
@@ -31,7 +39,15 @@ internal object YunoNeighboringServerSelector {
         YunoServerCountry.AUSTRIA,
         YunoServerCountry.CZECHIA,
         YunoServerCountry.POLAND,
-        YunoServerCountry.DENMARK,
+        YunoServerCountry.DENMARK, YunoServerCountry.ITALY, YunoServerCountry.LIECHTENSTEIN,
+        YunoServerCountry.SLOVAKIA, YunoServerCountry.HUNGARY, YunoServerCountry.SLOVENIA,
+        YunoServerCountry.CROATIA, YunoServerCountry.BOSNIA_HERZEGOVINA, YunoServerCountry.SWEDEN,
+        YunoServerCountry.NORWAY, YunoServerCountry.FINLAND, YunoServerCountry.ESTONIA,
+        YunoServerCountry.LATVIA, YunoServerCountry.LITHUANIA, YunoServerCountry.UKRAINE,
+        YunoServerCountry.BELARUS, YunoServerCountry.ROMANIA, YunoServerCountry.BULGARIA,
+        YunoServerCountry.GREECE, YunoServerCountry.SERBIA, YunoServerCountry.SPAIN,
+        YunoServerCountry.PORTUGAL, YunoServerCountry.UNITED_KINGDOM, YunoServerCountry.IRELAND,
+        YunoServerCountry.UNITED_STATES, YunoServerCountry.CANADA, YunoServerCountry.MEXICO,
         YunoServerCountry.GERMANY
     )
 
@@ -51,7 +67,33 @@ internal object YunoNeighboringServerSelector {
         YunoServerCountry.AUSTRIA to setOf(YunoServerCountry.GERMANY, YunoServerCountry.SWITZERLAND, YunoServerCountry.CZECHIA),
         YunoServerCountry.CZECHIA to setOf(YunoServerCountry.GERMANY, YunoServerCountry.AUSTRIA, YunoServerCountry.POLAND),
         YunoServerCountry.POLAND to setOf(YunoServerCountry.GERMANY, YunoServerCountry.CZECHIA, YunoServerCountry.DENMARK),
-        YunoServerCountry.DENMARK to setOf(YunoServerCountry.GERMANY, YunoServerCountry.POLAND)
+        YunoServerCountry.DENMARK to setOf(YunoServerCountry.GERMANY, YunoServerCountry.POLAND, YunoServerCountry.SWEDEN),
+        YunoServerCountry.ITALY to setOf(YunoServerCountry.FRANCE, YunoServerCountry.SWITZERLAND, YunoServerCountry.AUSTRIA, YunoServerCountry.SLOVENIA),
+        YunoServerCountry.LIECHTENSTEIN to setOf(YunoServerCountry.SWITZERLAND, YunoServerCountry.AUSTRIA),
+        YunoServerCountry.SLOVAKIA to setOf(YunoServerCountry.CZECHIA, YunoServerCountry.POLAND, YunoServerCountry.AUSTRIA, YunoServerCountry.HUNGARY, YunoServerCountry.UKRAINE),
+        YunoServerCountry.HUNGARY to setOf(YunoServerCountry.AUSTRIA, YunoServerCountry.SLOVAKIA, YunoServerCountry.SLOVENIA, YunoServerCountry.CROATIA, YunoServerCountry.SERBIA, YunoServerCountry.ROMANIA, YunoServerCountry.UKRAINE),
+        YunoServerCountry.SLOVENIA to setOf(YunoServerCountry.ITALY, YunoServerCountry.AUSTRIA, YunoServerCountry.HUNGARY, YunoServerCountry.CROATIA),
+        YunoServerCountry.CROATIA to setOf(YunoServerCountry.SLOVENIA, YunoServerCountry.HUNGARY, YunoServerCountry.SERBIA, YunoServerCountry.BOSNIA_HERZEGOVINA),
+        YunoServerCountry.BOSNIA_HERZEGOVINA to setOf(YunoServerCountry.CROATIA, YunoServerCountry.SERBIA),
+        YunoServerCountry.SWEDEN to setOf(YunoServerCountry.NORWAY, YunoServerCountry.FINLAND, YunoServerCountry.DENMARK),
+        YunoServerCountry.NORWAY to setOf(YunoServerCountry.SWEDEN, YunoServerCountry.FINLAND),
+        YunoServerCountry.FINLAND to setOf(YunoServerCountry.SWEDEN, YunoServerCountry.NORWAY),
+        YunoServerCountry.ESTONIA to setOf(YunoServerCountry.LATVIA, YunoServerCountry.FINLAND),
+        YunoServerCountry.LATVIA to setOf(YunoServerCountry.ESTONIA, YunoServerCountry.LITHUANIA, YunoServerCountry.BELARUS),
+        YunoServerCountry.LITHUANIA to setOf(YunoServerCountry.LATVIA, YunoServerCountry.POLAND, YunoServerCountry.BELARUS),
+        YunoServerCountry.UKRAINE to setOf(YunoServerCountry.POLAND, YunoServerCountry.SLOVAKIA, YunoServerCountry.HUNGARY, YunoServerCountry.ROMANIA, YunoServerCountry.BELARUS),
+        YunoServerCountry.BELARUS to setOf(YunoServerCountry.POLAND, YunoServerCountry.LITHUANIA, YunoServerCountry.LATVIA, YunoServerCountry.UKRAINE),
+        YunoServerCountry.ROMANIA to setOf(YunoServerCountry.UKRAINE, YunoServerCountry.HUNGARY, YunoServerCountry.SERBIA, YunoServerCountry.BULGARIA),
+        YunoServerCountry.BULGARIA to setOf(YunoServerCountry.ROMANIA, YunoServerCountry.SERBIA, YunoServerCountry.GREECE),
+        YunoServerCountry.GREECE to setOf(YunoServerCountry.BULGARIA),
+        YunoServerCountry.SERBIA to setOf(YunoServerCountry.HUNGARY, YunoServerCountry.CROATIA, YunoServerCountry.BOSNIA_HERZEGOVINA, YunoServerCountry.BULGARIA, YunoServerCountry.ROMANIA),
+        YunoServerCountry.SPAIN to setOf(YunoServerCountry.PORTUGAL, YunoServerCountry.FRANCE),
+        YunoServerCountry.PORTUGAL to setOf(YunoServerCountry.SPAIN),
+        YunoServerCountry.UNITED_KINGDOM to setOf(YunoServerCountry.IRELAND),
+        YunoServerCountry.IRELAND to setOf(YunoServerCountry.UNITED_KINGDOM),
+        YunoServerCountry.UNITED_STATES to setOf(YunoServerCountry.CANADA, YunoServerCountry.MEXICO),
+        YunoServerCountry.CANADA to setOf(YunoServerCountry.UNITED_STATES),
+        YunoServerCountry.MEXICO to setOf(YunoServerCountry.UNITED_STATES)
     )
 
     fun countryOf(config: ProxyConfig): YunoServerCountry? {
@@ -66,7 +108,33 @@ internal object YunoNeighboringServerSelector {
             YunoServerCountry.AUSTRIA to listOf("austria", "österreich", "австри", "vienna", "wien", "вена"),
             YunoServerCountry.CZECHIA to listOf("czech", "česko", "чехи", "prague", "прага"),
             YunoServerCountry.POLAND to listOf("poland", "polska", "польш", "warsaw", "варшав"),
-            YunoServerCountry.DENMARK to listOf("denmark", "danmark", "дани", "copenhagen", "копенгаген")
+            YunoServerCountry.DENMARK to listOf("denmark", "danmark", "дани", "copenhagen", "копенгаген"),
+            YunoServerCountry.ITALY to listOf("italy", "italia", "итал", "rome", "milan", "рим", "милан"),
+            YunoServerCountry.LIECHTENSTEIN to listOf("liechtenstein", "лихтенштейн"),
+            YunoServerCountry.SLOVAKIA to listOf("slovakia", "slovensko", "словаки", "bratislava", "братислава"),
+            YunoServerCountry.HUNGARY to listOf("hungary", "magyar", "венгр", "budapest", "будапешт"),
+            YunoServerCountry.SLOVENIA to listOf("slovenia", "slovenija", "словени", "ljubljana", "любляна"),
+            YunoServerCountry.CROATIA to listOf("croatia", "hrvatska", "хорват", "zagreb", "загреб"),
+            YunoServerCountry.BOSNIA_HERZEGOVINA to listOf("bosnia", "bosna", "босни", "sarajevo", "сараево"),
+            YunoServerCountry.SWEDEN to listOf("sweden", "sverige", "швеци", "stockholm", "стокгольм"),
+            YunoServerCountry.NORWAY to listOf("norway", "norge", "норвег", "oslo", "осло"),
+            YunoServerCountry.FINLAND to listOf("finland", "suomi", "финлян", "helsinki", "хельсинки"),
+            YunoServerCountry.ESTONIA to listOf("estonia", "eesti", "эстони", "tallinn", "таллин"),
+            YunoServerCountry.LATVIA to listOf("latvia", "latvija", "латви", "riga", "рига"),
+            YunoServerCountry.LITHUANIA to listOf("lithuania", "lietuva", "литв", "vilnius", "вильнюс"),
+            YunoServerCountry.UKRAINE to listOf("ukraine", "украин", "kyiv", "киев", "odesa", "одесса"),
+            YunoServerCountry.BELARUS to listOf("belarus", "беларус", "минск", "minsk"),
+            YunoServerCountry.ROMANIA to listOf("romania", "românia", "румын", "bucharest", "бухарест"),
+            YunoServerCountry.BULGARIA to listOf("bulgaria", "българия", "болгари", "sofia", "софия"),
+            YunoServerCountry.GREECE to listOf("greece", "ellada", "греци", "athens", "афины"),
+            YunoServerCountry.SERBIA to listOf("serbia", "srbija", "серби", "belgrade", "белград"),
+            YunoServerCountry.SPAIN to listOf("spain", "españa", "испани", "madrid", "мадрид"),
+            YunoServerCountry.PORTUGAL to listOf("portugal", "португал", "lisbon", "лиссабон"),
+            YunoServerCountry.UNITED_KINGDOM to listOf("united kingdom", "great britain", "britain", "великобрит", "london", "лондон"),
+            YunoServerCountry.IRELAND to listOf("ireland", "éire", "ирланд", "dublin", "дублин"),
+            YunoServerCountry.UNITED_STATES to listOf("united states", "usa", "сша", "america", "new york", "los angeles"),
+            YunoServerCountry.CANADA to listOf("canada", "канада", "toronto", "монреаль", "montreal"),
+            YunoServerCountry.MEXICO to listOf("mexico", "méxico", "мексик", "mexico city")
         )
         explicit.firstOrNull { (_, terms) -> terms.any(label::contains) }?.let { return it.first }
 
