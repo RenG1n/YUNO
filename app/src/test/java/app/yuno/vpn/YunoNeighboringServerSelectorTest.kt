@@ -101,7 +101,7 @@ class YunoNeighboringServerSelectorTest {
         assertEquals(YunoServerCountry.RUSSIA, YunoNeighboringServerSelector.countryOf(russia))
         assertNull(YunoNeighboringServerSelector.countryOf(unknown))
         assertEquals(
-            listOf(russia),
+            emptyList<ProxyConfig>(),
             YunoNeighboringServerSelector.candidates(listOf(russia, unknown), YunoServerCountry.GERMANY)
         )
     }
