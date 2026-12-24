@@ -19,11 +19,9 @@ object XrayConfigBuilder {
     private fun buildDnsConfig(): JSONObject = JSONObject()
         .put(
             "servers",
-            JSONArray()
-                .put("1.1.1.1")
-                .put("1.0.0.1")
-                .put("2606:4700:4700::1111")
-                .put("2606:4700:4700::1001")
+            JSONArray().apply {
+                YunoDnsServers.all.forEach { put(it) }
+            }
         )
         .put("queryStrategy", "UseIP")
         .put("enableParallelQuery", true)

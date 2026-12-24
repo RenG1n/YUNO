@@ -6,7 +6,7 @@ The project is under active development. A successful CI build confirms compilat
 
 ## Implemented
 
-- Dual-stack Cloudflare DNS upstreams (IPv4 and IPv6) with parallel queries; Xray queries both A and AAAA records. The Android VPN interface also advertises both Cloudflare IPv6 resolver addresses alongside its IPv4 resolvers.
+- Dual-stack Cloudflare DNS upstreams (IPv4 and IPv6) with parallel queries; Xray queries both A and AAAA records. The Android VPN interface also advertises both Cloudflare IPv6 resolver addresses alongside its IPv4 resolvers. Both layers now consume one shared resolver list to prevent configuration drift.
 
 - [x] Android app foundation and GitHub Actions debug APK build
 - [x] YouTube search with paginated results and local recent-search history

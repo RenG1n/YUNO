@@ -13,12 +13,9 @@ class XrayConfigBuilderTest {
     fun configuresDualStackDnsWithParallelFallbackForTunAndLocalProxy() {
         val tunDns = JSONObject(XrayConfigBuilder.build(config(""))).getJSONObject("dns")
         val localDns = JSONObject(XrayConfigBuilder.buildLocalProxy(config(""))).getJSONObject("dns")
-        val expectedServers = listOf(
-            "1.1.1.1",
-            "1.0.0.1",
-            "2606:4700:4700::1111",
-            "2606:4700:4700::1001"
-        )
+        val expectedServers = YunoDnsServers.all
+        assertEquals(2, YunoDnsServers.ipv4.size)
+        assertEquals(2, YunoDnsServers.ipv6.size)
 
         for (dns in listOf(tunDns, localDns)) {
             val servers = dns.getJSONArray("servers")

@@ -155,10 +155,9 @@ class YunoVpnService : VpnService() {
             .setMtu(1500)
             .addAddress("10.77.0.1", 30)
             .addAddress("fd77:77::1", 126)
-            .addDnsServer("1.1.1.1")
-            .addDnsServer("1.0.0.1")
-            .addDnsServer("2606:4700:4700::1111")
-            .addDnsServer("2606:4700:4700::1001")
+
+        YunoDnsServers.all.forEach { address -> builder.addDnsServer(address) }
+        builder
             .addRoute("0.0.0.0", 0)
             .addRoute("::", 0)
 
