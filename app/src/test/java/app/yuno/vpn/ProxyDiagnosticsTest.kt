@@ -4,6 +4,7 @@ package app.yuno.vpn
 
 import java.io.ByteArrayInputStream
 import java.io.IOException
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,7 +66,7 @@ class ProxyDiagnosticsTest {
     @Test
     fun acceptsSuccessfulIpv4ConnectReply() {
         val reply = byteArrayOf(0x05, 0x00, 0x00, 0x01, 127.toByte(), 0.toByte(), 0.toByte(), 1.toByte(), 0x1F, 0x90.toByte())
-        assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+        assertEquals(0x00, readSocks5ConnectReply(ByteArrayInputStream(reply)))
     }
 
     @Test
@@ -73,20 +74,43 @@ class ProxyDiagnosticsTest {
         val host = "proxy.local".toByteArray()
         val reply = byteArrayOf(0x05, 0x00, 0x00, 0x03, host.size.toByte()) +
             host + byteArrayOf(0x1F, 0x90.toByte())
-        assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+        assertEquals(0x00, readSocks5ConnectReply(ByteArrayInputStream(reply)))
     }
 
     @Test
     fun acceptsSuccessfulIpv6ConnectReply() {
         val reply = byteArrayOf(0x05, 0x00, 0x00, 0x04) + ByteArray(16) +
             byteArrayOf(0x01, 0xBB.toByte())
-        assertTrue(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+        assertEquals(0x00, readSocks5ConnectReply(ByteArrayInputStream(reply)))
     }
 
     @Test
     fun reportsRemoteConnectFailure() {
         val reply = byteArrayOf(0x05, 0x05, 0x00, 0x01, 127.toByte(), 0.toByte(), 0.toByte(), 1.toByte(), 0x1F, 0x90.toByte())
-        assertFalse(readSocks5ConnectReply(ByteArrayInputStream(reply)))
+        assertEquals(0x05, readSocks5ConnectReply(ByteArrayInputStream(reply)))
+    }
+
+    @Test
+    fun mapsAllStandardSocks5FailureCodes() {
+        val expected = mapOf(
+            0x01 to "общая ошибка прокси-сервера",
+            0x02 to "соединение запрещено правилами сервера",
+            0x03 to "сеть назначения недоступна",
+            0x04 to "узел назначения недоступен",
+            0x05 to "соединение отклонено узлом назначения",
+            0x06 to "время жизни запроса истекло",
+            0x07 to "команда CONNECT не поддерживается сервером",
+            0x08 to "тип адреса назначения не поддерживается сервером"
+        )
+        expected.forEach { (code, message) ->
+            assertEquals(message, socks5ConnectFailureMessage(code))
+        }
+    }
+
+    @Test
+    fun preservesUnknownSocks5FailureCodes() {
+        assertEquals("неизвестная ошибка SOCKS5", socks5ConnectFailureMessage(0x09))
+        assertEquals("неизвестная ошибка SOCKS5", socks5ConnectFailureMessage(0xFF))
     }
 
     @Test

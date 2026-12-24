@@ -152,10 +152,11 @@ object ProxyDiagnostics {
                 output.write(byteArrayOf((destinationPort ushr 8).toByte(), destinationPort.toByte()))
                 output.flush()
 
-                val reply = readSocks5ConnectReply(input)
-                if (!reply) {
+                val replyStatus = readSocks5ConnectReply(input)
+                if (replyStatus != SOCKS5_REPLY_SUCCEEDED) {
                     return@withContext ProxyDiagnosticResult(
-                        false, null, "Xray не смог открыть TCP-соединение до $destinationHost:$destinationPort.",
+                        false, null,
+                        "SOCKS5: ${socks5ConnectFailureMessage(replyStatus)} (код 0x${replyStatus.toString(16).uppercase().padStart(2, '0')}).",
                         stage = ProxyDiagnosticStage.SOCKS5
                     )
                 }
@@ -232,8 +233,10 @@ object ProxyDiagnostics {
         }.sortedByDescending { it.second }.firstOrNull()?.first
 }
 
-/** Parse the complete SOCKS5 CONNECT reply, including its variable address. */
-internal fun readSocks5ConnectReply(input: InputStream): Boolean {
+private const val SOCKS5_REPLY_SUCCEEDED = 0x00
+
+/** Return the SOCKS5 REP code after consuming the complete CONNECT reply. */
+internal fun readSocks5ConnectReply(input: InputStream): Int {
     val header = readSocksBytes(input, 4)
     if (header[0] != 0x05.toByte()) throw IOException("Invalid SOCKS version.")
     if (header[2] != 0.toByte()) throw IOException("Invalid SOCKS reserved field.")
@@ -249,7 +252,21 @@ internal fun readSocks5ConnectReply(input: InputStream): Boolean {
         else -> throw IOException("Invalid SOCKS address type.")
     }
     readSocksBytes(input, addressLength + 2)
-    return status == 0
+    return status
+}
+
+/** Translate RFC 1928 SOCKS5 REP codes into actionable diagnostic messages. */
+internal fun socks5ConnectFailureMessage(status: Int): String = when (status) {
+    0x00 -> "соединение установлено"
+    0x01 -> "общая ошибка прокси-сервера"
+    0x02 -> "соединение запрещено правилами сервера"
+    0x03 -> "сеть назначения недоступна"
+    0x04 -> "узел назначения недоступен"
+    0x05 -> "соединение отклонено узлом назначения"
+    0x06 -> "время жизни запроса истекло"
+    0x07 -> "команда CONNECT не поддерживается сервером"
+    0x08 -> "тип адреса назначения не поддерживается сервером"
+    else -> "неизвестная ошибка SOCKS5"
 }
 
 private fun readSocksBytes(input: InputStream, count: Int): ByteArray {
