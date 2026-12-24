@@ -4,9 +4,8 @@ package app.yuno.vpn
 
 /** Restricts launch-time auto-connect to an explicit opt-in and the app-only route. */
 internal object YunoAutoConnectPolicy {
-    private val activeStates = setOf(
+    private val transitionalStates = setOf(
         "CONNECTING",
-        "CONNECTED",
         "RECONNECTING",
         "DISCONNECTING"
     )
@@ -14,9 +13,11 @@ internal object YunoAutoConnectPolicy {
     fun shouldAutoConnect(
         enabled: Boolean,
         routingMode: VpnRoutingMode,
-        currentState: String?
+        currentState: String?,
+        xrayRunning: Boolean
     ): Boolean =
         enabled &&
             routingMode == VpnRoutingMode.YUNO_ONLY &&
-            currentState !in activeStates
+            !xrayRunning &&
+            (currentState == null || currentState !in transitionalStates)
 }

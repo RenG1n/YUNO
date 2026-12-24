@@ -12,7 +12,8 @@ class YunoAutoConnectPolicyTest {
             YunoAutoConnectPolicy.shouldAutoConnect(
                 enabled = false,
                 routingMode = VpnRoutingMode.YUNO_ONLY,
-                currentState = "DISCONNECTED"
+                currentState = "DISCONNECTED",
+                xrayRunning = false
             )
         )
     }
@@ -22,29 +23,54 @@ class YunoAutoConnectPolicyTest {
             YunoAutoConnectPolicy.shouldAutoConnect(
                 enabled = true,
                 routingMode = VpnRoutingMode.YUNO_ONLY,
-                currentState = "DISCONNECTED"
+                currentState = "DISCONNECTED",
+                xrayRunning = false
             )
         )
         assertFalse(
             YunoAutoConnectPolicy.shouldAutoConnect(
                 enabled = true,
                 routingMode = VpnRoutingMode.SELECTED_APPS,
-                currentState = "DISCONNECTED"
+                currentState = "DISCONNECTED",
+                xrayRunning = false
             )
         )
     }
 
-    @Test fun doesNotRestartAnAlreadyActiveOrTransitioningRoute() {
-        listOf("CONNECTING", "CONNECTED", "RECONNECTING", "DISCONNECTING").forEach { state ->
+    @Test fun doesNotStartOverAnAlreadyRunningXrayInstance() {
+        assertFalse(
+            YunoAutoConnectPolicy.shouldAutoConnect(
+                enabled = true,
+                routingMode = VpnRoutingMode.YUNO_ONLY,
+                currentState = "CONNECTED",
+                xrayRunning = true
+            )
+        )
+    }
+
+    @Test fun doesNotRestartAConnectionTransitionAlreadyInProgress() {
+        listOf("CONNECTING", "RECONNECTING", "DISCONNECTING").forEach { state ->
             assertFalse(
                 "Must not start while state is $state",
                 YunoAutoConnectPolicy.shouldAutoConnect(
                     enabled = true,
                     routingMode = VpnRoutingMode.YUNO_ONLY,
-                    currentState = state
+                    currentState = state,
+                    xrayRunning = false
                 )
             )
         }
+    }
+
+    @Test fun retriesWhenPersistedConnectedStateHasNoRunningXray() {
+        assertTrue(
+            YunoAutoConnectPolicy.shouldAutoConnect(
+                enabled = true,
+                routingMode = VpnRoutingMode.YUNO_ONLY,
+                currentState = "CONNECTED",
+                xrayRunning = false
+            )
+        )
     }
 
     @Test fun permitsRetryAfterDisconnectedOrErrorState() {
@@ -53,7 +79,8 @@ class YunoAutoConnectPolicyTest {
                 YunoAutoConnectPolicy.shouldAutoConnect(
                     enabled = true,
                     routingMode = VpnRoutingMode.YUNO_ONLY,
-                    currentState = state
+                    currentState = state,
+                    xrayRunning = false
                 )
             )
         }

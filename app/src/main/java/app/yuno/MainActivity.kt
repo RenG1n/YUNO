@@ -64,11 +64,11 @@ import app.yuno.data.YunoPlaybackPreferences
 import app.yuno.data.YunoSubscriptionStore
 import app.yuno.vpn.ProxyConfigStore
 import app.yuno.vpn.VpnRoutingStore
-import app.yuno.vpn.VpnRoutingMode
 import app.yuno.vpn.XrayConfigBuilder
 import app.yuno.vpn.YunoLocalProxyService
 import app.yuno.vpn.YunoVpnService
 import app.yuno.vpn.YunoAutoConnectPolicy
+import app.yuno.vpn.YunoXrayRuntime
 import androidx.core.content.ContextCompat
 import app.yuno.data.model.Video
 import app.yuno.data.model.ChannelSubscription
@@ -183,10 +183,12 @@ private fun YunoApp(
             YunoVpnService.KEY_STATE,
             YunoVpnService.STATE_DISCONNECTED
         )
+        val xrayRunning = YunoXrayRuntime.isRunning()
         if (!YunoAutoConnectPolicy.shouldAutoConnect(
                 enabled = true,
                 routingMode = vpnRoutingStore.mode(),
-                currentState = currentState
+                currentState = currentState,
+                xrayRunning = xrayRunning
             )
         ) {
             return@LaunchedEffect
