@@ -172,6 +172,18 @@ fun YunoVpnScreen(
     }
     var sourceText by remember { mutableStateOf("") }
     var configs by remember(store) { mutableStateOf(store.all()) }
+    var countryOverrides by remember(connectionPreferences) {
+        mutableStateOf(
+            connectionPreferences.all.mapNotNull { (key, value) ->
+                if (!key.startsWith("server_country_override_")) return@mapNotNull null
+                val country = (value as? String)?.let {
+                    runCatching { YunoServerCountry.valueOf(it) }.getOrNull()
+                } ?: return@mapNotNull null
+                key.removePrefix("server_country_override_").takeIf { it.isNotBlank() }?.let { it to country }
+            }.toMap()
+        )
+    }
+    var selectedForCountry by remember { mutableStateOf<ProxyConfig?>(null) }
     var vaultWarning by remember(store) { mutableStateOf(store.hasUnreadableStoredProfiles()) }
     var message by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf(false) }
@@ -487,11 +499,11 @@ fun YunoVpnScreen(
             }
             val candidates = if (autoSelectNeighbor) {
                 YunoNeighboringServerSelector.candidates(
-                    configs, originCountry, preferredNeighborCountry
+                    configs, originCountry, preferredNeighborCountry, countryOverrides
                 )
             } else {
                 manualNeighborCountry?.let {
-                    YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, it)
+                    YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, it, countryOverrides)
                 }.orEmpty()
             }
             if (candidates.isEmpty()) {
@@ -508,10 +520,10 @@ fun YunoVpnScreen(
         }
         val config = when {
             autoSelectNeighbor ->
-                YunoNeighboringServerSelector.select(configs, originCountry, preferredNeighborCountry)
+                YunoNeighboringServerSelector.select(configs, originCountry, preferredNeighborCountry, countryOverrides)
             manualNeighborMode ->
                 manualNeighborCountry?.let {
-                    YunoNeighboringServerSelector.selectInCountry(configs, originCountry, it)
+                    YunoNeighboringServerSelector.selectInCountry(configs, originCountry, it, countryOverrides)
                 }
             else -> configs.firstOrNull { it.id == selectedConfigId }
         }
@@ -1142,9 +1154,9 @@ fun YunoVpnScreen(
                 )
                 val neighborCandidates = when {
                     autoSelectNeighbor ->
-                        YunoNeighboringServerSelector.candidates(configs, originCountry, preferredNeighborCountry)
+                        YunoNeighboringServerSelector.candidates(configs, originCountry, preferredNeighborCountry, countryOverrides)
                     manualNeighborMode && manualNeighborCountry != null ->
-                        YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, manualNeighborCountry!!)
+                        YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, manualNeighborCountry!!, countryOverrides)
                     else -> emptyList()
                 }
                 if (autoSelectNeighbor || manualNeighborMode) {
@@ -1254,6 +1266,17 @@ fun YunoVpnScreen(
                             color = YunoVisual.Muted,
                             style = MaterialTheme.typography.labelSmall
                         )
+                        val detectedCountry = countryOverrides[config.id]
+                            ?: YunoNeighboringServerSelector.countryOf(config)
+                        TextButton(
+                            onClick = { selectedForCountry = config },
+                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 0.dp)
+                        ) {
+                            Text(
+                                "Страна: ${detectedCountry?.displayName ?: "не определена"} · Изменить",
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                        }
                     }
                     TextButton(onClick = { selectedConfigId = config.id }) { Text("Выбрать") }
                     IconButton(onClick = { selectedForDelete = config }) {
@@ -1262,6 +1285,58 @@ fun YunoVpnScreen(
                 }
             }
         }
+    }
+
+    if (selectedForCountry != null) {
+        val config = selectedForCountry!!
+        val detectedCountry = countryOverrides[config.id]
+            ?: YunoNeighboringServerSelector.countryOf(config)
+        AlertDialog(
+            onDismissRequest = { selectedForCountry = null },
+            title = { Text("Страна сервера") },
+            text = {
+                Column {
+                    Text(
+                        "Укажи страну вручную, если YUNO не смог определить её по названию или домену. Это влияет только на подбор соседних серверов.",
+                        color = YunoVisual.Muted,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                        item {
+                            TextButton(
+                                onClick = {
+                                    countryOverrides = countryOverrides - config.id
+                                    connectionPreferences.edit()
+                                        .remove("server_country_override_${config.id}").apply()
+                                    selectedForCountry = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text("Автоопределение${if (countryOverrides[config.id] == null) " · выбрано" else ""}") }
+                        }
+                        items(YunoServerCountry.entries.filter { it != YunoServerCountry.RUSSIA }, key = { it.name }) { country ->
+                            TextButton(
+                                onClick = {
+                                    countryOverrides = countryOverrides + (config.id to country)
+                                    connectionPreferences.edit()
+                                        .putString("server_country_override_${config.id}", country.name).apply()
+                                    selectedForCountry = null
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    "${country.displayName}${if (detectedCountry == country) " · выбрано" else ""}",
+                                    color = if (countryOverrides[config.id] == country) YunoVisual.Accent
+                                        else MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { selectedForCountry = null }) { Text("Закрыть") }
+            }
+        )
     }
 
     if (showOriginCountryDialog) {
@@ -1383,6 +1458,8 @@ fun YunoVpnScreen(
             confirmButton = {
                 TextButton(onClick = {
                     store.remove(config.id)
+                    connectionPreferences.edit().remove("server_country_override_${config.id}").apply()
+                    countryOverrides = countryOverrides - config.id
                     if (selectedConfigId == config.id) selectedConfigId = null
                     configs = store.all()
                     selectedForDelete = null

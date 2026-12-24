@@ -119,7 +119,11 @@ internal object YunoNeighboringServerSelector {
         YunoServerCountry.MEXICO to setOf(YunoServerCountry.UNITED_STATES)
     )
 
-    fun countryOf(config: ProxyConfig): YunoServerCountry? {
+    fun countryOf(
+        config: ProxyConfig,
+        countryOverrides: Map<String, YunoServerCountry> = emptyMap()
+    ): YunoServerCountry? {
+        countryOverrides[config.id]?.let { return it }
         val label = "${config.name} ${config.server}".lowercase()
         val explicit = listOf(
             YunoServerCountry.GERMANY to listOf("germany", "deutschland", "германи", "berlin", "frankfurt", "мюнхен"),
@@ -182,30 +186,33 @@ internal object YunoNeighboringServerSelector {
     fun candidatesInCountry(
         configs: List<ProxyConfig>,
         originCountry: YunoServerCountry,
-        country: YunoServerCountry
+        country: YunoServerCountry,
+        countryOverrides: Map<String, YunoServerCountry> = emptyMap()
     ): List<ProxyConfig> {
         if (country !in neighbors[originCountry].orEmpty()) return emptyList()
-        return configs.filter { countryOf(it) == country }
+        return configs.filter { countryOf(it, countryOverrides) == country }
             .sortedBy { it.name.lowercase() }
     }
 
     fun selectInCountry(
         configs: List<ProxyConfig>,
         originCountry: YunoServerCountry,
-        country: YunoServerCountry
-    ): ProxyConfig? = candidatesInCountry(configs, originCountry, country).firstOrNull()
+        country: YunoServerCountry,
+        countryOverrides: Map<String, YunoServerCountry> = emptyMap()
+    ): ProxyConfig? = candidatesInCountry(configs, originCountry, country, countryOverrides).firstOrNull()
 
     /** Only profiles in countries adjacent to the user's selected home country. */
     fun candidates(
         configs: List<ProxyConfig>,
         originCountry: YunoServerCountry,
-        preferredCountry: YunoServerCountry? = null
+        preferredCountry: YunoServerCountry? = null,
+        countryOverrides: Map<String, YunoServerCountry> = emptyMap()
     ): List<ProxyConfig> {
         val allowed = neighbors[originCountry].orEmpty()
-        return configs.filter { countryOf(it) in allowed }
+        return configs.filter { countryOf(it, countryOverrides) in allowed }
             .sortedWith(
-                compareBy<ProxyConfig> { if (countryOf(it) == preferredCountry) 0 else 1 }
-                    .thenBy { priority.indexOf(countryOf(it)) }
+                compareBy<ProxyConfig> { if (countryOf(it, countryOverrides) == preferredCountry) 0 else 1 }
+                    .thenBy { priority.indexOf(countryOf(it, countryOverrides)) }
                     .thenBy { it.name.lowercase() }
             )
     }
@@ -213,6 +220,7 @@ internal object YunoNeighboringServerSelector {
     fun select(
         configs: List<ProxyConfig>,
         originCountry: YunoServerCountry,
-        preferredCountry: YunoServerCountry? = null
-    ): ProxyConfig? = candidates(configs, originCountry, preferredCountry).firstOrNull()
+        preferredCountry: YunoServerCountry? = null,
+        countryOverrides: Map<String, YunoServerCountry> = emptyMap()
+    ): ProxyConfig? = candidates(configs, originCountry, preferredCountry, countryOverrides).firstOrNull()
 }

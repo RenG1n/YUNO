@@ -186,6 +186,34 @@ class YunoNeighboringServerSelectorTest {
         assertEquals(listOf(YunoServerCountry.ITALY), YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.SWITZERLAND).filter { it == YunoServerCountry.ITALY })
     }
 
+    @Test fun manualCountryOverrideClassifiesIpOnlyProfilesAndAffectsNeighborSelection() {
+        val ipOnly = profile("Imported node", "203.0.113.8")
+        val override = mapOf(ipOnly.id to YunoServerCountry.KAZAKHSTAN)
+
+        assertNull(YunoNeighboringServerSelector.countryOf(ipOnly))
+        assertEquals(
+            YunoServerCountry.KAZAKHSTAN,
+            YunoNeighboringServerSelector.countryOf(ipOnly, override)
+        )
+        assertEquals(
+            listOf(ipOnly),
+            YunoNeighboringServerSelector.candidates(
+                listOf(ipOnly),
+                YunoServerCountry.RUSSIA,
+                countryOverrides = override
+            )
+        )
+        assertEquals(
+            ipOnly,
+            YunoNeighboringServerSelector.selectInCountry(
+                listOf(ipOnly),
+                YunoServerCountry.RUSSIA,
+                YunoServerCountry.KAZAKHSTAN,
+                override
+            )
+        )
+    }
+
     @Test fun returnsNullWhenNoNeighboringProfileExists() {
         assertNull(YunoNeighboringServerSelector.select(
             listOf(profile("Russia", "server.example.ru")), YunoServerCountry.GERMANY
