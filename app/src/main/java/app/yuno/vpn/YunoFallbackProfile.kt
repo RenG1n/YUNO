@@ -39,7 +39,7 @@ internal object YunoFallbackProfileCodec {
     fun decode(encoded: String?): List<YunoFallbackProfile> = runCatching {
         if (encoded.isNullOrBlank() || encoded.length > MAX_ENCODED_CHARS) return emptyList()
         val array = JSONArray(encoded)
-        buildList {
+        buildList<YunoFallbackProfile> {
             for (index in 0 until array.length()) {
                 val item = array.optJSONObject(index) ?: continue
                 val id = item.optString("id").takeIf { it.isNotBlank() && it.length <= 160 } ?: continue
