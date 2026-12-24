@@ -10,6 +10,24 @@ import org.json.JSONObject
  * Unknown transport/security options fail closed instead of silently changing semantics.
  */
 object XrayConfigBuilder {
+    /**
+     * Race Cloudflare's IPv4 and IPv6 resolvers so the device can use whichever
+     * address family its current physical network supports. UseIP requests
+     * both A and AAAA records; parallel queries avoid serial timeouts on
+     * IPv4-only or IPv6-only access networks.
+     */
+    private fun buildDnsConfig(): JSONObject = JSONObject()
+        .put(
+            "servers",
+            JSONArray()
+                .put("1.1.1.1")
+                .put("1.0.0.1")
+                .put("2606:4700:4700::1111")
+                .put("2606:4700:4700::1001")
+        )
+        .put("queryStrategy", "UseIP")
+        .put("enableParallelQuery", true)
+
     fun build(config: ProxyConfig): String = buildInternal(config)
 
     /** Kept for source compatibility; physical interface names are not used by Xray on Android. */
@@ -50,7 +68,7 @@ object XrayConfigBuilder {
 
         return JSONObject()
             .put("log", JSONObject().put("loglevel", "warning"))
-            .put("dns", JSONObject().put("servers", JSONArray().put("1.1.1.1").put("1.0.0.1")))
+            .put("dns", buildDnsConfig())
             .put("inbounds", JSONArray().put(inbound))
             .put("outbounds", outbounds)
             .put("routing", routing)
@@ -90,7 +108,7 @@ object XrayConfigBuilder {
 
         return JSONObject()
             .put("log", JSONObject().put("loglevel", "warning"))
-            .put("dns", JSONObject().put("servers", JSONArray().put("1.1.1.1").put("1.0.0.1")))
+            .put("dns", buildDnsConfig())
             .put("inbounds", JSONArray().put(inbound))
             .put("outbounds", outbounds)
             .put("routing", routing)

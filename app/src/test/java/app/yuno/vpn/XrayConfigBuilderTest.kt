@@ -10,6 +10,28 @@ import org.junit.Test
 
 class XrayConfigBuilderTest {
     @Test
+    fun configuresDualStackDnsWithParallelFallbackForTunAndLocalProxy() {
+        val tunDns = JSONObject(XrayConfigBuilder.build(config(""))).getJSONObject("dns")
+        val localDns = JSONObject(XrayConfigBuilder.buildLocalProxy(config(""))).getJSONObject("dns")
+        val expectedServers = listOf(
+            "1.1.1.1",
+            "1.0.0.1",
+            "2606:4700:4700::1111",
+            "2606:4700:4700::1001"
+        )
+
+        for (dns in listOf(tunDns, localDns)) {
+            val servers = dns.getJSONArray("servers")
+            assertEquals(expectedServers.size, servers.length())
+            expectedServers.forEachIndexed { index, address ->
+                assertEquals(address, servers.getString(index))
+            }
+            assertEquals("UseIP", dns.getString("queryStrategy"))
+            assertTrue(dns.getBoolean("enableParallelQuery"))
+        }
+    }
+
+    @Test
     fun preservesAdvancedFieldsFromImportedJsonOutbound() {
         val rawOutbound = JSONObject()
             .put("tag", "old-proxy")

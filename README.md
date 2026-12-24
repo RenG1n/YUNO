@@ -6,6 +6,8 @@ The project is under active development. A successful CI build confirms compilat
 
 ## Implemented
 
+- Dual-stack Cloudflare DNS upstreams (IPv4 and IPv6) with parallel queries; Xray queries both A and AAAA records.
+
 - [x] Android app foundation and GitHub Actions debug APK build
 - [x] YouTube search with paginated results and local recent-search history
 - [x] Open YouTube watch, Shorts, live, embed and youtu.be links directly from Search
