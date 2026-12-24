@@ -23,6 +23,18 @@ class YunoFallbackProfileCodecTest {
         assertEquals("id-7", decoded.last().profileId)
     }
 
+    @Test fun oversizedAndInvalidProfilesAreSkippedDuringEncoding() {
+        val profiles = listOf(
+            YunoFallbackProfile("", "invalid id", "{}"),
+            YunoFallbackProfile("too-large", "Too large", "x".repeat(70_000)),
+            YunoFallbackProfile("valid", "Valid", "{}")
+        )
+        assertEquals(
+            listOf(YunoFallbackProfile("valid", "Valid", "{}")),
+            YunoFallbackProfileCodec.decode(YunoFallbackProfileCodec.encode(profiles))
+        )
+    }
+
     @Test fun malformedOrOversizedPayloadReturnsNoFallbacks() {
         assertTrue(YunoFallbackProfileCodec.decode("{broken").isEmpty())
         assertTrue(YunoFallbackProfileCodec.decode("x".repeat(600_000)).isEmpty())

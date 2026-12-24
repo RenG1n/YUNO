@@ -21,15 +21,16 @@ internal object YunoFallbackProfileCodec {
         val array = JSONArray()
         var totalChars = 2
         profiles.take(MAX_PROFILES).forEach { profile ->
-            require(profile.profileId.isNotBlank() && profile.profileId.length <= 160)
-            require(profile.profileName.isNotBlank() && profile.profileName.length <= 160)
-            require(profile.configJson.isNotBlank() && profile.configJson.length <= MAX_PROFILE_JSON_CHARS)
+            if (profile.profileId.isBlank() || profile.profileId.length > 160) return@forEach
+            if (profile.profileName.isBlank() || profile.profileName.length > 160) return@forEach
+            if (profile.configJson.isBlank() || profile.configJson.length > MAX_PROFILE_JSON_CHARS) return@forEach
             val item = JSONObject()
                 .put("id", profile.profileId)
                 .put("name", profile.profileName)
                 .put("config", profile.configJson)
-            totalChars += item.toString().length + 1
-            require(totalChars <= MAX_ENCODED_CHARS) { "Fallback profile list is too large." }
+            val itemLength = item.toString().length + 1
+            if (totalChars + itemLength > MAX_ENCODED_CHARS) return@forEach
+            totalChars += itemLength
             array.put(item)
         }
         return array.toString()

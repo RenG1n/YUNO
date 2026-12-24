@@ -356,12 +356,14 @@ fun YunoVpnScreen(
                         putExtra(YunoLocalProxyService.EXTRA_PROFILE_NAME, candidate.name)
                         val fallbacks = candidates.drop(index + 1)
                             .take(YunoFallbackProfileCodec.MAX_PROFILES)
-                            .map { next ->
-                                YunoFallbackProfile(
-                                    profileId = next.id,
-                                    profileName = next.name,
-                                    configJson = XrayConfigBuilder.buildLocalProxy(next)
-                                )
+                            .mapNotNull { next ->
+                                runCatching {
+                                    YunoFallbackProfile(
+                                        profileId = next.id,
+                                        profileName = next.name,
+                                        configJson = XrayConfigBuilder.buildLocalProxy(next)
+                                    )
+                                }.getOrNull()
                             }
                         putExtra(
                             YunoLocalProxyService.EXTRA_FALLBACK_CONFIGS,
