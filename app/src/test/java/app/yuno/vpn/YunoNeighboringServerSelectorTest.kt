@@ -119,8 +119,8 @@ class YunoNeighboringServerSelectorTest {
                 YunoServerCountry.FINLAND, YunoServerCountry.ESTONIA,
                 YunoServerCountry.LATVIA, YunoServerCountry.LITHUANIA,
                 YunoServerCountry.UKRAINE, YunoServerCountry.BELARUS,
-                YunoServerCountry.GEORGIA, YunoServerCountry.AZERBAIJAN,
-                YunoServerCountry.KAZAKHSTAN, YunoServerCountry.CHINA,
+                YunoServerCountry.KAZAKHSTAN, YunoServerCountry.GEORGIA,
+                YunoServerCountry.AZERBAIJAN, YunoServerCountry.CHINA,
                 YunoServerCountry.MONGOLIA, YunoServerCountry.NORTH_KOREA
             ),
             YunoNeighboringServerSelector.availableNeighborCountries(YunoServerCountry.RUSSIA)
