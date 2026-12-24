@@ -38,6 +38,7 @@ import android.content.IntentFilter
 import android.net.ConnectivityManager
 import android.net.VpnService
 import android.os.Build
+import android.os.SystemClock
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -72,6 +73,7 @@ import app.yuno.vpn.YunoXrayRuntime
 import androidx.core.content.ContextCompat
 import app.yuno.vpn.HappSubscriptionImporter
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 
 private data class VpnAppChoice(val packageName: String, val label: String)
 
@@ -160,6 +162,7 @@ fun YunoVpnScreen(
     var diagnosticMessage by remember { mutableStateOf<String?>(null) }
     var diagnosticReachable by remember { mutableStateOf<Boolean?>(null) }
     var diagnosticBusy by remember { mutableStateOf(false) }
+    var autoConnectBusy by remember { mutableStateOf(false) }
     DisposableEffect(context) {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(receiverContext: android.content.Context?, intent: Intent?) {
@@ -236,7 +239,151 @@ fun YunoVpnScreen(
         pendingConfigJson = null
     }
 
+    suspend fun waitForLocalProxyReady(timeoutMs: Long): String {
+        val statePreferences = context.getSharedPreferences(
+            YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
+        )
+        val deadline = SystemClock.elapsedRealtime() + timeoutMs
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val state = statePreferences.getString(
+                YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED
+            ) ?: YunoVpnService.STATE_DISCONNECTED
+            vpnState = state
+            vpnError = statePreferences.getString(YunoVpnService.KEY_ERROR, null)
+            if (state == YunoVpnService.STATE_CONNECTED ||
+                state == YunoVpnService.STATE_ERROR ||
+                state == YunoVpnService.STATE_DISCONNECTED
+            ) return state
+            delay(250L)
+        }
+        return "TIMEOUT"
+    }
+
+    suspend fun stopLocalProxyCandidate(): Boolean {
+        runCatching {
+            context.startService(
+                Intent(context, YunoLocalProxyService::class.java)
+                    .setAction(YunoLocalProxyService.ACTION_STOP)
+            )
+        }.onFailure { return false }
+        val statePreferences = context.getSharedPreferences(
+            YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
+        )
+        val deadline = SystemClock.elapsedRealtime() + 5_000L
+        while (SystemClock.elapsedRealtime() < deadline) {
+            val state = statePreferences.getString(
+                YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED
+            ) ?: YunoVpnService.STATE_DISCONNECTED
+            if (state == YunoVpnService.STATE_DISCONNECTED && !YunoXrayRuntime.isRunning()) {
+                vpnState = YunoVpnService.STATE_DISCONNECTED
+                vpnError = null
+                delay(250L)
+                return true
+            }
+            delay(150L)
+        }
+        return false
+    }
+
+    suspend fun connectAutoNeighborValidated(candidates: List<ProxyConfig>) {
+        autoConnectBusy = true
+        var lastFailure = "Не удалось запустить ни один профиль."
+        try {
+            val connectivity = context.getSystemService(ConnectivityManager::class.java)
+            val activeNetwork = connectivity.activeNetwork
+            val capabilities = activeNetwork?.let(connectivity::getNetworkCapabilities)
+            val hasValidatedInternet =
+                capabilities?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true &&
+                    capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
+                    capabilities.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            if (!hasValidatedInternet) {
+                message = "Перед автоматическим подбором подключись к физической сети с доступом в интернет."
+                error = true
+                return
+            }
+
+            for ((index, candidate) in candidates.withIndex()) {
+                message = "Проверяю сервер ${index + 1}/${candidates.size}: ${candidate.name}…"
+                error = false
+                try {
+                    val localConfig = XrayConfigBuilder.buildLocalProxy(candidate)
+                    val serviceIntent = Intent(context, YunoLocalProxyService::class.java).apply {
+                        action = YunoLocalProxyService.ACTION_START
+                        putExtra(YunoLocalProxyService.EXTRA_CONFIG_JSON, localConfig)
+                        putExtra(
+                            YunoLocalProxyService.EXTRA_LOCAL_PROXY_PORT,
+                            XrayConfigBuilder.LOCAL_PROXY_PORT
+                        )
+                    }
+                    ContextCompat.startForegroundService(context, serviceIntent)
+                    val state = waitForLocalProxyReady(timeoutMs = 20_000L)
+                    if (state != YunoVpnService.STATE_CONNECTED) {
+                        lastFailure = when (state) {
+                            YunoVpnService.STATE_ERROR -> vpnError ?: "Xray не смог запустить профиль."
+                            YunoVpnService.STATE_DISCONNECTED -> "Сервис отключился до проверки маршрута."
+                            else -> "Не удалось подтвердить готовность сети за 20 секунд."
+                        }
+                    } else {
+                        val result = ProxyDiagnostics.checkHttpsThroughLocalSocks(timeoutMs = 7_000)
+                        diagnosticReachable = result.reachable
+                        diagnosticMessage = result.message
+                        if (result.reachable == true) {
+                            selectedConfigId = candidate.id
+                            vpnState = YunoVpnService.STATE_CONNECTED
+                            vpnError = null
+                            message = "Выбран сервер: ${candidate.name}. YouTube ответил по HTTPS через Xray. Задержка проверки: ${result.latencyMs ?: "—"} мс. Воспроизведение видео этим тестом не проверяется."
+                            error = false
+                            return
+                        }
+                        lastFailure = result.message
+                    }
+                } catch (failure: Exception) {
+                    lastFailure = failure.message?.take(180)
+                        ?: "Не удалось проверить сервер."
+                }
+
+                message = "${candidate.name}: ${lastFailure} Перехожу к следующему профилю…"
+                if (!stopLocalProxyCandidate()) {
+                    lastFailure = "Не удалось корректно остановить предыдущий профиль. Автоматический подбор остановлен."
+                    break
+                }
+            }
+
+            message = "Рабочий сервер не найден среди ${candidates.size} кандидатов. Последняя ошибка: ${lastFailure}"
+            error = true
+            diagnosticReachable = false
+            vpnState = context.getSharedPreferences(
+                YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
+            ).getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
+                ?: YunoVpnService.STATE_DISCONNECTED
+        } finally {
+            autoConnectBusy = false
+        }
+    }
+
     fun connectSelected() {
+        if (vpnActive || vpnBusy || autoConnectBusy) {
+            message = "Сначала отключи текущий маршрут или дождись завершения проверки."
+            error = true
+            return
+        }
+        if (autoSelectNeighbor) {
+            if (routingMode != VpnRoutingMode.YUNO_ONLY) {
+                message = "Автоматическая проверка соседних серверов сейчас поддерживается только в режиме «Только YUNO»."
+                error = true
+                return
+            }
+            val candidates = YunoNeighboringServerSelector.candidates(
+                configs, originCountry, preferredNeighborCountry
+            )
+            if (candidates.isEmpty()) {
+                message = "Не найдено профилей соседних стран для ${originCountry.displayName}."
+                error = true
+                return
+            }
+            scope.launch { connectAutoNeighborValidated(candidates) }
+            return
+        }
         val config = when {
             autoSelectNeighbor ->
                 YunoNeighboringServerSelector.select(configs, originCountry, preferredNeighborCountry)
@@ -562,8 +709,18 @@ fun YunoVpnScreen(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = ::connectSelected, enabled = !vpnActive && !vpnBusy && configs.isNotEmpty()) {
-                        Text(if (vpnBusy) "Подождите…" else "Подключить")
+                    Button(
+                        onClick = ::connectSelected,
+                        enabled = !vpnActive && !vpnBusy && !autoConnectBusy && configs.isNotEmpty()
+                    ) {
+                        Text(
+                            when {
+                                autoConnectBusy -> "Проверяю серверы…"
+                                vpnBusy -> "Подождите…"
+                                autoSelectNeighbor -> "Найти рабочий сервер"
+                                else -> "Подключить"
+                            }
+                        )
                     }
                     TextButton(onClick = ::disconnect, enabled = vpnActive || vpnState == YunoVpnService.STATE_ERROR) {
                         Text("Отключить")
