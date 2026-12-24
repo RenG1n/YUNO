@@ -394,17 +394,27 @@ fun YunoVpnScreen(
             error = true
             return
         }
-        if (autoSelectNeighbor) {
+        if (autoSelectNeighbor || manualNeighborMode) {
             if (routingMode != VpnRoutingMode.YUNO_ONLY) {
-                message = "Автоматическая проверка соседних серверов сейчас поддерживается только в режиме «Только YUNO»."
+                message = "Проверка соседних серверов сейчас поддерживается только в режиме «Только YUNO»."
                 error = true
                 return
             }
-            val candidates = YunoNeighboringServerSelector.candidates(
-                configs, originCountry, preferredNeighborCountry
-            )
+            val candidates = if (autoSelectNeighbor) {
+                YunoNeighboringServerSelector.candidates(
+                    configs, originCountry, preferredNeighborCountry
+                )
+            } else {
+                manualNeighborCountry?.let {
+                    YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, it)
+                }.orEmpty()
+            }
             if (candidates.isEmpty()) {
-                message = "Не найдено профилей соседних стран для ${originCountry.displayName}."
+                message = if (autoSelectNeighbor) {
+                    "Не найдено профилей соседних стран для ${originCountry.displayName}."
+                } else {
+                    "Не найдено профилей в выбранной соседней стране. Импортируй серверы этого региона."
+                }
                 error = true
                 return
             }
@@ -763,8 +773,11 @@ fun YunoVpnScreen(
                             }
                         )
                     }
-                    TextButton(onClick = ::disconnect, enabled = vpnActive || vpnState == YunoVpnService.STATE_ERROR) {
-                        Text("Отключить")
+                    TextButton(
+                        onClick = ::disconnect,
+                        enabled = autoConnectBusy || vpnActive || vpnState == YunoVpnService.STATE_ERROR
+                    ) {
+                        Text(if (autoConnectBusy) "Остановить подбор" else "Отключить")
                     }
                 }
             }
