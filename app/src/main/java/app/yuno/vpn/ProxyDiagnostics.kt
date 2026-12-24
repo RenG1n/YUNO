@@ -20,10 +20,15 @@ import java.net.Socket
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+enum class ProxyDiagnosticStage(val title: String) {
+    NETWORK("Сеть"), DNS("DNS"), TCP("TCP"), SOCKS5("SOCKS5"), TLS("TLS"), HTTP("HTTP")
+}
+
 data class ProxyDiagnosticResult(
     val reachable: Boolean?,
     val latencyMs: Long?,
-    val message: String
+    val message: String,
+    val stage: ProxyDiagnosticStage = ProxyDiagnosticStage.NETWORK
 )
 
 /** Only allow an ASCII DNS hostname or IPv4 literal in the HTTP Host header. */
@@ -63,19 +68,20 @@ object ProxyDiagnostics {
             }
             return@withContext ProxyDiagnosticResult(
                 null, null,
-                "$protocolName использует UDP. Проверка TCP-порта неприменима; подключите профиль и проверьте HTTPS/TLS через маршрут Xray."
+                "$protocolName использует UDP. Проверка TCP-порта неприменима; подключите профиль и проверьте HTTPS/TLS через маршрут Xray.",
+                stage = ProxyDiagnosticStage.NETWORK
             )
         }
         val network = findPhysicalNetwork(connectivity)
-            ?: return@withContext ProxyDiagnosticResult(false, null, "Нет доступной физической сети.")
+            ?: return@withContext ProxyDiagnosticResult(false, null, "Нет доступной физической сети.", ProxyDiagnosticStage.NETWORK)
 
         val addresses = try {
             network.getAllByName(config.server).toList()
         } catch (_: Exception) {
-            return@withContext ProxyDiagnosticResult(false, null, "Не удалось разрешить адрес сервера через DNS.")
+            return@withContext ProxyDiagnosticResult(false, null, "Не удалось разрешить адрес сервера через DNS.", ProxyDiagnosticStage.DNS)
         }
         if (addresses.isEmpty()) {
-            return@withContext ProxyDiagnosticResult(false, null, "DNS не вернул адресов сервера.")
+            return@withContext ProxyDiagnosticResult(false, null, "DNS не вернул адресов сервера.", ProxyDiagnosticStage.DNS)
         }
 
         var lastFailure: Exception? = null
@@ -86,7 +92,7 @@ object ProxyDiagnostics {
                     socket.connect(InetSocketAddress(address, config.port), timeoutMs)
                 }
                 val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0)
-                return@withContext ProxyDiagnosticResult(true, elapsed, "TCP-порт сервера доступен.")
+                return@withContext ProxyDiagnosticResult(true, elapsed, "TCP-порт сервера доступен.", ProxyDiagnosticStage.TCP)
             } catch (failure: Exception) {
                 lastFailure = failure
             }
@@ -97,7 +103,7 @@ object ProxyDiagnostics {
             is java.net.ConnectException -> "Сервер отклонил TCP-соединение или порт недоступен."
             else -> "Не удалось установить TCP-соединение с сервером."
         }
-        ProxyDiagnosticResult(false, null, reason)
+        ProxyDiagnosticResult(false, null, reason, ProxyDiagnosticStage.TCP)
     }
 
     /**
@@ -121,6 +127,7 @@ object ProxyDiagnostics {
 
         val startedAt = SystemClock.elapsedRealtime()
         var httpStatusCode: Int? = null
+        var stage = ProxyDiagnosticStage.SOCKS5
         try {
             Socket().use { socket ->
                 socket.connect(InetSocketAddress("127.0.0.1", localPort), timeoutMs)
@@ -134,7 +141,8 @@ object ProxyDiagnostics {
                 val greeting = readSocksBytes(input, 2)
                 if (greeting[0] != 0x05.toByte() || greeting[1] != 0x00.toByte()) {
                     return@withContext ProxyDiagnosticResult(
-                        false, null, "Локальный SOCKS5 не принял метод без авторизации."
+                        false, null, "Локальный SOCKS5 не принял метод без авторизации.",
+                        stage = ProxyDiagnosticStage.SOCKS5
                     )
                 }
 
@@ -147,11 +155,13 @@ object ProxyDiagnostics {
                 val reply = readSocks5ConnectReply(input)
                 if (!reply) {
                     return@withContext ProxyDiagnosticResult(
-                        false, null, "Xray не смог открыть TCP-соединение до $destinationHost:$destinationPort."
+                        false, null, "Xray не смог открыть TCP-соединение до $destinationHost:$destinationPort.",
+                        stage = ProxyDiagnosticStage.SOCKS5
                     )
                 }
 
                 // Validate the certificate chain and requested hostname.
+                stage = ProxyDiagnosticStage.TLS
                 val tlsFactory = SSLSocketFactory.getDefault() as SSLSocketFactory
                 val tlsSocket = tlsFactory.createSocket(
                     socket, destinationHost, destinationPort, true
@@ -167,6 +177,7 @@ object ProxyDiagnostics {
 
                     // A TLS handshake alone does not prove that the destination
                     // HTTP service responds. Ask YouTube's lightweight endpoint.
+                    stage = ProxyDiagnosticStage.HTTP
                     val requestPath = if (
                         destinationHost.equals("www.youtube.com", ignoreCase = true) &&
                         destinationPort == 443
@@ -187,7 +198,8 @@ object ProxyDiagnostics {
                     httpStatusCode = statusCode
                     if (statusCode !in 200..299) {
                         return@withContext ProxyDiagnosticResult(
-                            false, null, "HTTPS-маршрут работает, но $destinationHost вернул HTTP $statusCode."
+                            false, null, "HTTPS-маршрут работает, но $destinationHost вернул HTTP $statusCode.",
+                            stage = ProxyDiagnosticStage.HTTP
                         )
                     }
                 }
@@ -195,16 +207,17 @@ object ProxyDiagnostics {
             val elapsed = (SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(0)
             ProxyDiagnosticResult(
                 true, elapsed,
-                "Xray получил HTTP $httpStatusCode от $destinationHost через SOCKS5 с проверкой TLS-сертификата."
+                "Xray получил HTTP $httpStatusCode от $destinationHost через SOCKS5 с проверкой TLS-сертификата.",
+                stage = ProxyDiagnosticStage.HTTP
             )
         } catch (_: java.net.SocketTimeoutException) {
-            ProxyDiagnosticResult(false, null, "Тайм-аут проверки маршрута через Xray.")
+            ProxyDiagnosticResult(false, null, "Тайм-аут проверки маршрута через Xray.", stage)
         } catch (_: SSLHandshakeException) {
-            ProxyDiagnosticResult(false, null, "TLS-проверка не прошла: сертификат или имя узла не подтверждены.")
+            ProxyDiagnosticResult(false, null, "TLS-проверка не прошла: сертификат или имя узла не подтверждены.", ProxyDiagnosticStage.TLS)
         } catch (_: java.net.ConnectException) {
-            ProxyDiagnosticResult(false, null, "Локальный SOCKS5 не запущен или недоступен.")
+            ProxyDiagnosticResult(false, null, "Локальный SOCKS5 не запущен или недоступен.", ProxyDiagnosticStage.SOCKS5)
         } catch (_: Exception) {
-            ProxyDiagnosticResult(false, null, "Не удалось проверить соединение через локальный SOCKS5.")
+            ProxyDiagnosticResult(false, null, "Не удалось проверить соединение через локальный SOCKS5.", stage)
         }
     }
 

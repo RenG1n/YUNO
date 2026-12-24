@@ -436,7 +436,7 @@ fun YunoVpnScreen(
                     } else {
                         val result = ProxyDiagnostics.checkHttpsThroughLocalSocks(timeoutMs = 7_000)
                         diagnosticReachable = result.reachable
-                        diagnosticMessage = result.message
+                        diagnosticMessage = "${result.stage.title}: ${result.message}"
                         if (result.reachable == true) {
                             selectedConfigId = candidate.id
                             vpnState = YunoVpnService.STATE_CONNECTED
@@ -820,8 +820,8 @@ fun YunoVpnScreen(
                                         }
                                         diagnosticReachable = result.reachable
                                         diagnosticMessage = if (result.reachable == true) {
-                                            "${result.message} Задержка: ${result.latencyMs} мс."
-                                        } else result.message
+                                            "${result.stage.title}: ${result.message} Задержка: ${result.latencyMs} мс."
+                                        } else "${result.stage.title}: ${result.message}"
                                     } catch (_: Exception) {
                                         diagnosticReachable = null
                                         diagnosticMessage = "Ошибка проверки соединения. Попробуй ещё раз."

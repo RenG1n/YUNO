@@ -11,6 +11,15 @@ import org.junit.Assert.assertThrows
 
 class ProxyDiagnosticsTest {
     @Test
+    fun exposesDistinctDiagnosticStages() {
+        assertTrue(ProxyDiagnosticStage.DNS.title == "DNS")
+        assertTrue(ProxyDiagnosticStage.TCP.title == "TCP")
+        assertTrue(ProxyDiagnosticStage.SOCKS5.title == "SOCKS5")
+        assertTrue(ProxyDiagnosticStage.TLS.title == "TLS")
+        assertTrue(ProxyDiagnosticStage.HTTP.title == "HTTP")
+    }
+
+    @Test
     fun acceptsSafeAsciiDiagnosticHostnames() {
         assertTrue(isSafeDiagnosticHost("www.youtube.com"))
         assertTrue(isSafeDiagnosticHost("edge-01.example.net"))
