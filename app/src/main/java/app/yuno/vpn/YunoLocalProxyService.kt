@@ -21,6 +21,12 @@ import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import app.yuno.MainActivity
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 /**
  * Runs Xray as a loopback-only SOCKS service for YUNO's own network clients.
@@ -33,6 +39,15 @@ class YunoLocalProxyService : Service() {
     private var lastNetwork: Network? = null
     private var reconnectRetryAttempt = 0
     private var reconnectAttemptsExhausted = false
+    private var activeProfileId: String? = null
+    private var activeProfileName: String? = null
+    private val fallbackProfiles = mutableListOf<YunoFallbackProfile>()
+    private var consecutiveYouTubeFailures = 0
+    private var routeFailoverInProgress = false
+    private var healthCheckGeneration = 0
+    private var healthCheckInFlight = false
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val connectionHistoryStore by lazy { YunoConnectionHistoryStore(this) }
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val handler = Handler(Looper.getMainLooper())
     private val reconnectRetry = object : Runnable {
@@ -69,26 +84,151 @@ class YunoLocalProxyService : Service() {
 
     private val xrayHealthCheck = object : Runnable {
         override fun run() {
-            if (!engineStarted || activeConfig == null) return
-            val running = runCatching { YunoXrayRuntime.isRunning() }.getOrDefault(false)
-            if (!running) {
-                stopNetworkMonitoring()
-                // Xray may have exited without the Android service stopping it.
-                // Force native cleanup but keep the loopback selector active so
-                // YUNO requests cannot silently fall back to the device network.
-                stopEngine(force = true)
-                activeConfig = null
-                lastNetwork = null
-                publishState(
-                    YunoVpnService.STATE_ERROR,
-                    "Ядро Xray неожиданно завершило работу. Локальный маршрут отключён."
-                )
-                updateNotification("Xray остановился")
-                stopForeground(true)
-                stopSelf()
+            if (!engineStarted || activeConfig == null || routeFailoverInProgress) return
+            if (!youtubeHealthCheckEnabled() || !isDefaultNetworkValidated(connectivity.activeNetwork)) {
+                scheduleNextHealthCheck()
                 return
             }
-            handler.postDelayed(this, XRAY_HEALTH_CHECK_INTERVAL_MS)
+            if (healthCheckInFlight) {
+                scheduleNextHealthCheck()
+                return
+            }
+            if (!YunoXrayRuntime.isRunning()) {
+                serviceScope.launch {
+                    handleYouTubeRouteFailure("Ядро Xray неожиданно завершило работу.")
+                }
+                return
+            }
+
+            healthCheckInFlight = true
+            val generation = healthCheckGeneration
+            serviceScope.launch {
+                val result = ProxyDiagnostics.checkHttpsThroughLocalSocks(
+                    timeoutMs = YunoRouteHealthPolicy.PROBE_TIMEOUT_MS
+                )
+                if (generation != healthCheckGeneration) return@launch
+                healthCheckInFlight = false
+                if (!engineStarted || activeConfig == null) return@launch
+
+                consecutiveYouTubeFailures = YunoRouteHealthPolicy.nextConsecutiveFailures(
+                    consecutiveYouTubeFailures,
+                    result.reachable == true
+                )
+                if (result.reachable == true) {
+                    updateNotification("YouTube доступен · ${activeProfileName ?: "Xray"}")
+                    scheduleNextHealthCheck()
+                    return@launch
+                }
+
+                updateNotification(
+                    "YouTube не ответил (${consecutiveYouTubeFailures}/${YunoRouteHealthPolicy.FAILURES_BEFORE_FAILOVER})"
+                )
+                if (YunoRouteHealthPolicy.shouldFailover(consecutiveYouTubeFailures)) {
+                    handleYouTubeRouteFailure(result.message)
+                } else {
+                    scheduleNextHealthCheck()
+                }
+            }
+        }
+    }
+
+    private fun youtubeHealthCheckEnabled(): Boolean =
+        getSharedPreferences("yuno_connection_preferences", MODE_PRIVATE)
+            .getBoolean("youtube_health_check", true)
+
+    private fun scheduleNextHealthCheck() {
+        if (engineStarted && activeConfig != null && !routeFailoverInProgress) {
+            handler.removeCallbacks(xrayHealthCheck)
+            handler.postDelayed(xrayHealthCheck, YunoRouteHealthPolicy.CHECK_INTERVAL_MS)
+        }
+    }
+
+    private suspend fun handleYouTubeRouteFailure(reason: String) {
+        if (routeFailoverInProgress || activeConfig == null) return
+        routeFailoverInProgress = true
+        stopXrayHealthCheck()
+        val previousName = activeProfileName ?: "Текущий сервер"
+        connectionHistoryStore.record(previousName, false, "Проверка YouTube не прошла: $reason")
+        publishState(
+            YunoVpnService.STATE_RECONNECTING,
+            "YouTube не отвечает через $previousName. Ищу резервный сервер…"
+        )
+
+        try {
+            if (!automaticReconnectEnabled() || fallbackProfiles.isEmpty()) {
+                stopEngine(force = true)
+                activeConfig = null
+                stopNetworkMonitoring()
+                val message = if (!automaticReconnectEnabled()) {
+                    "Проверка YouTube не прошла. Автовосстановление выключено; переподключись вручную."
+                } else {
+                    "YouTube не отвечает, а резервных профилей больше нет. Выбери другой сервер вручную."
+                }
+                publishState(YunoVpnService.STATE_ERROR, message)
+                updateNotification("Нет проверенного маршрута к YouTube")
+                return
+            }
+
+            while (fallbackProfiles.isNotEmpty() && automaticReconnectEnabled()) {
+                val candidate = fallbackProfiles.removeAt(0)
+                stopXrayHealthCheck()
+                stopEngine(force = true)
+                activeConfig = candidate.configJson
+                activeProfileId = candidate.profileId
+                activeProfileName = candidate.profileName
+                publishState(
+                    YunoVpnService.STATE_RECONNECTING,
+                    "Проверяю резервный сервер: ${candidate.profileName}…"
+                )
+                updateNotification("Переключение на ${candidate.profileName}…")
+
+                try {
+                    startLocalProxyEngine(candidate.configJson)
+                    val result = ProxyDiagnostics.checkHttpsThroughLocalSocks(
+                        timeoutMs = YunoRouteHealthPolicy.PROBE_TIMEOUT_MS
+                    )
+                    if (result.reachable == true) {
+                        consecutiveYouTubeFailures = 0
+                        reconnectRetryAttempt = 0
+                        reconnectAttemptsExhausted = false
+                        connectionHistoryStore.record(
+                            candidate.profileName,
+                            true,
+                            result.message,
+                            result.latencyMs
+                        )
+                        publishState(YunoVpnService.STATE_CONNECTED)
+                        updateNotification("YouTube доступен · ${candidate.profileName}")
+                        return
+                    }
+                    connectionHistoryStore.record(
+                        candidate.profileName,
+                        false,
+                        result.message,
+                        result.latencyMs
+                    )
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    connectionHistoryStore.record(
+                        candidate.profileName,
+                        false,
+                        failure.message?.take(180) ?: "Не удалось запустить резервный профиль."
+                    )
+                }
+            }
+
+            stopXrayHealthCheck()
+            stopEngine(force = true)
+            activeConfig = null
+            val message = "Не удалось восстановить доступ к YouTube: все резервные профили не прошли проверку."
+            publishState(YunoVpnService.STATE_ERROR, message)
+            updateNotification("Не найден рабочий сервер YouTube")
+        } finally {
+            routeFailoverInProgress = false
+            if (engineStarted && activeConfig != null) {
+                scheduleNextHealthCheck()
+            }
         }
     }
 
@@ -118,11 +258,14 @@ class YunoLocalProxyService : Service() {
     }
 
     private fun startXrayHealthCheck() {
-        handler.removeCallbacks(xrayHealthCheck)
-        handler.postDelayed(xrayHealthCheck, XRAY_HEALTH_CHECK_INTERVAL_MS)
+        stopXrayHealthCheck()
+        consecutiveYouTubeFailures = 0
+        scheduleNextHealthCheck()
     }
 
     private fun stopXrayHealthCheck() {
+        healthCheckGeneration += 1
+        healthCheckInFlight = false
         handler.removeCallbacks(xrayHealthCheck)
     }
 
@@ -145,6 +288,9 @@ class YunoLocalProxyService : Service() {
             ACTION_START -> startProxy(
                 intent.getStringExtra(EXTRA_CONFIG_JSON),
                 intent.getIntExtra(EXTRA_LOCAL_PROXY_PORT, XrayConfigBuilder.LOCAL_PROXY_PORT),
+                intent.getStringExtra(EXTRA_PROFILE_ID),
+                intent.getStringExtra(EXTRA_PROFILE_NAME),
+                intent.getStringExtra(EXTRA_FALLBACK_CONFIGS),
                 startId
             )
             ACTION_STOP -> stopProxy()
@@ -153,7 +299,14 @@ class YunoLocalProxyService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun startProxy(config: String?, port: Int, startId: Int) {
+    private fun startProxy(
+        config: String?,
+        port: Int,
+        profileId: String?,
+        profileName: String?,
+        fallbackJson: String?,
+        startId: Int
+    ) {
         try {
             // ACTION_START originates from startForegroundService(); promote
             // immediately, before validating extras or doing any Xray work.
@@ -164,6 +317,13 @@ class YunoLocalProxyService : Service() {
                 return
             }
             reconnectAttemptsExhausted = false
+            activeProfileId = profileId
+            activeProfileName = profileName
+            fallbackProfiles.clear()
+            fallbackProfiles.addAll(
+                YunoFallbackProfileCodec.decode(fallbackJson).filterNot { it.profileId == profileId }
+            )
+            consecutiveYouTubeFailures = 0
             check(!config.isNullOrBlank()) {
                 "Не передана конфигурация локального прокси."
             }
@@ -214,6 +374,10 @@ class YunoLocalProxyService : Service() {
         stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
+        activeProfileId = null
+        activeProfileName = null
+        fallbackProfiles.clear()
+        consecutiveYouTubeFailures = 0
         lastNetwork = null
 
         if (!engineStarted) {
@@ -223,7 +387,9 @@ class YunoLocalProxyService : Service() {
                 MODE_PRIVATE
             ).getString(YunoVpnService.KEY_STATE, YunoVpnService.STATE_DISCONNECTED)
             YunoProxyRouting.deactivateLocalProxy()
-            if (currentState != YunoVpnService.STATE_DISCONNECTED) {
+            val savedProfileId = getSharedPreferences(YunoVpnService.STATE_PREFS, MODE_PRIVATE)
+                .getString(KEY_ACTIVE_PROFILE_ID, null)
+            if (currentState != YunoVpnService.STATE_DISCONNECTED || savedProfileId != null) {
                 publishState(YunoVpnService.STATE_DISCONNECTED)
             }
             stopForeground(true)
@@ -372,12 +538,16 @@ class YunoLocalProxyService : Service() {
         getSharedPreferences(YunoVpnService.STATE_PREFS, MODE_PRIVATE).edit()
             .putString(YunoVpnService.KEY_STATE, state)
             .putString(YunoVpnService.KEY_ERROR, error)
+            .putString(KEY_ACTIVE_PROFILE_ID, activeProfileId)
+            .putString(KEY_ACTIVE_PROFILE_NAME, activeProfileName)
             .apply()
         sendBroadcast(
             Intent(YunoVpnService.ACTION_STATE)
                 .setPackage(packageName)
                 .putExtra(YunoVpnService.EXTRA_STATE, state)
                 .putExtra(YunoVpnService.EXTRA_ERROR, error)
+                .putExtra(EXTRA_PROFILE_ID, activeProfileId)
+                .putExtra(EXTRA_PROFILE_NAME, activeProfileName)
         )
     }
 
@@ -420,6 +590,9 @@ class YunoLocalProxyService : Service() {
         stopXrayHealthCheck()
         stopNetworkMonitoring()
         activeConfig = null
+        activeProfileId = null
+        activeProfileName = null
+        fallbackProfiles.clear()
         lastNetwork = null
         stopEngine(force = preserveFailClosedRoute)
         if (preserveFailClosedRoute) {
@@ -432,6 +605,7 @@ class YunoLocalProxyService : Service() {
         } else {
             YunoProxyRouting.deactivateLocalProxy()
         }
+        serviceScope.cancel()
         super.onDestroy()
     }
 
@@ -440,7 +614,11 @@ class YunoLocalProxyService : Service() {
         const val ACTION_STOP = "app.yuno.localproxy.action.STOP"
         const val EXTRA_CONFIG_JSON = "app.yuno.localproxy.extra.CONFIG_JSON"
         const val EXTRA_LOCAL_PROXY_PORT = "app.yuno.localproxy.extra.PORT"
-        private const val XRAY_HEALTH_CHECK_INTERVAL_MS = 2_500L
+        const val EXTRA_PROFILE_ID = "app.yuno.localproxy.extra.PROFILE_ID"
+        const val EXTRA_PROFILE_NAME = "app.yuno.localproxy.extra.PROFILE_NAME"
+        const val EXTRA_FALLBACK_CONFIGS = "app.yuno.localproxy.extra.FALLBACK_CONFIGS"
+        const val KEY_ACTIVE_PROFILE_ID = "active_profile_id"
+        const val KEY_ACTIVE_PROFILE_NAME = "active_profile_name"
         private const val CHANNEL_ID = "yuno_local_proxy"
         private const val NOTIFICATION_ID = 7302
     }

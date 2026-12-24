@@ -70,6 +70,8 @@ import app.yuno.vpn.YunoNeighboringServerSelector
 import app.yuno.vpn.YunoReconnectPolicy
 import app.yuno.vpn.YunoServerCountry
 import app.yuno.vpn.YunoXrayRuntime
+import app.yuno.vpn.YunoFallbackProfile
+import app.yuno.vpn.YunoFallbackProfileCodec
 import app.yuno.vpn.YunoConnectionAttempt
 import app.yuno.vpn.YunoConnectionHistoryStore
 import androidx.core.content.ContextCompat
@@ -135,6 +137,9 @@ fun YunoVpnScreen(
     var autoReconnect by remember(connectionPreferences) {
         mutableStateOf(connectionPreferences.getBoolean("auto_reconnect", true))
     }
+    var youtubeHealthCheck by remember(connectionPreferences) {
+        mutableStateOf(connectionPreferences.getBoolean("youtube_health_check", true))
+    }
     var showOriginCountryDialog by remember { mutableStateOf(false) }
     var showPreferredCountryDialog by remember { mutableStateOf(false) }
     var showManualCountryDialog by remember { mutableStateOf(false) }
@@ -179,6 +184,9 @@ fun YunoVpnScreen(
                     vpnState = intent.getStringExtra(YunoVpnService.EXTRA_STATE)
                         ?: YunoVpnService.STATE_DISCONNECTED
                     vpnError = intent.getStringExtra(YunoVpnService.EXTRA_ERROR)
+                    intent.getStringExtra(YunoLocalProxyService.EXTRA_PROFILE_ID)
+                        ?.let { selectedConfigId = it }
+                    connectionHistory = connectionHistoryStore.all()
                 }
             }
         }
@@ -192,6 +200,8 @@ fun YunoVpnScreen(
             YunoVpnService.STATE_PREFS, android.content.Context.MODE_PRIVATE
         )
         vpnError = statePreferences.getString(YunoVpnService.KEY_ERROR, null)
+        statePreferences.getString(YunoLocalProxyService.KEY_ACTIVE_PROFILE_ID, null)
+            ?.let { selectedConfigId = it }
         // Persisted CONNECTED can survive an OS process kill. Reconcile it
         // against the native core before presenting an active VPN state.
         if (vpnState in setOf(
@@ -342,6 +352,21 @@ fun YunoVpnScreen(
                     val serviceIntent = Intent(context, YunoLocalProxyService::class.java).apply {
                         action = YunoLocalProxyService.ACTION_START
                         putExtra(YunoLocalProxyService.EXTRA_CONFIG_JSON, localConfig)
+                        putExtra(YunoLocalProxyService.EXTRA_PROFILE_ID, candidate.id)
+                        putExtra(YunoLocalProxyService.EXTRA_PROFILE_NAME, candidate.name)
+                        val fallbacks = candidates.drop(index + 1)
+                            .take(YunoFallbackProfileCodec.MAX_PROFILES)
+                            .map { next ->
+                                YunoFallbackProfile(
+                                    profileId = next.id,
+                                    profileName = next.name,
+                                    configJson = XrayConfigBuilder.buildLocalProxy(next)
+                                )
+                            }
+                        putExtra(
+                            YunoLocalProxyService.EXTRA_FALLBACK_CONFIGS,
+                            YunoFallbackProfileCodec.encode(fallbacks)
+                        )
                         putExtra(
                             YunoLocalProxyService.EXTRA_LOCAL_PROXY_PORT,
                             XrayConfigBuilder.LOCAL_PROXY_PORT
@@ -485,6 +510,8 @@ fun YunoVpnScreen(
                 val serviceIntent = Intent(context, YunoLocalProxyService::class.java).apply {
                     action = YunoLocalProxyService.ACTION_START
                     putExtra(YunoLocalProxyService.EXTRA_CONFIG_JSON, localConfig)
+                    putExtra(YunoLocalProxyService.EXTRA_PROFILE_ID, config.id)
+                    putExtra(YunoLocalProxyService.EXTRA_PROFILE_NAME, config.name)
                     putExtra(
                         YunoLocalProxyService.EXTRA_LOCAL_PROXY_PORT,
                         XrayConfigBuilder.LOCAL_PROXY_PORT
@@ -961,6 +988,23 @@ fun YunoVpnScreen(
                         Text("Автоматический выбор соседней страны")
                         Text(
                             "При нажатии «Подключить» выбрать первый сохранённый профиль из соседних стран по приоритету. Это пока не проверка скорости и не автоматическое переподключение.",
+                            color = YunoVisual.Muted,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = youtubeHealthCheck,
+                        onCheckedChange = { enabled ->
+                            youtubeHealthCheck = enabled
+                            connectionPreferences.edit().putBoolean("youtube_health_check", enabled).apply()
+                        }
+                    )
+                    Column {
+                        Text("Проверять доступность YouTube автоматически")
+                        Text(
+                            "Проверка раз в 45 секунд. После двух ошибок подряд YUNO попробует резервные профили, если они есть.",
                             color = YunoVisual.Muted,
                             style = MaterialTheme.typography.bodySmall
                         )
