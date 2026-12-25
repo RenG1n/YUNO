@@ -87,6 +87,7 @@ fun YunoChannelScreen(
     var error by remember(channel.url) { mutableStateOf<String?>(null) }
     var refreshVersion by remember(channel.url) { mutableStateOf(0) }
     var nextPageCursor by remember(channel.url) { mutableStateOf<ExtractorPageCursor?>(null) }
+    var seenPageCursors by remember(channel.url) { mutableStateOf<Set<ExtractorPageCursor>>(emptySet()) }
     var loadingMore by remember(channel.url) { mutableStateOf(false) }
     var moreError by remember(channel.url) { mutableStateOf<String?>(null) }
     var descriptionExpanded by remember(channel.url) { mutableStateOf(false) }
@@ -99,6 +100,7 @@ fun YunoChannelScreen(
         videos = emptyList()
         details = null
         nextPageCursor = null
+        seenPageCursors = emptySet()
         loadingMore = false
         moreError = null
         try {
@@ -144,13 +146,18 @@ fun YunoChannelScreen(
             val requestedUrl = channel.url
             val token = state.cursor
             loadingMore = true
+            seenPageCursors = seenPageCursors + token
             moreError = null
             try {
                 when (val result = YunoVideoSource.getChannelVideoPage(requestedUrl, token)) {
                     is VideoSourceResult.Success -> if (channel.url == requestedUrl) {
                         val known = videos.mapTo(mutableSetOf()) { it.id }
                         videos = videos + result.value.videos.filter { known.add(it.id) }
-                        nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                        nextPageCursor = nextShortsPageCursor(
+                            current = token,
+                            candidate = result.value.nextPageCursor,
+                            visited = seenPageCursors
+                        )
                     }
                     is VideoSourceResult.Failure -> if (channel.url == requestedUrl) {
                         moreError = result.message
