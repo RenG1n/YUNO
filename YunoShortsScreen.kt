@@ -172,6 +172,9 @@ fun YunoShortsScreen(
 
                     if (player == null) {
                         // The MediaSession connection is still being established.
+                        // Show the dedicated connection message instead of a
+                        // playback spinner before a player is actually available.
+                        clipLoading = false
                         return@LaunchedEffect
                     }
 
