@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -47,14 +48,22 @@ fun YunoMiniPlayer(
 ) {
     if (player == null) return
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
+    var isBuffering by remember(player) {
+        mutableStateOf(player.playbackState == Player.STATE_BUFFERING)
+    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
                 isPlaying = playing
             }
+
+            override fun onPlaybackStateChanged(playbackState: Int) {
+                isBuffering = playbackState == Player.STATE_BUFFERING
+            }
         }
         player.addListener(listener)
         isPlaying = player.isPlaying
+        isBuffering = player.playbackState == Player.STATE_BUFFERING
         onDispose { player.removeListener(listener) }
     }
 
@@ -94,6 +103,13 @@ fun YunoMiniPlayer(
                     .matchParentSize()
                     .clickable(onClick = onExpand)
             )
+            if (isBuffering) {
+                CircularProgressIndicator(
+                    modifier = Modifier.align(Alignment.Center).padding(10.dp),
+                    color = Color.White,
+                    strokeWidth = 2.dp
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
