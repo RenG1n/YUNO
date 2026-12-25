@@ -24,34 +24,43 @@ import androidx.compose.ui.unit.dp
 import app.yuno.ui.yunoGlass
 
 @Composable
-internal fun YunoPlaybackSettingsScreen(
+internal fun YunoModSettingsScreen(
     stopWhenAppLeaves: Boolean,
     onStopWhenAppLeavesChange: (Boolean) -> Unit,
     keepPlayingWithScreenOff: Boolean,
     onKeepPlayingWithScreenOffChange: (Boolean) -> Unit,
+    liquidGlassEnabled: Boolean,
+    onLiquidGlassChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Настройки", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text("Настройки мода", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Воспроизведение", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         SettingSwitchRow(
             title = "Останавливать при выходе",
-            description = "Пауза при нажатии «Домой» или переходе в другое приложение.",
+            description = "Сразу ставить видео на паузу при переходе на главный экран или в другое приложение.",
             checked = stopWhenAppLeaves,
             onCheckedChange = onStopWhenAppLeavesChange
         )
         SettingSwitchRow(
             title = "Воспроизведение при выключенном экране",
-            description = "Продолжать воспроизведение после блокировки телефона. Эта настройка независима от остановки при выходе из приложения.",
+            description = "Разрешить продолжать видео после блокировки телефона. Работает независимо от остановки при выходе.",
             checked = keepPlayingWithScreenOff,
             onCheckedChange = onKeepPlayingWithScreenOffChange
         )
         Spacer(Modifier.height(2.dp))
+        Text("Внешний вид", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        SettingSwitchRow(
+            title = "Liquid Glass",
+            description = "Полупрозрачные стеклянные панели, мягкие блики, светящиеся грани и многослойный оптический эффект. Отключите, чтобы вернуть обычную тёмную тему.",
+            checked = liquidGlassEnabled,
+            onCheckedChange = onLiquidGlassChange
+        )
         Text(
-            "При выключении или перезагрузке телефона воспроизведение прекращается.",
+            "При выключении или перезагрузке телефона воспроизведение прекращается. Liquid Glass пока использует визуальную имитацию преломления: настоящий захват и искажение фона ещё предстоит реализовать отдельно.",
             color = Color(0xFF9B98A2),
             style = MaterialTheme.typography.bodySmall
         )

@@ -87,6 +87,7 @@ import app.yuno.ui.shouldShowMiniPlayer
 import app.yuno.ui.YunoStartupSplash
 import app.yuno.ui.YunoVpnScreen
 import app.yuno.ui.YunoVisual
+import app.yuno.ui.LocalYunoLiquidGlassEnabled
 import app.yuno.ui.yunoGlass
 import app.yuno.player.rememberYunoMediaController
 
@@ -186,6 +187,7 @@ private fun YunoApp(
     var autoPlayNext by remember(playbackPreferences) { mutableStateOf(playbackPreferences.autoPlayNext()) }
     var stopWhenAppLeaves by remember(playbackPreferences) { mutableStateOf(playbackPreferences.stopWhenAppLeaves()) }
     var keepPlayingWithScreenOff by remember(playbackPreferences) { mutableStateOf(playbackPreferences.keepPlayingWithScreenOff()) }
+    var liquidGlassEnabled by remember(playbackPreferences) { mutableStateOf(playbackPreferences.liquidGlassEnabled()) }
     var homeFeedReady by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -400,7 +402,10 @@ private fun YunoApp(
             onSurfaceVariant = YunoVisual.Muted
         )
     ) {
-        CompositionLocalProvider(LocalContentColor provides YunoVisual.Text) {
+        CompositionLocalProvider(
+            LocalYunoLiquidGlassEnabled provides liquidGlassEnabled,
+            LocalContentColor provides YunoVisual.Text
+        ) {
         Box(Modifier.fillMaxSize()) {
         if (selectedVideo != null) {
             val activeVideo = selectedVideo!!
@@ -461,11 +466,12 @@ private fun YunoApp(
             )
         } else {
             Scaffold(
-                containerColor = YunoBackground,
+                containerColor = if (liquidGlassEnabled) Color.Transparent else YunoBackground,
                 bottomBar = {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
                         NavigationBar(
-                                containerColor = YunoBackground,
+                                modifier = if (liquidGlassEnabled) Modifier.yunoGlass(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)) else Modifier,
+                                containerColor = if (liquidGlassEnabled) Color.Transparent else YunoBackground,
                                 tonalElevation = 0.dp
                             ) {
                                 val items = listOf(
@@ -592,7 +598,7 @@ private fun YunoApp(
                             onInitialImportConsumed = { pendingVpnImportText = null },
                             modifier = Modifier.weight(1f)
                         )
-                        YunoDestination.SETTINGS -> YunoPlaybackSettingsScreen(
+                        YunoDestination.SETTINGS -> YunoModSettingsScreen(
                             stopWhenAppLeaves = stopWhenAppLeaves,
                             onStopWhenAppLeavesChange = { enabled ->
                                 playbackPreferences.setStopWhenAppLeaves(enabled)
@@ -602,6 +608,11 @@ private fun YunoApp(
                             onKeepPlayingWithScreenOffChange = { enabled ->
                                 playbackPreferences.setKeepPlayingWithScreenOff(enabled)
                                 keepPlayingWithScreenOff = enabled
+                            },
+                            liquidGlassEnabled = liquidGlassEnabled,
+                            onLiquidGlassChange = { enabled ->
+                                playbackPreferences.setLiquidGlassEnabled(enabled)
+                                liquidGlassEnabled = enabled
                             },
                             modifier = Modifier.weight(1f)
                         )
@@ -693,7 +704,7 @@ private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(YunoBackground)
+            .then(if (LocalYunoLiquidGlassEnabled.current) Modifier.yunoGlass(RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)) else Modifier.background(YunoBackground))
             .padding(horizontal = 16.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween

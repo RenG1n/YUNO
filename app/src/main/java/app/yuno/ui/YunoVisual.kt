@@ -10,18 +10,19 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.dp
 
-/**
- * YUNO's visual language: deep graphite surfaces, restrained rose highlights,
- * fine edge lighting and soft layered gradients. These are original Compose
- * treatments rather than copied artwork from the reference APK.
- */
+/** App-wide switch for the optional glass visual mode. */
+val LocalYunoLiquidGlassEnabled = staticCompositionLocalOf { false }
+
+/** Original YUNO palette and layered Liquid Glass treatments. */
 object YunoVisual {
     val Background = Color(0xFF0D0D11)
     val Surface = Color(0xFF17171D)
@@ -37,20 +38,46 @@ object YunoVisual {
         listOf(Color(0xFF111116), Background, Color(0xFF0A0A0D))
     )
     val glassBrush = Brush.linearGradient(
-        listOf(Color(0xFF29252D), Color(0xFF1B1A21), Color(0xFF17171D))
+        listOf(Color(0xC52D303B), Color(0x9B22232D), Color(0xB52A2430))
     )
-    val edgeBrush = Brush.linearGradient(
-        listOf(Color(0x38FFFFFF), Color(0x0FFFFFFF), Color(0x08FF557D))
+    val glassEdgeBrush = Brush.linearGradient(
+        listOf(Color(0xA6FFFFFF), Color(0x22FFFFFF), Color(0x55FF7896), Color(0x18FFFFFF))
+    )
+    val glassLightBrush = Brush.radialGradient(
+        colors = listOf(Color(0x38FFFFFF), Color(0x0CFFFFFF), Color.Transparent)
     )
     val accentBrush = Brush.linearGradient(
         listOf(Color(0xFFFF7896), Accent, AccentDeep)
     )
 }
 
-fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier =
-    clip(shape)
-        .background(YunoVisual.glassBrush)
-        .border(1.dp, YunoVisual.edgeBrush, shape)
+@Composable
+fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
+    val enabled = LocalYunoLiquidGlassEnabled.current
+    return if (enabled) {
+        clip(shape)
+            .background(YunoVisual.glassBrush)
+            .drawBehind {
+                // Layered specular highlights imitate curved glass reflections.
+                drawRoundRect(
+                    brush = YunoVisual.glassLightBrush,
+                    size = size,
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx())
+                )
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(Color(0x20FFFFFF), Color.Transparent, Color(0x12FF7896))
+                    ),
+                    size = size
+                )
+            }
+            .border(1.dp, YunoVisual.glassEdgeBrush, shape)
+    } else {
+        clip(shape)
+            .background(YunoVisual.Surface)
+            .border(1.dp, YunoVisual.Hairline, shape)
+    }
+}
 
 @Composable
 fun YunoPageSurface(
