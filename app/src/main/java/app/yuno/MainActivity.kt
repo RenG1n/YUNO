@@ -586,6 +586,7 @@ private fun YunoApp(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    }
                     val miniVideo = miniPlayerVideo
                     if (destination != YunoDestination.SEARCH &&
                         destination != YunoDestination.SHORTS &&
@@ -603,7 +604,6 @@ private fun YunoApp(
                             },
                             modifier = Modifier.align(Alignment.BottomEnd)
                         )
-                    }
                     }
                 }
             }
