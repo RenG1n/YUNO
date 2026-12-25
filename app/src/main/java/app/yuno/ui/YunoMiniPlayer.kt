@@ -28,6 +28,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
@@ -67,11 +68,13 @@ fun YunoMiniPlayer(
                 .width(maxWidth * 0.53f)
                 .align(Alignment.CenterEnd)
                 .aspectRatio(16f / 9f)
+                // Keep a one-dp glass rim visible around the opaque native video surface.
                 .yunoGlass(RoundedCornerShape(16.dp))
-                .background(Color.Black)
+                .padding(1.dp)
         ) {
             AndroidView(
-                modifier = Modifier.matchParentSize(),
+                modifier = Modifier.matchParentSize()
+                    .clip(RoundedCornerShape(14.dp)),
                 factory = { context ->
                     PlayerView(context).apply {
                         this.player = player
