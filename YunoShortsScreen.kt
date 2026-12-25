@@ -368,12 +368,14 @@ fun YunoShortsScreen(
                                         player = activePlayer
                                         useController = false
                                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                        keepScreenOn = true
+                                        // Let the playback preferences decide whether audio continues
+                                        // after the display turns off; do not pin the screen awake here.
+                                        keepScreenOn = false
                                     }
                                 },
                                 update = {
                                     it.player = activePlayer
-                                    it.keepScreenOn = active
+                                    it.keepScreenOn = false
                                 }
                             )
                         }
