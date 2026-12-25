@@ -375,12 +375,17 @@ fun YunoChannelScreen(
                                     if (channel.url != requestedUrl) return@launch
                                     loadingMore = true
                                     moreError = null
+                                    seenPageCursors = seenPageCursors + token
                                     try {
                                         when (val result = YunoVideoSource.getChannelVideoPage(requestedUrl, token)) {
                                             is VideoSourceResult.Success -> if (channel.url == requestedUrl) {
                                                 val known = videos.mapTo(mutableSetOf()) { it.id }
                                                 videos = videos + result.value.videos.filter { known.add(it.id) }
-                                                nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                                                nextPageCursor = nextShortsPageCursor(
+                                                    current = token,
+                                                    candidate = result.value.nextPageCursor,
+                                                    visited = seenPageCursors
+                                                )
                                             }
                                             is VideoSourceResult.Failure -> if (channel.url == requestedUrl) {
                                                 moreError = result.message
