@@ -98,6 +98,7 @@ fun YunoDiscoverScreen(
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
+    var seenPageCursors by remember { mutableStateOf<Set<ExtractorPageCursor>>(emptySet()) }
     var error by remember { mutableStateOf<String?>(null) }
     var pageError by remember { mutableStateOf<String?>(null) }
     var initialLoadCompleted by remember { mutableStateOf(false) }
@@ -111,6 +112,7 @@ fun YunoDiscoverScreen(
         pageError = null
         videos = emptyList()
         nextPageCursor = null
+        seenPageCursors = emptySet()
         try {
             when (val result = YunoVideoSource.search(discoverCategories[selected].query)) {
                 is VideoSourceResult.Success -> {
@@ -162,13 +164,18 @@ fun YunoDiscoverScreen(
             val categoryQuery = discoverCategories[requestedCategory].query
             val token = state.cursor
             loadingMore = true
+            seenPageCursors = seenPageCursors + token
             pageError = null
             try {
                 when (val result = YunoVideoSource.search(categoryQuery, token)) {
                     is VideoSourceResult.Success -> if (selected == requestedCategory) {
                         val known = videos.mapTo(mutableSetOf()) { it.id }
                         videos = videos + result.value.videos.filter { known.add(it.id) }
-                        nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                        nextPageCursor = nextShortsPageCursor(
+                            current = token,
+                            candidate = result.value.nextPageCursor,
+                            visited = seenPageCursors
+                        )
                     }
                     is VideoSourceResult.Failure -> if (selected == requestedCategory) {
                         pageError = result.message
@@ -316,12 +323,17 @@ fun YunoDiscoverScreen(
                                 if (selected != requestedCategory) return@launch
                                 loadingMore = true
                                 pageError = null
+                                seenPageCursors = seenPageCursors + token
                                 try {
                                     when (val result = YunoVideoSource.search(categoryQuery, token)) {
                                         is VideoSourceResult.Success -> if (selected == requestedCategory) {
                                             val known = videos.mapTo(mutableSetOf()) { it.id }
                                             videos = videos + result.value.videos.filter { known.add(it.id) }
-                                            nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
+                                            nextPageCursor = nextShortsPageCursor(
+                                                current = token,
+                                                candidate = result.value.nextPageCursor,
+                                                visited = seenPageCursors
+                                            )
                                         }
                                         is VideoSourceResult.Failure -> if (selected == requestedCategory) {
                                             pageError = result.message
