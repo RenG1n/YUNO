@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -59,8 +60,13 @@ fun YunoMiniPlayer(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
+    ) {
+      Box(
+        modifier = Modifier
+            .width(232.dp)
+            .align(Alignment.CenterEnd)
             .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(18.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(Color.Black)
     ) {
         AndroidView(
@@ -111,5 +117,6 @@ fun YunoMiniPlayer(
                 )
             }
         }
+      }
     }
 }
