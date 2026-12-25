@@ -49,7 +49,6 @@ import coil.compose.AsyncImage
 import app.yuno.data.model.Video
 
 private val LibraryMuted = Color(0xFF9B9BA6)
-private val LibraryCard = Color(0xFF202027)
 private val LibraryAccent = Color(0xFFFF557D)
 
 @Composable
@@ -169,7 +168,7 @@ fun YunoLibraryScreen(
 @Composable
 private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composable () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 7.dp),
+        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         AsyncImage(
@@ -200,8 +199,7 @@ private fun LibraryVideoRow(video: Video, onClick: () -> Unit, action: @Composab
 private fun LibraryEmpty(title: String, description: String) {
     Column(
         Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(LibraryCard)
+            .yunoGlass(RoundedCornerShape(14.dp))
             .padding(18.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {

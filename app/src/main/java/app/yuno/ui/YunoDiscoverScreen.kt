@@ -350,8 +350,7 @@ private fun FeaturedFeedCard(
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(YunoVisual.SurfaceRaised)
+            .yunoGlass(RoundedCornerShape(20.dp))
             .clickable(onClick = onClick)
     ) {
         Box(Modifier.fillMaxWidth().height(204.dp)) {
@@ -403,8 +402,7 @@ private fun CompactFeedCard(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier.clip(RoundedCornerShape(16.dp))
-            .background(YunoVisual.SurfaceRaised)
+        modifier.yunoGlass(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         Box(Modifier.fillMaxWidth().height(112.dp)) {
