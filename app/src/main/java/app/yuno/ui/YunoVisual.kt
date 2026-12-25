@@ -99,6 +99,23 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                     radius = size.minDimension * 0.42f,
                     center = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.08f)
                 )
+                // Narrow curved-looking reflection streak; deliberately subtle
+                // so text and thumbnails remain readable beneath the glass.
+                drawLine(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color(0x35FFFFFF),
+                            Color(0x12FFFFFF),
+                            Color.Transparent
+                        ),
+                        start = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.045f),
+                        end = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.045f)
+                    ),
+                    start = androidx.compose.ui.geometry.Offset(size.width * 0.08f, size.height * 0.045f),
+                    end = androidx.compose.ui.geometry.Offset(size.width * 0.82f, size.height * 0.045f),
+                    strokeWidth = 1.1.dp.toPx()
+                )
             }
             .border(1.dp, YunoVisual.glassEdgeBrush, shape)
     } else {
