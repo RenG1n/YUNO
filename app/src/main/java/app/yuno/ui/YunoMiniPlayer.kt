@@ -6,6 +6,7 @@ package app.yuno.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,7 +36,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.data.model.Video
 
-/** Persistent in-app video surface shown above the bottom navigation. */
+/** Compact, right-aligned in-app video surface shown above the bottom navigation. */
 @Composable
 fun YunoMiniPlayer(
     video: Video,
@@ -56,67 +57,67 @@ fun YunoMiniPlayer(
         onDispose { player.removeListener(listener) }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
-      Box(
-        modifier = Modifier
-            .width(232.dp)
-            .align(Alignment.CenterEnd)
-            .aspectRatio(16f / 9f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.Black)
-    ) {
-        AndroidView(
-            modifier = Modifier.matchParentSize(),
-            factory = { context ->
-                PlayerView(context).apply {
-                    this.player = player
-                    useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    keepScreenOn = false
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                }
-            },
-            update = { view ->
-                view.player = player
-                view.keepScreenOn = false
-            }
-        )
         Box(
             modifier = Modifier
-                .matchParentSize()
-                .clickable(onClick = onExpand)
-        )
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .align(Alignment.TopCenter)
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .width(maxWidth * 0.60f)
+                .align(Alignment.CenterEnd)
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Color.Black)
         ) {
-            IconButton(
-                onClick = {
-                    if (isPlaying) player.pause() else player.play()
+            AndroidView(
+                modifier = Modifier.matchParentSize(),
+                factory = { context ->
+                    PlayerView(context).apply {
+                        this.player = player
+                        useController = false
+                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                        keepScreenOn = false
+                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    }
+                },
+                update = { view ->
+                    view.player = player
+                    view.keepScreenOn = false
                 }
+            )
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable(onClick = onExpand)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (isPlaying) "Пауза" else "Продолжить",
-                    tint = Color.White
-                )
-            }
-            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-            IconButton(onClick = onClose) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Закрыть мини-плеер",
-                    tint = Color.White
-                )
+                IconButton(
+                    onClick = {
+                        if (isPlaying) player.pause() else player.play()
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                        contentDescription = if (isPlaying) "Пауза" else "Продолжить",
+                        tint = Color.White
+                    )
+                }
+                androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                IconButton(onClick = onClose) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Закрыть мини-плеер",
+                        tint = Color.White
+                    )
+                }
             }
         }
-      }
     }
 }
