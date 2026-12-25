@@ -18,6 +18,11 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +43,17 @@ fun YunoMiniPlayer(
     onClose: () -> Unit
 ) {
     if (player == null) return
+    var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
+    DisposableEffect(player) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) {
+                isPlaying = playing
+            }
+        }
+        player.addListener(listener)
+        isPlaying = player.isPlaying
+        onDispose { player.removeListener(listener) }
+    }
 
     Box(
         modifier = Modifier
@@ -77,12 +93,12 @@ fun YunoMiniPlayer(
         ) {
             IconButton(
                 onClick = {
-                    if (player.isPlaying) player.pause() else player.play()
+                    if (isPlaying) player.pause() else player.play()
                 }
             ) {
                 Icon(
-                    imageVector = if (player.isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                    contentDescription = if (player.isPlaying) "Пауза" else "Продолжить",
+                    imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
+                    contentDescription = if (isPlaying) "Пауза" else "Продолжить",
                     tint = Color.White
                 )
             }
