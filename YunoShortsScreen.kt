@@ -132,9 +132,17 @@ fun YunoShortsScreen(
                 modifier = Modifier.align(Alignment.Center).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Text(error ?: "Короткие видео пока недоступны", color = Color.White)
-                IconButton(onClick = { refresh++ }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Обновить", tint = Color.White)
+                Text(
+                    error ?: "Короткие видео пока недоступны",
+                    color = Color.White
+                )
+                TextButton(onClick = { refresh++ }) {
+                    Icon(
+                        Icons.Filled.Refresh,
+                        contentDescription = null,
+                        tint = Color.White
+                    )
+                    Text("  Повторить загрузку", color = Color.White)
                 }
             }
             else -> {
