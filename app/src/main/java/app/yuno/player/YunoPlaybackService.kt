@@ -4,6 +4,9 @@
 package app.yuno.player
 
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.AudioAttributes
@@ -34,6 +37,15 @@ class YunoPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private lateinit var libraryStore: YunoLibraryStore
 
+    private val shutdownReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == Intent.ACTION_SHUTDOWN) {
+                playbackPlayer?.pause()
+                savePlaybackProgress()
+            }
+        }
+    }
+
     private val progressListener = object : Player.Listener {
         override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
             // Persist immediately on pause, audio-focus loss, or noisy-output events.
@@ -61,6 +73,7 @@ class YunoPlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         libraryStore = YunoLibraryStore(applicationContext)
+        registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
 
         val httpDataSourceFactory = createYunoMediaDataSourceFactory(USER_AGENT)
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
@@ -87,6 +100,14 @@ class YunoPlaybackService : MediaSessionService() {
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? =
         mediaSession
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_PAUSE_FROM_ACTIVITY) {
+            playbackPlayer?.pause()
+            savePlaybackProgress()
+        }
+        return super.onStartCommand(intent, flags, startId)
+    }
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         val player = playbackPlayer
@@ -126,6 +147,7 @@ class YunoPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         YunoProxyRouting.removeRouteListener(routeChangeListener)
+        runCatching { unregisterReceiver(shutdownReceiver) }
         progressHandler.removeCallbacks(saveProgressRunnable)
         savePlaybackProgress()
         mediaSession?.release()
@@ -136,7 +158,14 @@ class YunoPlaybackService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private companion object {
+    companion object {
+        fun pauseFromActivity(context: Context) {
+            val intent = Intent(context, YunoPlaybackService::class.java)
+                .setAction(ACTION_PAUSE_FROM_ACTIVITY)
+            context.startService(intent)
+        }
+
+        private const val ACTION_PAUSE_FROM_ACTIVITY = "app.yuno.action.PAUSE_FROM_ACTIVITY"
         const val SESSION_ID = "yuno-playback"
         const val PROGRESS_SAVE_INTERVAL_MS = 5_000L
         const val USER_AGENT =

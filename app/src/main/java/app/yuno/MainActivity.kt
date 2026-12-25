@@ -6,6 +6,7 @@ package app.yuno
 import android.content.Intent
 import android.content.res.Configuration
 import android.os.Bundle
+import android.os.PowerManager
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.activity.compose.setContent
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -98,6 +100,7 @@ private enum class YunoDestination(val label: String) {
     SHORTS("Shorts"),
     SUBSCRIPTIONS("Подписки"),
     PROFILE("Вы"),
+    SETTINGS("Настройки"),
     SEARCH("Поиск"),
     VPN("VPN")
 }
@@ -129,6 +132,19 @@ class MainActivity : ComponentActivity() {
                 onSharedImportConsumed = { pendingSharedConfig = null }
             )
         }
+    }
+
+    override fun onStop() {
+        if (!isInPipMode) {
+            val powerManager = getSystemService(POWER_SERVICE) as PowerManager
+            val preferences = YunoPlaybackPreferences(this)
+            if (powerManager.isInteractive && preferences.stopWhenAppLeaves()) {
+                app.yuno.player.YunoPlaybackService.pauseFromActivity(this)
+            } else if (!powerManager.isInteractive && !preferences.keepPlayingWithScreenOff()) {
+                app.yuno.player.YunoPlaybackService.pauseFromActivity(this)
+            }
+        }
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -168,6 +184,8 @@ private fun YunoApp(
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var recentSearches by remember(searchHistoryStore) { mutableStateOf(searchHistoryStore.all()) }
     var autoPlayNext by remember(playbackPreferences) { mutableStateOf(playbackPreferences.autoPlayNext()) }
+    var stopWhenAppLeaves by remember(playbackPreferences) { mutableStateOf(playbackPreferences.stopWhenAppLeaves()) }
+    var keepPlayingWithScreenOff by remember(playbackPreferences) { mutableStateOf(playbackPreferences.keepPlayingWithScreenOff()) }
     var homeFeedReady by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
@@ -492,7 +510,10 @@ private fun YunoApp(
                 Box(Modifier.fillMaxSize().padding(innerPadding)) {
                     Column(Modifier.fillMaxSize()) {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
-                        YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
+                        YunoTopBar(
+                            onSearchClick = { destination = YunoDestination.SEARCH },
+                            onSettingsClick = { destination = if (destination == YunoDestination.SETTINGS) YunoDestination.HOME else YunoDestination.SETTINGS }
+                        )
                     }
                     when (destination) {
                         YunoDestination.HOME -> YunoDiscoverScreen(
@@ -569,6 +590,19 @@ private fun YunoApp(
                             routingStore = vpnRoutingStore,
                             initialImportText = pendingVpnImportText,
                             onInitialImportConsumed = { pendingVpnImportText = null },
+                            modifier = Modifier.weight(1f)
+                        )
+                        YunoDestination.SETTINGS -> YunoPlaybackSettingsScreen(
+                            stopWhenAppLeaves = stopWhenAppLeaves,
+                            onStopWhenAppLeavesChange = { enabled ->
+                                playbackPreferences.setStopWhenAppLeaves(enabled)
+                                stopWhenAppLeaves = enabled
+                            },
+                            keepPlayingWithScreenOff = keepPlayingWithScreenOff,
+                            onKeepPlayingWithScreenOffChange = { enabled ->
+                                playbackPreferences.setKeepPlayingWithScreenOff(enabled)
+                                keepPlayingWithScreenOff = enabled
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.PROFILE -> YunoLibraryScreen(
@@ -655,7 +689,7 @@ private fun extractYouTubeUrl(intent: Intent?): String? {
 }
 
 @androidx.compose.runtime.Composable
-private fun YunoTopBar(onSearchClick: () -> Unit) {
+private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -679,12 +713,13 @@ private fun YunoTopBar(onSearchClick: () -> Unit) {
                 letterSpacing = (-0.4).sp
             )
         }
-        IconButton(onClick = onSearchClick) {
-            Icon(
-                Icons.Filled.Search,
-                contentDescription = "Поиск",
-                modifier = Modifier.size(27.dp)
-            )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onSearchClick) {
+                Icon(Icons.Filled.Search, contentDescription = "Поиск", modifier = Modifier.size(25.dp))
+            }
+            IconButton(onClick = onSettingsClick) {
+                Icon(Icons.Filled.Settings, contentDescription = "Настройки", modifier = Modifier.size(25.dp))
+            }
         }
     }
 }
