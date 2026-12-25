@@ -191,12 +191,12 @@ private fun YunoShortClip(video: Video, active: Boolean, onVideoSeen: (Video) ->
                         this.player = player
                         useController = false
                         resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                        keepScreenOn = active
+                        keepScreenOn = false
                     }
                 },
                 update = {
                     it.player = player
-                    it.keepScreenOn = active
+                    it.keepScreenOn = false
                 }
             )
         } else if (loading) {
