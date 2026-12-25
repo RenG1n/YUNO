@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -51,6 +52,7 @@ import androidx.media3.ui.PlayerView
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
+import kotlinx.coroutines.CancellationException
 
 @Composable
 fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit) {
@@ -60,24 +62,44 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
     var refresh by remember { mutableStateOf(0) }
     var nextPageToken by remember { mutableStateOf<String?>(null) }
     var loadingMore by remember { mutableStateOf(false) }
+    var paginationError by remember { mutableStateOf<String?>(null) }
+    var paginationRetry by remember { mutableStateOf(0) }
+    var seenPageTokens by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     LaunchedEffect(refresh) {
+        val requestedRefresh = refresh
         loading = true
         error = null
+        paginationError = null
+        loadingMore = false
         videos = emptyList()
         nextPageToken = null
-        when (val result = YunoVideoSource.search("youtube shorts #shorts короткие видео")) {
-            is VideoSourceResult.Success -> {
-                videos = result.value.videos.filter { item ->
-                    val seconds = item.durationSeconds
-                    seconds != null && seconds in 1..180
-                }.distinctBy { it.id }
-                nextPageToken = result.value.nextPageToken
-                if (videos.isEmpty()) error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
+        seenPageTokens = emptySet()
+        try {
+            when (val result = YunoVideoSource.search("youtube shorts #shorts короткие видео")) {
+                is VideoSourceResult.Success -> if (refresh == requestedRefresh) {
+                    videos = result.value.videos.filter { item ->
+                        val seconds = item.durationSeconds
+                        seconds != null && seconds in 1..180
+                    }.distinctBy { it.id }
+                    nextPageToken = result.value.nextPageToken
+                    if (videos.isEmpty()) {
+                        error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
+                    }
+                }
+                is VideoSourceResult.Failure -> if (refresh == requestedRefresh) {
+                    error = result.message
+                }
             }
-            is VideoSourceResult.Failure -> error = result.message
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            if (refresh == requestedRefresh) {
+                error = failure.message ?: "Не удалось загрузить ленту Shorts."
+            }
+        } finally {
+            if (refresh == requestedRefresh) loading = false
         }
-        loading = false
     }
 
     Box(modifier.fillMaxSize().background(Color.Black)) {
@@ -94,23 +116,68 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
             }
             else -> {
                 val pagerState = rememberPagerState(pageCount = { videos.size })
-                LaunchedEffect(pagerState.currentPage, videos.size, nextPageToken) {
-                    if (!loadingMore && nextPageToken != null && pagerState.currentPage >= videos.size - 3) {
-                        val token = nextPageToken ?: return@LaunchedEffect
-                        loadingMore = true
-                        when (val result = YunoVideoSource.search("youtube shorts #shorts короткие видео", token)) {
-                            is VideoSourceResult.Success -> {
-                                val ids = videos.mapTo(mutableSetOf()) { it.id }
-                                val additions = result.value.videos.filter { item ->
-                                    val seconds = item.durationSeconds
-                                    seconds != null && seconds in 1..180 && ids.add(item.id)
-                                }
-                                videos = videos + additions
-                                nextPageToken = result.value.nextPageToken
-                            }
-                            is VideoSourceResult.Failure -> error = result.message
+                LaunchedEffect(
+                    pagerState.currentPage,
+                    videos.size,
+                    nextPageToken,
+                    paginationRetry,
+                    refresh
+                ) {
+                    val token = nextPageToken
+                    if (!loadingMore && token != null &&
+                        pagerState.currentPage >= videos.size - 3
+                    ) {
+                        if (token in seenPageTokens) {
+                            nextPageToken = null
+                            paginationError = "Источник повторил курсор. Загрузка остановлена."
+                            return@LaunchedEffect
                         }
-                        loadingMore = false
+
+                        val requestedRefresh = refresh
+                        loadingMore = true
+                        paginationError = null
+                        seenPageTokens = seenPageTokens + token
+                        try {
+                            when (val result = YunoVideoSource.search(
+                                "youtube shorts #shorts короткие видео",
+                                token
+                            )) {
+                                is VideoSourceResult.Success -> if (
+                                    refresh == requestedRefresh && nextPageToken == token
+                                ) {
+                                    val ids = videos.mapTo(mutableSetOf()) { it.id }
+                                    val additions = result.value.videos.filter { item ->
+                                        val seconds = item.durationSeconds
+                                        seconds != null && seconds in 1..180 && ids.add(item.id)
+                                    }
+                                    videos = videos + additions
+                                    val candidate = result.value.nextPageToken
+                                    nextPageToken = candidate?.takeUnless {
+                                        it == token || it in seenPageTokens
+                                    }
+                                    if (candidate != null && nextPageToken == null) {
+                                        paginationError = "Похоже, это конец ленты Shorts."
+                                    }
+                                }
+                                is VideoSourceResult.Failure -> if (
+                                    refresh == requestedRefresh && nextPageToken == token
+                                ) {
+                                    seenPageTokens = seenPageTokens - token
+                                    paginationError = result.message
+                                }
+                            }
+                        } catch (cancelled: CancellationException) {
+                            seenPageTokens = seenPageTokens - token
+                            throw cancelled
+                        } catch (failure: Exception) {
+                            if (refresh == requestedRefresh && nextPageToken == token) {
+                                seenPageTokens = seenPageTokens - token
+                                paginationError = failure.message
+                                    ?: "Не удалось загрузить следующие Shorts."
+                            }
+                        } finally {
+                            if (refresh == requestedRefresh) loadingMore = false
+                        }
                     }
                 }
                 VerticalPager(
@@ -120,6 +187,41 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
                 ) { page ->
                     val video = videos[page]
                     YunoShortClip(video = video, active = pagerState.currentPage == page, onVideoSeen = onVideoSeen)
+                }
+                if (loadingMore || paginationError != null) {
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .padding(bottom = 120.dp)
+                            .background(Color(0xDD17171D), CircleShape)
+                            .padding(horizontal = 14.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        if (loadingMore) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.height(16.dp),
+                                    strokeWidth = 2.dp,
+                                    color = Color(0xFFFF557D)
+                                )
+                                Text(
+                                    "  Загружаем следующие Shorts…",
+                                    color = Color.White,
+                                    style = MaterialTheme.typography.labelSmall
+                                )
+                            }
+                        }
+                        paginationError?.let { message ->
+                            Text(
+                                message,
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelSmall
+                            )
+                            TextButton(onClick = { paginationRetry++ }) {
+                                Text("Повторить загрузку", color = Color.White)
+                            }
+                        }
+                    }
                 }
                 Row(
                     modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
