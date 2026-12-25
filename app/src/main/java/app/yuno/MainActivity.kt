@@ -604,6 +604,7 @@ private fun YunoApp(
                             modifier = Modifier.align(Alignment.BottomEnd)
                         )
                     }
+                    }
                 }
             }
         }
