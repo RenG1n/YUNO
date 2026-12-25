@@ -246,7 +246,15 @@ fun YunoDiscoverScreen(
                         Spacer(Modifier.size(10.dp))
                         Text("Загружаем видео YouTube…", color = YunoVisual.Muted)
                     }
-                    error != null -> Text(error.orEmpty(), color = YunoVisual.Muted)
+                    error != null -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(error.orEmpty(), color = YunoVisual.Muted)
+                        Button(
+                            onClick = { refreshVersion++ },
+                            enabled = !loading
+                        ) {
+                            Text("Повторить загрузку")
+                        }
+                    }
                     videos.isEmpty() -> Text("По этой теме пока нет результатов.", color = YunoVisual.Muted)
                     else -> Text("Результаты YouTube по выбранной теме", color = YunoVisual.Muted, style = MaterialTheme.typography.bodySmall)
                 }
