@@ -504,10 +504,13 @@ fun YunoVpnScreen(
         }
         if (autoSelectNeighbor || manualNeighborMode) {
             if (neighborCandidates.isEmpty()) {
-                message = if (autoSelectNeighbor) {
-                    "Не найдено профилей соседних стран для ${originCountry.displayName}."
-                } else {
-                    "Не найдено профилей в выбранной соседней стране. Импортируй серверы этого региона."
+                message = when {
+                    autoSelectNeighbor ->
+                        "Не найдено профилей соседних стран для ${originCountry.displayName}."
+                    manualNeighborCountry == null ->
+                        "Сначала выбери соседнюю страну."
+                    else ->
+                        "Не найдено профилей в выбранной соседней стране. Импортируй серверы этого региона."
                 }
                 error = true
                 return
