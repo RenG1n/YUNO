@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<full-backup-content>
-    <!-- Android Keystore keys are not restored with app data. Exclude encrypted
-         proxy profiles so a restore cannot leave unusable ciphertext behind. -->
-    <exclude domain="sharedpref" path="yuno_proxy_vault.xml" />
-</full-backup-content>

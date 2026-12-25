@@ -17,6 +17,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 
 /** App-wide switch for the optional glass visual mode. */
@@ -69,6 +70,34 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                         colors = listOf(Color(0x20FFFFFF), Color.Transparent, Color(0x12FF7896))
                     ),
                     size = size
+                )
+                // A fine inner rim gives the panel a curved, lens-like glass edge
+                // without blurring or sampling the content underneath it.
+                drawRoundRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color(0x70FFFFFF),
+                            Color(0x12FFFFFF),
+                            Color(0x08FF7896),
+                            Color(0x42FFFFFF)
+                        )
+                    ),
+                    topLeft = androidx.compose.ui.geometry.Offset(0.7.dp.toPx(), 0.7.dp.toPx()),
+                    size = androidx.compose.ui.geometry.Size(
+                        (size.width - 1.4.dp.toPx()).coerceAtLeast(0f),
+                        (size.height - 1.4.dp.toPx()).coerceAtLeast(0f)
+                    ),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(21.dp.toPx()),
+                    style = Stroke(width = 0.7.dp.toPx())
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0x26FFFFFF), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.08f),
+                        radius = size.minDimension * 0.42f
+                    ),
+                    radius = size.minDimension * 0.42f,
+                    center = androidx.compose.ui.geometry.Offset(size.width * 0.12f, size.height * 0.08f)
                 )
             }
             .border(1.dp, YunoVisual.glassEdgeBrush, shape)
