@@ -42,7 +42,8 @@ fun YunoMiniPlayer(
     video: Video,
     player: Player?,
     onExpand: () -> Unit,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     if (player == null) return
     var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
@@ -58,7 +59,7 @@ fun YunoMiniPlayer(
     }
 
     BoxWithConstraints(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 8.dp)
     ) {

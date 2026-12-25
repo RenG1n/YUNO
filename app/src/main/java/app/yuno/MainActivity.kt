@@ -445,23 +445,7 @@ private fun YunoApp(
                 containerColor = YunoBackground,
                 bottomBar = {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
-                        Column {
-                            val miniVideo = miniPlayerVideo
-                            if (miniVideo != null &&
-                                mediaController?.currentMediaItem?.mediaId == miniVideo.id
-                            ) {
-                                YunoMiniPlayer(
-                                    video = miniVideo,
-                                    player = mediaController,
-                                    onExpand = { selectedVideo = miniVideo },
-                                    onClose = {
-                                        runCatching { mediaController?.pause() }
-                                        runCatching { mediaController?.clearMediaItems() }
-                                        miniPlayerVideo = null
-                                    }
-                                )
-                            }
-                            NavigationBar(
+                        NavigationBar(
                                 containerColor = YunoBackground,
                                 tonalElevation = 0.dp
                             ) {
@@ -505,7 +489,8 @@ private fun YunoApp(
                     }
                 }
             ) { innerPadding ->
-                Column(Modifier.fillMaxSize().padding(innerPadding)) {
+                Box(Modifier.fillMaxSize().padding(innerPadding)) {
+                    Column(Modifier.fillMaxSize()) {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
                         YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
                     }
@@ -600,6 +585,24 @@ private fun YunoApp(
                                 history = emptyList()
                             },
                             modifier = Modifier.weight(1f)
+                        )
+                    }
+                    val miniVideo = miniPlayerVideo
+                    if (destination != YunoDestination.SEARCH &&
+                        destination != YunoDestination.SHORTS &&
+                        miniVideo != null &&
+                        mediaController?.currentMediaItem?.mediaId == miniVideo.id
+                    ) {
+                        YunoMiniPlayer(
+                            video = miniVideo,
+                            player = mediaController,
+                            onExpand = { selectedVideo = miniVideo },
+                            onClose = {
+                                runCatching { mediaController?.pause() }
+                                runCatching { mediaController?.clearMediaItems() }
+                                miniPlayerVideo = null
+                            },
+                            modifier = Modifier.align(Alignment.BottomEnd)
                         )
                     }
                 }
