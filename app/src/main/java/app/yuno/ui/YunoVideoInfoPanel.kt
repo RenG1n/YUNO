@@ -219,8 +219,7 @@ fun YunoVideoInfoPanel(
             item {
                 Column(
                     Modifier.fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(YunoVisual.Surface)
+                        .yunoGlass(RoundedCornerShape(12.dp))
                         .padding(12.dp)
                 ) {
                     Text("Описание", fontWeight = FontWeight.SemiBold)

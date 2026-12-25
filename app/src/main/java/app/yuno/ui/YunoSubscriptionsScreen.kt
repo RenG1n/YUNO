@@ -291,7 +291,7 @@ fun YunoSubscriptionsScreen(
             if (manageSubscriptions) {
                 items(subscriptions, key = { "manage-sub:${it.url}" }) { channel ->
                     Row(
-                        Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).padding(horizontal = 10.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         AsyncImage(
@@ -334,8 +334,7 @@ fun YunoSubscriptionsScreen(
                 item {
                     Column(
                         Modifier.fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(YunoVisual.Surface)
+                            .yunoGlass(RoundedCornerShape(12.dp))
                             .padding(12.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
@@ -355,7 +354,7 @@ fun YunoSubscriptionsScreen(
                 item { Text(errors.firstOrNull() ?: "У каналов пока нет доступных видео.", color = YunoVisual.Muted) }
             } else if (feed.isNotEmpty()) {
                 items(feed, key = { "subscription-feed:${it.id}" }) { video ->
-                    Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(14.dp)).padding(8.dp)) {
                         AsyncImage(
                             model = video.thumbnailUrl,
                             contentDescription = video.title,

@@ -599,6 +599,8 @@ private fun YunoApp(
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.SETTINGS -> YunoModSettingsScreen(
+                            autoPlayNext = autoPlayNext,
+                            onAutoPlayNextChange = ::setAutoPlayNext,
                             stopWhenAppLeaves = stopWhenAppLeaves,
                             onStopWhenAppLeavesChange = { enabled ->
                                 playbackPreferences.setStopWhenAppLeaves(enabled)

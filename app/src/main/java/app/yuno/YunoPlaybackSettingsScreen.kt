@@ -25,6 +25,8 @@ import app.yuno.ui.yunoGlass
 
 @Composable
 internal fun YunoModSettingsScreen(
+    autoPlayNext: Boolean,
+    onAutoPlayNextChange: (Boolean) -> Unit,
     stopWhenAppLeaves: Boolean,
     onStopWhenAppLeavesChange: (Boolean) -> Unit,
     keepPlayingWithScreenOff: Boolean,
@@ -39,6 +41,12 @@ internal fun YunoModSettingsScreen(
     ) {
         Text("Настройки мода", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("Воспроизведение", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        SettingSwitchRow(
+            title = "Автовоспроизведение следующего видео",
+            description = "После завершения текущего ролика автоматически запускать следующий подходящий ролик в очереди.",
+            checked = autoPlayNext,
+            onCheckedChange = onAutoPlayNextChange
+        )
         SettingSwitchRow(
             title = "Останавливать при выходе",
             description = "Сразу ставить видео на паузу при переходе на главный экран или в другое приложение.",

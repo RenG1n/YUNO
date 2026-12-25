@@ -723,7 +723,7 @@ fun YunoVpnScreen(
         }
         item {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(YunoVisual.Surface).padding(14.dp),
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(18.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Добавить конфигурацию", fontWeight = FontWeight.SemiBold)
@@ -766,7 +766,7 @@ fun YunoVpnScreen(
         }
         item {
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(YunoVisual.Surface).padding(14.dp),
+                Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(16.dp)).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text("Состояние VPN", fontWeight = FontWeight.SemiBold)
@@ -1228,7 +1228,7 @@ fun YunoVpnScreen(
         if (routingMode == VpnRoutingMode.SELECTED_APPS) {
             items(installedApps, key = { "vpn-app:" + it.packageName }) { app ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(13.dp)).background(YunoVisual.Surface).padding(horizontal = 10.dp, vertical = 6.dp),
+                    Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(13.dp)).padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Checkbox(
@@ -1255,7 +1255,7 @@ fun YunoVpnScreen(
         } else {
             items(configs, key = { it.id }) { config ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(YunoVisual.Surface).padding(12.dp),
+                    Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(12.dp)).padding(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(Modifier.weight(1f)) {
