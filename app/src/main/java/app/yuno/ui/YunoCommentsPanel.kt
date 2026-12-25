@@ -228,8 +228,7 @@ fun YunoCommentsPanel(videoId: String, modifier: Modifier = Modifier) {
 private fun YunoCommentCard(comment: VideoComment) {
     Row(
         modifier = Modifier.fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(YunoVisual.Surface)
+            .yunoGlass(RoundedCornerShape(10.dp))
             .padding(10.dp),
         verticalAlignment = Alignment.Top
     ) {

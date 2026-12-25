@@ -139,9 +139,12 @@ class MainActivity : ComponentActivity() {
         if (!isInPipMode) {
             val powerManager = getSystemService(POWER_SERVICE) as PowerManager
             val preferences = YunoPlaybackPreferences(this)
-            if (powerManager.isInteractive && preferences.stopWhenAppLeaves()) {
-                app.yuno.player.YunoPlaybackService.pauseFromActivity(this)
-            } else if (!powerManager.isInteractive && !preferences.keepPlayingWithScreenOff()) {
+            if (app.yuno.player.YunoPlaybackDeparturePolicy.shouldPause(
+                    isInteractive = powerManager.isInteractive,
+                    stopWhenAppLeaves = preferences.stopWhenAppLeaves(),
+                    keepPlayingWithScreenOff = preferences.keepPlayingWithScreenOff()
+                )
+            ) {
                 app.yuno.player.YunoPlaybackService.pauseFromActivity(this)
             }
         }

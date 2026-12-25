@@ -276,7 +276,11 @@ fun YunoChannelScreen(
             item { Text("Видео пока не найдены.", color = YunoVisual.Muted) }
         } else {
             items(videos, key = { it.id }) { video ->
-                Column(Modifier.fillMaxWidth()) {
+                Column(
+                    Modifier.fillMaxWidth()
+                        .yunoGlass(RoundedCornerShape(14.dp))
+                        .padding(8.dp)
+                ) {
                     Box(
                         Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                             .clip(RoundedCornerShape(12.dp))

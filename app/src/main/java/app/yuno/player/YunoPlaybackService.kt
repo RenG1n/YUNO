@@ -49,7 +49,12 @@ class YunoPlaybackService : MediaSessionService() {
                     // The Activity may already be stopped before the screen locks.
                     // Handle this in the service so the preference works even when
                     // the user first backgrounds YUNO and locks the phone later.
-                    if (!YunoPlaybackPreferences(applicationContext).keepPlayingWithScreenOff()) {
+                    if (YunoPlaybackDeparturePolicy.shouldPause(
+                            isInteractive = false,
+                            stopWhenAppLeaves = YunoPlaybackPreferences(applicationContext).stopWhenAppLeaves(),
+                            keepPlayingWithScreenOff = YunoPlaybackPreferences(applicationContext).keepPlayingWithScreenOff()
+                        )
+                    ) {
                         playbackPlayer?.pause()
                         savePlaybackProgress()
                     }
