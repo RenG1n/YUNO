@@ -13,6 +13,13 @@ import org.junit.Test
 
 class YunoShortsPagingTest {
     @Test
+    fun shouldKeepShortsPlaybackInMiniPlayer_onlyKeepsMatchingClip() {
+        assertTrue(shouldKeepShortsPlaybackInMiniPlayer("clip-a", "clip-a"))
+        assertFalse(shouldKeepShortsPlaybackInMiniPlayer("clip-a", "clip-b"))
+        assertFalse(shouldKeepShortsPlaybackInMiniPlayer("clip-a", null))
+    }
+
+    @Test
     fun shouldApplyShortsPlaybackResult_rejectsResponseForPreviousClip() {
         assertFalse(shouldApplyShortsPlaybackResult("clip-a", "clip-b"))
         assertFalse(shouldApplyShortsPlaybackResult("clip-a", null))

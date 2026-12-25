@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -73,10 +74,12 @@ fun YunoShortsScreen(
     isSubscribed: (Video) -> Boolean = { false },
     onToggleSubscription: (Video) -> Unit = {},
     onChannelClick: (Video) -> Unit = {},
-    mediaPlayer: Player? = null
+    mediaPlayer: Player? = null,
+    shouldKeepPlaybackInMiniPlayer: (Video) -> Boolean = { false }
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    val keepPlaybackInMiniPlayer by rememberUpdatedState(shouldKeepPlaybackInMiniPlayer)
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
@@ -270,19 +273,23 @@ fun YunoShortsScreen(
                     val player = mediaPlayer
                     val requestedId = activeVideo?.id
                     onDispose {
-                        // Leaving Shorts or swiping away must never leave the
-                        // previous clip playing underneath another screen.
                         if (player != null && requestedId != null &&
                             player.currentMediaItem?.mediaId == requestedId
                         ) {
-                            // Cleanup runs during composition disposal; isolate
-                            // each command so one rejected Media3 operation cannot
-                            // prevent the remaining cleanup or crash navigation.
-                            runCatching { player.pause() }
-                            runCatching { player.clearMediaItems() }
+                            val keepForMiniPlayer = requestedId.let { id ->
+                                shouldKeepShortsPlaybackInMiniPlayer(
+                                    id,
+                                    activeVideo?.takeIf(keepPlaybackInMiniPlayer)?.id
+                                )
+                            }
+                            // Preserve the active clip when the parent is navigating
+                            // to the home screen and will host it in YUNO's mini-player.
+                            if (!keepForMiniPlayer) {
+                                runCatching { player.pause() }
+                                runCatching { player.clearMediaItems() }
+                            }
                             if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
-                                // Shorts mute is local to this screen; do not
-                                // leave the shared player muted for normal videos.
+                                // Shorts mute is local to this screen.
                                 runCatching { player.volume = 1f }
                             }
                         }

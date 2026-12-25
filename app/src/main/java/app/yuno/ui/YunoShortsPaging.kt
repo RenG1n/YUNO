@@ -29,3 +29,9 @@ internal fun nextShortsPageCursor(
     candidate: ExtractorPageCursor?,
     visited: Set<ExtractorPageCursor> = emptySet()
 ): ExtractorPageCursor? = candidate?.takeUnless { it == current || it in visited }
+
+/** True only when the clip being disposed is the one handed to the in-app mini-player. */
+internal fun shouldKeepShortsPlaybackInMiniPlayer(
+    requestedVideoId: String,
+    miniPlayerVideoId: String?
+): Boolean = requestedVideoId == miniPlayerVideoId
