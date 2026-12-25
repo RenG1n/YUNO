@@ -485,7 +485,6 @@ private fun YunoApp(
                                     )
                                 }
                             }
-                        }
                     }
                 }
             ) { innerPadding ->
