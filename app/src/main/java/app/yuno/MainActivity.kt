@@ -558,7 +558,6 @@ private fun YunoApp(
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
                             onToggleSubscription = ::toggleSubscription,
                             mediaPlayer = mediaController,
-                            shouldKeepPlaybackInMiniPlayer = { video -> miniPlayerVideo?.id == video.id },
                             onChannelClick = { video ->
                                 video.channelUrl?.let { url ->
                                     selectedChannel = ChannelSubscription(
@@ -605,7 +604,7 @@ private fun YunoApp(
                 }
             }
         }
-        if (!homeFeedReady) {
+        if (!homeFeedReady && destination == YunoDestination.HOME && selectedVideo == null) {
             YunoStartupSplash()
         }
         }
