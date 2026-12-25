@@ -214,6 +214,25 @@ class YunoNeighboringServerSelectorTest {
         )
     }
 
+    @Test fun RussiaIsNeverAvailableAsADestinationForAnyOrigin() {
+        val russianProfile = profile("Russia", "server.example.ru")
+        YunoServerCountry.entries.forEach { origin ->
+            assertEquals(
+                false,
+                YunoServerCountry.RUSSIA in
+                    YunoNeighboringServerSelector.availableNeighborCountries(origin)
+            )
+            assertEquals(
+                emptyList<ProxyConfig>(),
+                YunoNeighboringServerSelector.candidatesInCountry(
+                    listOf(russianProfile),
+                    origin,
+                    YunoServerCountry.RUSSIA
+                )
+            )
+        }
+    }
+
     @Test fun returnsNullWhenNoNeighboringProfileExists() {
         assertNull(YunoNeighboringServerSelector.select(
             listOf(profile("Russia", "server.example.ru")), YunoServerCountry.GERMANY
