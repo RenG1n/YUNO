@@ -20,6 +20,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import androidx.media3.session.MediaSessionService
 import app.yuno.data.YunoLibraryStore
+import app.yuno.data.YunoPlaybackPreferences
 import app.yuno.vpn.YunoProxyRouting
 import app.yuno.vpn.YunoHttpClient
 
@@ -37,11 +38,22 @@ class YunoPlaybackService : MediaSessionService() {
     private var mediaSession: MediaSession? = null
     private lateinit var libraryStore: YunoLibraryStore
 
-    private val shutdownReceiver = object : BroadcastReceiver() {
+    private val systemPlaybackReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == Intent.ACTION_SHUTDOWN) {
-                playbackPlayer?.pause()
-                savePlaybackProgress()
+            when (intent?.action) {
+                Intent.ACTION_SHUTDOWN -> {
+                    playbackPlayer?.pause()
+                    savePlaybackProgress()
+                }
+                Intent.ACTION_SCREEN_OFF -> {
+                    // The Activity may already be stopped before the screen locks.
+                    // Handle this in the service so the preference works even when
+                    // the user first backgrounds YUNO and locks the phone later.
+                    if (!YunoPlaybackPreferences(applicationContext).keepPlayingWithScreenOff()) {
+                        playbackPlayer?.pause()
+                        savePlaybackProgress()
+                    }
+                }
             }
         }
     }
@@ -73,7 +85,11 @@ class YunoPlaybackService : MediaSessionService() {
     override fun onCreate() {
         super.onCreate()
         libraryStore = YunoLibraryStore(applicationContext)
-        registerReceiver(shutdownReceiver, IntentFilter(Intent.ACTION_SHUTDOWN))
+        val playbackIntentFilter = IntentFilter().apply {
+            addAction(Intent.ACTION_SHUTDOWN)
+            addAction(Intent.ACTION_SCREEN_OFF)
+        }
+        registerReceiver(systemPlaybackReceiver, playbackIntentFilter)
 
         val httpDataSourceFactory = createYunoMediaDataSourceFactory(USER_AGENT)
         val dataSourceFactory = DefaultDataSource.Factory(this, httpDataSourceFactory)
@@ -147,7 +163,7 @@ class YunoPlaybackService : MediaSessionService() {
 
     override fun onDestroy() {
         YunoProxyRouting.removeRouteListener(routeChangeListener)
-        runCatching { unregisterReceiver(shutdownReceiver) }
+        runCatching { unregisterReceiver(systemPlaybackReceiver) }
         progressHandler.removeCallbacks(saveProgressRunnable)
         savePlaybackProgress()
         mediaSession?.release()
