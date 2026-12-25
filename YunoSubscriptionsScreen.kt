@@ -85,6 +85,7 @@ fun YunoSubscriptionsScreen(
     var refreshVersion by remember { mutableStateOf(0) }
     var manageSubscriptions by remember { mutableStateOf(false) }
     var nextPageCursors by remember { mutableStateOf<Map<String, ExtractorPageCursor>>(emptyMap()) }
+    var seenPageCursors by remember { mutableStateOf<Map<String, Set<ExtractorPageCursor>>>(emptyMap()) }
     var loadingMore by remember { mutableStateOf(false) }
     var pageError by remember { mutableStateOf<String?>(null) }
     var pageErrorChannelUrl by remember { mutableStateOf<String?>(null) }
@@ -98,11 +99,14 @@ fun YunoSubscriptionsScreen(
         loadingMore = true
         pageError = null
         pageErrorChannelUrl = null
+        seenPageCursors = seenPageCursors + (channel.url to (seenPageCursors[channel.url].orEmpty() + cursor))
         try {
             when (val result = YunoVideoSource.getChannelVideoPage(channel.url, cursor)) {
                 is VideoSourceResult.Success -> if (subscriptions.any { it.url == channel.url }) {
                     feed = mergeSubscriptionFeed(feed, result.value.videos)
-                    val nextCursor = result.value.nextPageCursor?.takeUnless { it == cursor }
+                    val nextCursor = result.value.nextPageCursor?.takeUnless {
+                        it == cursor || it in seenPageCursors[channel.url].orEmpty()
+                    }
                     nextPageCursors = if (nextCursor == null) {
                         nextPageCursors - channel.url
                     } else {
@@ -130,6 +134,7 @@ fun YunoSubscriptionsScreen(
         errors = emptyList()
         feed = emptyList()
         nextPageCursors = emptyMap()
+        seenPageCursors = emptyMap()
         loadingMore = false
         pageError = null
         pageErrorChannelUrl = null
