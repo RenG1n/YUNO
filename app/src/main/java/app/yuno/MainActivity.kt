@@ -81,6 +81,7 @@ import app.yuno.ui.YunoShortsScreen
 import app.yuno.ui.YunoSubscriptionsScreen
 import app.yuno.ui.YunoWatchScreen
 import app.yuno.ui.YunoMiniPlayer
+import app.yuno.ui.shouldShowMiniPlayer
 import app.yuno.ui.YunoStartupSplash
 import app.yuno.ui.YunoVpnScreen
 import app.yuno.ui.YunoVisual
@@ -588,15 +589,17 @@ private fun YunoApp(
                     }
                     }
                     val miniVideo = miniPlayerVideo
-                    if (destination != YunoDestination.SEARCH &&
-                        destination != YunoDestination.SHORTS &&
-                        miniVideo != null &&
-                        mediaController?.currentMediaItem?.mediaId == miniVideo.id
+                    if (shouldShowMiniPlayer(
+                            destination = destination.name,
+                            miniPlayerVideoId = miniVideo?.id,
+                            currentMediaId = mediaController?.currentMediaItem?.mediaId
+                        )
                     ) {
+                        val visibleMiniVideo = miniVideo ?: return@Box
                         YunoMiniPlayer(
-                            video = miniVideo,
+                            video = visibleMiniVideo,
                             player = mediaController,
-                            onExpand = { selectedVideo = miniVideo },
+                            onExpand = { selectedVideo = visibleMiniVideo },
                             onClose = {
                                 runCatching { mediaController?.pause() }
                                 runCatching { mediaController?.clearMediaItems() }
