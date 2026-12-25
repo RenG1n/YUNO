@@ -42,7 +42,7 @@ class YunoShortsPagingTest {
 
         val merged = mergeShortsPage(
             existing,
-            listOf(video("first", isShort = true), video("regular", isShort = false))
+            listOf(video("first", isShort = true), video("regular", duration = 240L, isShort = false))
         )
 
         assertEquals(existing, merged)
