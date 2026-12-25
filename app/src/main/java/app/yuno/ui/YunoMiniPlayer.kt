@@ -65,7 +65,7 @@ fun YunoMiniPlayer(
     ) {
         Box(
             modifier = Modifier
-                .width(maxWidth * 0.60f)
+                .width(maxWidth * 0.53f)
                 .align(Alignment.CenterEnd)
                 .aspectRatio(16f / 9f)
                 .clip(RoundedCornerShape(16.dp))
