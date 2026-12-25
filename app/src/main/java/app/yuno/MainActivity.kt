@@ -81,6 +81,7 @@ import app.yuno.ui.YunoShortsScreen
 import app.yuno.ui.YunoSubscriptionsScreen
 import app.yuno.ui.YunoWatchScreen
 import app.yuno.ui.YunoMiniPlayer
+import app.yuno.ui.YunoStartupSplash
 import app.yuno.ui.YunoVpnScreen
 import app.yuno.ui.YunoVisual
 import app.yuno.ui.yunoGlass
@@ -166,6 +167,7 @@ private fun YunoApp(
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var recentSearches by remember(searchHistoryStore) { mutableStateOf(searchHistoryStore.all()) }
     var autoPlayNext by remember(playbackPreferences) { mutableStateOf(playbackPreferences.autoPlayNext()) }
+    var homeFeedReady by remember { mutableStateOf(false) }
 
     androidx.compose.runtime.LaunchedEffect(Unit) {
         val connectionPreferences = context.getSharedPreferences(
@@ -380,6 +382,7 @@ private fun YunoApp(
         )
     ) {
         CompositionLocalProvider(LocalContentColor provides YunoVisual.Text) {
+        Box(Modifier.fillMaxSize()) {
         if (selectedVideo != null) {
             val activeVideo = selectedVideo!!
             YunoWatchScreen(
@@ -510,6 +513,7 @@ private fun YunoApp(
                         YunoDestination.HOME -> YunoDiscoverScreen(
                             history = history,
                             modifier = Modifier.weight(1f),
+                            onInitialLoadComplete = { homeFeedReady = true },
                             onVideoClick = ::openVideo,
                             isSaved = { video -> saved.any { it.id == video.id } },
                             onToggleSaved = ::toggleSaved,
@@ -599,6 +603,10 @@ private fun YunoApp(
                     }
                 }
             }
+        }
+        if (!homeFeedReady) {
+            YunoStartupSplash()
+        }
         }
         }
     }

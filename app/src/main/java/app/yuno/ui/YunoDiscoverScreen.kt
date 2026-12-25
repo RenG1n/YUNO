@@ -89,7 +89,8 @@ fun YunoDiscoverScreen(
     onToggleSaved: (Video) -> Unit,
     isSubscribed: (Video) -> Boolean,
     onSubscribe: (Video) -> Unit,
-    onChannelClick: (Video) -> Unit = {}
+    onChannelClick: (Video) -> Unit = {},
+    onInitialLoadComplete: () -> Unit = {}
 ) {
     var selected by rememberSaveable { mutableStateOf(0) }
     var refreshVersion by remember { mutableStateOf(0) }
@@ -99,6 +100,7 @@ fun YunoDiscoverScreen(
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var pageError by remember { mutableStateOf<String?>(null) }
+    var initialLoadCompleted by remember { mutableStateOf(false) }
     val feedListState = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -123,6 +125,10 @@ fun YunoDiscoverScreen(
             error = failure.message ?: "Не удалось загрузить ленту. Проверь подключение и повтори попытку."
         } finally {
             loading = false
+        }
+        if (!initialLoadCompleted) {
+            initialLoadCompleted = true
+            onInitialLoadComplete()
         }
     }
 
