@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
@@ -129,7 +130,6 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
                     ) {
                         if (token in seenPageTokens) {
                             nextPageToken = null
-                            paginationError = "Источник повторил курсор. Загрузка остановлена."
                             return@LaunchedEffect
                         }
 
@@ -154,9 +154,6 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
                                     val candidate = result.value.nextPageToken
                                     nextPageToken = candidate?.takeUnless {
                                         it == token || it in seenPageTokens
-                                    }
-                                    if (candidate != null && nextPageToken == null) {
-                                        paginationError = "Похоже, это конец ленты Shorts."
                                     }
                                 }
                                 is VideoSourceResult.Failure -> if (
@@ -200,7 +197,7 @@ fun YunoShortsScreen(modifier: Modifier = Modifier, onVideoSeen: (Video) -> Unit
                         if (loadingMore) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 CircularProgressIndicator(
-                                    modifier = Modifier.height(16.dp),
+                                    modifier = Modifier.size(16.dp),
                                     strokeWidth = 2.dp,
                                     color = Color(0xFFFF557D)
                                 )
