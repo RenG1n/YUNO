@@ -595,7 +595,7 @@ private fun YunoApp(
                             currentMediaId = mediaController?.currentMediaItem?.mediaId
                         )
                     ) {
-                        val visibleMiniVideo = miniVideo ?: return@Box
+                        val visibleMiniVideo = requireNotNull(miniVideo)
                         YunoMiniPlayer(
                             video = visibleMiniVideo,
                             player = mediaController,
