@@ -491,22 +491,19 @@ fun YunoVpnScreen(
             error = true
             return
         }
+        val neighborCandidates = if (autoSelectNeighbor) {
+            YunoNeighboringServerSelector.candidates(
+                configs, originCountry, preferredNeighborCountry, countryOverrides
+            )
+        } else if (manualNeighborMode) {
+            manualNeighborCountry?.let {
+                YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, it, countryOverrides)
+            }.orEmpty()
+        } else {
+            emptyList()
+        }
         if (autoSelectNeighbor || manualNeighborMode) {
-            if (routingMode != VpnRoutingMode.YUNO_ONLY) {
-                message = "Проверка соседних серверов сейчас поддерживается только в режиме «Только YUNO»."
-                error = true
-                return
-            }
-            val candidates = if (autoSelectNeighbor) {
-                YunoNeighboringServerSelector.candidates(
-                    configs, originCountry, preferredNeighborCountry, countryOverrides
-                )
-            } else {
-                manualNeighborCountry?.let {
-                    YunoNeighboringServerSelector.candidatesInCountry(configs, originCountry, it, countryOverrides)
-                }.orEmpty()
-            }
-            if (candidates.isEmpty()) {
+            if (neighborCandidates.isEmpty()) {
                 message = if (autoSelectNeighbor) {
                     "Не найдено профилей соседних стран для ${originCountry.displayName}."
                 } else {
@@ -515,16 +512,15 @@ fun YunoVpnScreen(
                 error = true
                 return
             }
-            scope.launch { connectAutoNeighborValidated(candidates) }
-            return
+            if (routingMode == VpnRoutingMode.YUNO_ONLY) {
+                scope.launch { connectAutoNeighborValidated(neighborCandidates) }
+                return
+            }
+            // In selected-app TUN mode, use the best matching imported neighbor.
+            // The multi-profile HTTPS probe/failover currently belongs to YUNO_ONLY mode.
         }
         val config = when {
-            autoSelectNeighbor ->
-                YunoNeighboringServerSelector.select(configs, originCountry, preferredNeighborCountry, countryOverrides)
-            manualNeighborMode ->
-                manualNeighborCountry?.let {
-                    YunoNeighboringServerSelector.selectInCountry(configs, originCountry, it, countryOverrides)
-                }
+            autoSelectNeighbor || manualNeighborMode -> neighborCandidates.firstOrNull()
             else -> configs.firstOrNull { it.id == selectedConfigId }
         }
         if (config == null) {
@@ -590,10 +586,15 @@ fun YunoVpnScreen(
                     putStringArrayListExtra(YunoVpnService.EXTRA_ALLOWED_PACKAGES, ArrayList(packages))
                 }
                 ContextCompat.startForegroundService(context, serviceIntent)
-                message = if (autoSelectNeighbor) {
-                    "Автовыбор: ${config.name} · ${originCountry.displayName}. Ожидаю подтверждение VPN-сервиса."
-                } else {
-                    "Запрос на подключение отправлен. Ожидаю подтверждение от VPN-сервиса."
+                message = when {
+                    autoSelectNeighbor && routingMode == VpnRoutingMode.YUNO_ONLY ->
+                        "Автовыбор: ${config.name} · ${originCountry.displayName}. Ожидаю подтверждение VPN-сервиса."
+                    autoSelectNeighbor ->
+                        "Выбран соседний сервер: ${config.name}. Автопроверка и перебор профилей пока доступны только в режиме «Только YUNO». Ожидаю подтверждение VPN-сервиса."
+                    manualNeighborMode ->
+                        "Выбран сервер соседней страны: ${config.name}. Ожидаю подтверждение VPN-сервиса."
+                    else ->
+                        "Запрос на подключение отправлен. Ожидаю подтверждение от VPN-сервиса."
                 }
                 error = false
                 pendingConfigJson = null
