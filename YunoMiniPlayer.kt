@@ -49,6 +49,9 @@ fun YunoMiniPlayer(
     modifier: Modifier = Modifier
 ) {
     if (player == null) return
+    var isCurrentVideo by remember(player, video.id) {
+        mutableStateOf(player.currentMediaItem?.mediaId == video.id)
+    }
     var isPlaying by remember(player, video.id) { mutableStateOf(false) }
     var isBuffering by remember(player, video.id) { mutableStateOf(false) }
     DisposableEffect(player, video.id) {
@@ -58,6 +61,7 @@ fun YunoMiniPlayer(
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val isCurrentItem = mediaItem?.mediaId == video.id
+                isCurrentVideo = isCurrentItem
                 isPlaying = isCurrentItem && player.isPlaying
                 isBuffering = isCurrentItem &&
                     player.playbackState == Player.STATE_BUFFERING
@@ -83,6 +87,7 @@ fun YunoMiniPlayer(
         }
         player.addListener(listener)
         val isCurrentItem = isShowingThisVideo()
+        isCurrentVideo = isCurrentItem
         isPlaying = isCurrentItem && player.isPlaying
         isBuffering = isCurrentItem && player.playbackState == Player.STATE_BUFFERING
         onDispose { player.removeListener(listener) }
@@ -122,7 +127,7 @@ fun YunoMiniPlayer(
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clickable(onClick = onExpand)
+                    .clickable(enabled = isCurrentVideo, onClick = onExpand)
             )
             if (isBuffering) {
                 CircularProgressIndicator(
@@ -140,11 +145,14 @@ fun YunoMiniPlayer(
             ) {
                 IconButton(
                     onClick = {
-                        if (player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) {
+                        if (isCurrentVideo &&
+                            player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                        ) {
                             if (isPlaying) player.pause() else player.play()
                         }
                     },
-                    enabled = player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                    enabled = isCurrentVideo &&
+                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
