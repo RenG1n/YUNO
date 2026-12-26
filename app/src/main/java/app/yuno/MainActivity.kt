@@ -38,6 +38,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -117,7 +118,15 @@ private fun YunoApp() {
     val settings = remember(context) { context.getSharedPreferences("yuno_settings", android.content.Context.MODE_PRIVATE) }
     var liquidGlassEnabled by remember(settings) { mutableStateOf(settings.getBoolean("liquid_glass_enabled", true)) }
 
-    val shortsFeed = remember { app.yuno.ui.ShortsFeedState() }
+    val shortsFeed = remember(libraryStore) { app.yuno.ui.ShortsFeedState(libraryStore.shortsFeedSnapshot()) }
+    LaunchedEffect(shortsFeed.videos, shortsFeed.page, shortsFeed.nextPageCursor, shortsFeed.seenPageCursors) {
+        libraryStore.saveShortsFeed(
+            videos = shortsFeed.videos,
+            page = shortsFeed.page,
+            nextPageCursor = shortsFeed.nextPageCursor,
+            seenPageCursors = shortsFeed.seenPageCursors
+        )
+    }
     var miniEnabled by remember { mutableStateOf(settings.getBoolean("mini_enabled", true)) }
     var background by remember { mutableStateOf(settings.getBoolean("background", false)) }
     var autoNext by remember { mutableStateOf(settings.getBoolean("auto_next", false)) }

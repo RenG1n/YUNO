@@ -7,6 +7,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import app.yuno.data.model.Video
+import app.yuno.data.model.ExtractorPageCursor
 
 /**
  * Small, private on-device library. No account or network is required.
@@ -17,6 +18,83 @@ class YunoLibraryStore(context: Context) {
         .getSharedPreferences("yuno_library_v1", Context.MODE_PRIVATE)
 
     fun history(): List<Video> = readVideos(KEY_HISTORY)
+
+    /**
+     * Restores the last Shorts feed after process recreation. Stream URLs are not
+     * cached; each visible clip resolves a fresh playable URL when needed.
+     */
+    fun shortsFeedSnapshot(): ShortsFeedSnapshot = synchronized(SHORTS_FEED_LOCK) {
+        val root = runCatching {
+            JSONObject(preferences.getString(KEY_SHORTS_META, null) ?: "{}")
+        }.getOrElse { JSONObject() }
+        ShortsFeedSnapshot(
+            videos = readVideos(KEY_SHORTS_FEED),
+            page = root.optInt("page", 0).coerceAtLeast(0),
+            nextPageCursor = cursorFromJson(root.optJSONObject("nextPageCursor")),
+            seenPageCursors = cursorSetFromJson(root.optJSONArray("seenPageCursors"))
+        )
+    }
+
+    fun saveShortsFeed(
+        videos: List<Video>,
+        page: Int,
+        nextPageCursor: ExtractorPageCursor?,
+        seenPageCursors: Set<ExtractorPageCursor>
+    ) = synchronized(SHORTS_FEED_LOCK) {
+        writeVideos(KEY_SHORTS_FEED, videos.take(MAX_SHORTS_FEED))
+        val boundedSeen = seenPageCursors.toList().takeLast(MAX_SHORTS_SEEN_CURSORS)
+        val metadata = JSONObject()
+            .put("page", page.coerceAtLeast(0))
+            .put("nextPageCursor", nextPageCursor?.let { cursorToJson(it) } ?: JSONObject.NULL)
+            .put("seenPageCursors", JSONArray().apply {
+                boundedSeen.forEach { put(cursorToJson(it)) }
+            })
+        preferences.edit().putString(KEY_SHORTS_META, metadata.toString()).apply()
+    }
+
+    private fun cursorToJson(cursor: ExtractorPageCursor): JSONObject =
+        JSONObject()
+            .put("url", cursor.url)
+            .put("id", cursor.id ?: JSONObject.NULL)
+            .put("ids", cursor.ids?.let { JSONArray(it) } ?: JSONObject.NULL)
+            .put("cookies", cursor.cookies?.let { values ->
+                JSONObject().apply { values.forEach { (key, value) -> put(key, value) } }
+            } ?: JSONObject.NULL)
+            .put("bodyBase64", cursor.bodyBase64 ?: JSONObject.NULL)
+
+    private fun cursorFromJson(item: JSONObject?): ExtractorPageCursor? {
+        item ?: return null
+        val url = item.optString("url").takeIf { it.isNotBlank() } ?: return null
+        val ids = item.optJSONArray("ids")?.let { array ->
+            buildList { for (index in 0 until array.length()) add(array.optString(index)) }
+        }
+        val cookies = item.optJSONObject("cookies")?.let { values ->
+            buildMap {
+                val keys = values.keys()
+                while (keys.hasNext()) {
+                    val key = keys.next()
+                    put(key, values.optString(key))
+                }
+            }
+        }
+        return ExtractorPageCursor(
+            url = url,
+            id = item.optString("id").takeIf { it.isNotBlank() },
+            ids = ids,
+            cookies = cookies,
+            bodyBase64 = item.optString("bodyBase64").takeIf { it.isNotBlank() }
+        )
+    }
+
+    private fun cursorSetFromJson(array: JSONArray?): Set<ExtractorPageCursor> {
+        array ?: return emptySet()
+        return buildSet {
+            for (index in 0 until array.length()) {
+                cursorFromJson(array.optJSONObject(index))?.let { add(it) }
+            }
+        }
+    }
+
 
     fun saved(): List<Video> = readVideos(KEY_SAVED)
 
@@ -185,6 +263,11 @@ class YunoLibraryStore(context: Context) {
         const val MAX_HISTORY = 100
         const val MAX_SAVED = 250
         const val MAX_PROGRESS_ITEMS = 100
+        const val MAX_SHORTS_FEED = 60
+        const val MAX_SHORTS_SEEN_CURSORS = 24
+        const val KEY_SHORTS_FEED = "shorts_feed_v1"
+        const val KEY_SHORTS_META = "shorts_feed_meta_v1"
+        val SHORTS_FEED_LOCK = Any()
         const val MIN_RESUME_POSITION_MS = 5_000L
         const val COMPLETION_RATIO = 0.95
         val PROGRESS_LOCK = Any()
@@ -196,4 +279,12 @@ data class VideoProgress(
     val positionMs: Long,
     val durationMs: Long?,
     val updatedAtMs: Long
+)
+
+/** A bounded, process-death-safe snapshot of the Shorts feed. */
+data class ShortsFeedSnapshot(
+    val videos: List<Video> = emptyList(),
+    val page: Int = 0,
+    val nextPageCursor: ExtractorPageCursor? = null,
+    val seenPageCursors: Set<ExtractorPageCursor> = emptySet()
 )

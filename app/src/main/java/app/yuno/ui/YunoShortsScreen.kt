@@ -39,6 +39,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
@@ -57,6 +58,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.Video
+import app.yuno.data.ShortsFeedSnapshot
 import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 import kotlinx.coroutines.CancellationException
@@ -65,11 +67,11 @@ import kotlinx.coroutines.ensureActive
 
 private const val SHORTS_QUERY = "youtube shorts #shorts короткие видео"
 
-class ShortsFeedState {
-    var videos by mutableStateOf<List<Video>>(emptyList())
-    var nextPageCursor by mutableStateOf<ExtractorPageCursor?>(null)
-    var seenPageCursors by mutableStateOf<Set<ExtractorPageCursor>>(emptySet())
-    var page = 0
+class ShortsFeedState(snapshot: ShortsFeedSnapshot = ShortsFeedSnapshot()) {
+    var videos by mutableStateOf(snapshot.videos)
+    var nextPageCursor by mutableStateOf(snapshot.nextPageCursor)
+    var seenPageCursors by mutableStateOf(snapshot.seenPageCursors)
+    var page by mutableIntStateOf(snapshot.page)
 }
 
 @Composable
