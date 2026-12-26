@@ -69,8 +69,14 @@ fun YunoMiniPlayer(
     var isCurrentVideo by remember(player, video.id) {
         mutableStateOf(player.currentMediaItem?.mediaId == video.id)
     }
-    var isPlaying by remember(player, video.id) { mutableStateOf(false) }
-    var isBuffering by remember(player, video.id) { mutableStateOf(false) }
+    var isPlaying by remember(player, video.id) {
+        mutableStateOf(isCurrentVideo && player.isPlaying)
+    }
+    var isBuffering by remember(player, video.id) {
+        mutableStateOf(
+            isCurrentVideo && player.playbackState == Player.STATE_BUFFERING
+        )
+    }
     DisposableEffect(player, video.id) {
         fun isShowingThisVideo(): Boolean =
             player.currentMediaItem?.mediaId == video.id
