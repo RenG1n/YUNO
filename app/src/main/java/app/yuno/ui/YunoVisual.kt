@@ -50,11 +50,8 @@ object YunoVisual {
     val glassBrush = Brush.linearGradient(
         listOf(Color(0x442D303B), Color(0x3022232D), Color(0x3D2A2430))
     )
-    val glassEdgeBrush = Brush.linearGradient(
-        listOf(Color(0x20FFFFFF), Color(0x08FFFFFF), Color(0x18FF7896), Color(0x06FFFFFF))
-    )
     val glassLightBrush = Brush.radialGradient(
-        colors = listOf(Color(0x18FFFFFF), Color(0x08FFFFFF), Color.Transparent)
+        colors = listOf(Color(0x12B88CFF), Color(0x08A45BFF), Color.Transparent)
     )
     val accentBrush = Brush.linearGradient(
         listOf(Color(0xFFFF7896), Accent, AccentDeep)
@@ -91,11 +88,11 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                 cornerRadius = 28f,
                 refraction = 0.085f,
                 curve = 0.12f,
-                dispersion = 0.008f,
+                dispersion = 0.004f,
                 saturation = 1.04f,
                 contrast = 1.02f,
-                tint = Color(0x12DCC8FF),
-                edge = 0.08f
+                tint = Color(0x1A21152F),
+                edge = 0f
             )
             .drawBehind {
                 drawRoundRect(
@@ -107,7 +104,7 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                 )
                 drawRoundRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color(0x0CFFFFFF), Color.Transparent, Color(0x0AFF7896))
+                        colors = listOf(Color(0x08B88CFF), Color.Transparent, Color(0x12FF7896))
                     ),
                     size = size
                 )
