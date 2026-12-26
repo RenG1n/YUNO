@@ -334,7 +334,7 @@ private fun YunoApp() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .navigationBarsPadding()
-                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    .padding(horizontal = 12.dp, vertical = 2.dp)
                                     .clip(RoundedCornerShape(34.dp))
                                     .background(Color(0xD91A1821))
                                     .then(
@@ -345,7 +345,7 @@ private fun YunoApp() {
                                             )
                                         } else Modifier
                                     )
-                                    .padding(horizontal = 4.dp, vertical = 5.dp),
+                                    .padding(horizontal = 4.dp, vertical = 3.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(
@@ -380,7 +380,7 @@ private fun YunoApp() {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .height(44.dp)
+                                                    .height(36.dp)
                                                     .clip(RoundedCornerShape(28.dp))
                                                     .background(
                                                         if (selected) Color(0x665D536B)
@@ -393,16 +393,16 @@ private fun YunoApp() {
                                                         Icons.Filled.Add,
                                                         contentDescription = "Создать",
                                                         tint = Color.White,
-                                                        modifier = Modifier.size(30.dp)
+                                                        modifier = Modifier.size(27.dp)
                                                     )
                                                     YunoDestination.HOME -> Icon(
                                                         Icons.Filled.Home,
                                                         contentDescription = "Главная",
                                                         tint = Color.White,
-                                                        modifier = Modifier.size(28.dp)
+                                                        modifier = Modifier.size(26.dp)
                                                     )
                                                     YunoDestination.SHORTS -> YunoShortsGlyph(
-                                                        modifier = Modifier.size(32.dp)
+                                                        modifier = Modifier.size(28.dp)
                                                     )
                                                     YunoDestination.SUBSCRIPTIONS -> Icon(
                                                         Icons.Filled.Subscriptions,
@@ -412,7 +412,7 @@ private fun YunoApp() {
                                                     )
                                                     YunoDestination.PROFILE -> Box(
                                                         modifier = Modifier
-                                                            .size(34.dp)
+                                                            .size(30.dp)
                                                             .clip(RoundedCornerShape(50))
                                                             .background(Color(0xFF83AEB5)),
                                                         contentAlignment = Alignment.Center
@@ -420,7 +420,7 @@ private fun YunoApp() {
                                                         Text(
                                                             "M",
                                                             color = Color.White,
-                                                            fontSize = 21.sp,
+                                                            fontSize = 19.sp,
                                                             fontWeight = FontWeight.Normal
                                                         )
                                                     }
@@ -444,8 +444,8 @@ private fun YunoApp() {
                                                     else -> item.label
                                                 },
                                                 color = if (selected) Color.White else YunoVisual.Text,
-                                                fontSize = 11.sp,
-                                                lineHeight = 13.sp,
+                                                fontSize = 9.5.sp,
+                                                lineHeight = 11.sp,
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
