@@ -305,8 +305,14 @@ fun YunoShortsScreen(
                             }
                         }
                         player.addListener(listener)
-                        playing = player.isPlaying &&
-                            player.currentMediaItem?.mediaId == requestedId
+                        val isCurrentItem = player.currentMediaItem?.mediaId == requestedId
+                        playing = player.isPlaying && isCurrentItem
+                        // The player can reach READY before this listener is attached
+                        // (for example after a fast stream resolve). Synchronize the
+                        // loading overlay with the current state so it cannot stick.
+                        if (isCurrentItem) {
+                            clipLoading = player.playbackState == Player.STATE_BUFFERING
+                        }
                         onDispose { player.removeListener(listener) }
                     }
                 }
