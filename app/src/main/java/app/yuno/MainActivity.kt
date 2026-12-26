@@ -80,9 +80,6 @@ import app.yuno.ui.YunoVisual
 import app.yuno.ui.LocalYunoLiquidGlassEnabled
 import app.yuno.ui.YunoSettingsScreen
 import app.yuno.ui.yunoGlass
-import app.yuno.ui.LocalYunoSky
-import com.skydoves.cloudy.rememberSky
-import com.skydoves.cloudy.sky
 
 private val YunoRed = YunoVisual.AccentDeep
 private val YunoPink = YunoVisual.Accent
@@ -114,7 +111,6 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun YunoApp() {
     val context = LocalContext.current
-    val yunoSky = rememberSky()
     val sharedMediaPlayer = app.yuno.player.rememberYunoMediaController()
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
@@ -131,7 +127,8 @@ private fun YunoApp() {
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
     var channelReturnVideo by remember { mutableStateOf<Video?>(null) }
     val settings = remember(context) { context.getSharedPreferences("yuno_settings", android.content.Context.MODE_PRIVATE) }
-    var liquidGlassEnabled by remember(settings) { mutableStateOf(settings.getBoolean("liquid_glass_enabled", true)) }
+    // Start in the conservative rendering mode; users can re-enable Liquid Glass in Mod settings after startup is stable.
+    var liquidGlassEnabled by remember(settings) { mutableStateOf(false) }
 
     val shortsFeed = remember(libraryStore) { app.yuno.ui.ShortsFeedState(libraryStore.shortsFeedSnapshot()) }
     LaunchedEffect(shortsFeed.videos, shortsFeed.page, shortsFeed.nextPageCursor, shortsFeed.seenPageCursors) {
@@ -239,7 +236,6 @@ private fun YunoApp() {
 
     CompositionLocalProvider(
         LocalYunoLiquidGlassEnabled provides liquidGlassEnabled,
-        LocalYunoSky provides yunoSky
     ) {
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -294,7 +290,7 @@ private fun YunoApp() {
                 onVideoClick = ::openVideo
             )
         } else {
-            Box(modifier = Modifier.fillMaxSize().sky(yunoSky)) {
+            Box(modifier = Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = YunoBackground,
                 bottomBar = {
