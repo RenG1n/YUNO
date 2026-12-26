@@ -94,6 +94,49 @@ class YunoShortsPagingTest {
         assertNull(nextShortsPageCursor(current, null))
     }
 
+    @Test
+    fun shouldClearShortsPlaybackOnDispose_clearsOnlyWhenNoHandoffExists() {
+        assertTrue(
+            shouldClearShortsPlaybackOnDispose(
+                requestedVideoId = "clip-a",
+                miniPlayerVideoId = null,
+                handingOffToWatchScreen = false
+            )
+        )
+        assertFalse(
+            shouldClearShortsPlaybackOnDispose(
+                requestedVideoId = "clip-a",
+                miniPlayerVideoId = "clip-a",
+                handingOffToWatchScreen = false
+            )
+        )
+        assertFalse(
+            shouldClearShortsPlaybackOnDispose(
+                requestedVideoId = "clip-a",
+                miniPlayerVideoId = null,
+                handingOffToWatchScreen = true
+            )
+        )
+    }
+
+    @Test
+    fun shouldClearShortsPlaybackOnDispose_rejectsMissingVideoId() {
+        assertFalse(
+            shouldClearShortsPlaybackOnDispose(
+                requestedVideoId = null,
+                miniPlayerVideoId = null,
+                handingOffToWatchScreen = false
+            )
+        )
+        assertFalse(
+            shouldClearShortsPlaybackOnDispose(
+                requestedVideoId = " ",
+                miniPlayerVideoId = null,
+                handingOffToWatchScreen = false
+            )
+        )
+    }
+
     private fun video(
         id: String,
         title: String = id,
