@@ -35,3 +35,12 @@ internal fun shouldKeepShortsPlaybackInMiniPlayer(
     requestedVideoId: String,
     miniPlayerVideoId: String?
 ): Boolean = requestedVideoId == miniPlayerVideoId
+
+/** Clear the shared player only when Shorts is not handing it to another surface. */
+internal fun shouldClearShortsPlaybackOnDispose(
+    requestedVideoId: String?,
+    miniPlayerVideoId: String?,
+    handingOffToWatchScreen: Boolean
+): Boolean = !requestedVideoId.isNullOrBlank() &&
+    !shouldKeepShortsPlaybackInMiniPlayer(requestedVideoId, miniPlayerVideoId) &&
+    !handingOffToWatchScreen

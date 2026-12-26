@@ -381,7 +381,13 @@ fun YunoShortsScreen(
                             // The standard watch screen takes ownership of the same
                             // service player. Do not clear the active item during the
                             // navigation handoff; the watch screen receives its stream URL.
-                            if (!keepForMiniPlayer && !handoffToWatchScreen) {
+                            if (shouldClearShortsPlaybackOnDispose(
+                                    requestedVideoId = requestedId,
+                                    miniPlayerVideoId = activeVideo
+                                        ?.takeIf(keepPlaybackInMiniPlayer)?.id,
+                                    handingOffToWatchScreen = handoffToWatchScreen
+                                )
+                            ) {
                                 runCatching { player.pause() }
                                 runCatching { player.clearMediaItems() }
                             }
