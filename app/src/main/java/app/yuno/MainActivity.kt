@@ -334,13 +334,24 @@ private fun YunoApp() {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .navigationBarsPadding()
-                                    .padding(horizontal = 8.dp, vertical = 1.dp),
+                                    .padding(horizontal = 12.dp, vertical = 5.dp)
+                                    .clip(RoundedCornerShape(34.dp))
+                                    .background(Color(0xD91A1821))
+                                    .then(
+                                        if (liquidGlassEnabled) {
+                                            Modifier.yunoGlass(
+                                                RoundedCornerShape(34.dp),
+                                                cornerRadius = 34.dp
+                                            )
+                                        } else Modifier
+                                    )
+                                    .padding(horizontal = 4.dp, vertical = 5.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 3.dp, vertical = 1.dp),
+                                        .padding(horizontal = 2.dp, vertical = 0.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
