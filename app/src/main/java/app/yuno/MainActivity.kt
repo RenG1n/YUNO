@@ -317,22 +317,50 @@ private fun YunoApp() {
                                         YunoDestination.SHORTS to Icons.Filled.PlayArrow,
                                         YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
                                         YunoDestination.PROFILE to Icons.Filled.AccountCircle,
-                                        YunoDestination.VPN to Icons.Filled.Shield
+                                        YunoDestination.SETTINGS to Icons.Filled.Settings
                                     )
-                                    items.forEach { (item, icon) ->
-                                        NavigationBarItem(
-                                            selected = destination == item,
-                                            onClick = { destination = item },
-                                            icon = { Icon(icon, contentDescription = item.label) },
-                                            label = { Text(item.label) },
-                                            colors = NavigationBarItemDefaults.colors(
-                                                selectedIconColor = YunoVisual.Accent,
-                                                selectedTextColor = YunoVisual.Text,
-                                                indicatorColor = Color(0x33FF557D),
-                                                unselectedIconColor = YunoVisual.Muted,
-                                                unselectedTextColor = YunoVisual.Muted
-                                            )
-                                        )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceEvenly
+                                    ) {
+                                        items.forEach { (item, icon) ->
+                                            val selected = destination == item
+                                            Column(
+                                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
+                                                    .background(if (selected) Color(0x665D536B) else Color.Transparent)
+                                                    .clickable { destination = item }
+                                                    .padding(horizontal = 2.dp, vertical = 7.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.Center
+                                            ) {
+                                                Box(
+                                                    modifier = Modifier.size(42.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        icon,
+                                                        contentDescription = item.label,
+                                                        tint = if (selected) Color.White else YunoVisual.Text,
+                                                        modifier = Modifier.size(34.dp)
+                                                    )
+                                                }
+                                                Text(
+                                                    text = when (item) {
+                                                        YunoDestination.HOME -> "Главная"
+                                                        YunoDestination.SHORTS -> "Shorts"
+                                                        YunoDestination.SUBSCRIPTIONS -> "Подписки"
+                                                        YunoDestination.PROFILE -> "Вы"
+                                                        YunoDestination.SETTINGS -> "Мод"
+                                                        else -> item.label
+                                                    },
+                                                    color = if (selected) Color.White else YunoVisual.Text,
+                                                    fontSize = 12.sp,
+                                                    maxLines = 1,
+                                                    softWrap = false
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
