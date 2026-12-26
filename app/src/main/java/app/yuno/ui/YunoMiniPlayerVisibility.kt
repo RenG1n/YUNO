@@ -15,3 +15,8 @@ internal fun shouldShowMiniPlayer(
     if (miniPlayerVideoId.isNullOrBlank()) return false
     return currentMediaId == miniPlayerVideoId
 }
+
+
+/** Shows primary navigation except on search. */
+internal fun shouldShowBottomNavigation(destination: String): Boolean =
+    destination != "SEARCH"

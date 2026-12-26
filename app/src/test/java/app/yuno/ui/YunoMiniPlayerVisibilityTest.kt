@@ -9,6 +9,16 @@ import org.junit.Test
 
 class YunoMiniPlayerVisibilityTest {
     @Test
+    fun bottomNavigationRemainsVisibleOnShortsButNotSearch() {
+        assertTrue(shouldShowBottomNavigation("HOME"))
+        assertTrue(shouldShowBottomNavigation("SHORTS"))
+        assertTrue(shouldShowBottomNavigation("SUBSCRIPTIONS"))
+        assertTrue(shouldShowBottomNavigation("PROFILE"))
+        assertTrue(shouldShowBottomNavigation("SETTINGS"))
+        assertFalse(shouldShowBottomNavigation("SEARCH"))
+    }
+
+    @Test
     fun showsMiniPlayerOnFeedWhenCurrentMediaMatches() {
         assertTrue(shouldShowMiniPlayer("HOME", "video-1", "video-1"))
         assertTrue(shouldShowMiniPlayer("SUBSCRIPTIONS", "video-1", "video-1"))

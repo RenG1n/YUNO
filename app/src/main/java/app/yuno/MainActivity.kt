@@ -65,6 +65,7 @@ import app.yuno.ui.YunoDiscoverScreen
 import app.yuno.ui.YunoLibraryScreen
 import app.yuno.ui.YunoMiniPlayer
 import app.yuno.ui.shouldShowMiniPlayer
+import app.yuno.ui.shouldShowBottomNavigation
 import app.yuno.ui.YunoChannelScreen
 import app.yuno.ui.YunoSearchScreen
 import app.yuno.ui.YunoShortsScreen
@@ -279,7 +280,7 @@ private fun YunoApp() {
             Scaffold(
                 containerColor = YunoBackground,
                 bottomBar = {
-                    if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
+                    if (shouldShowBottomNavigation(destination.name)) {
                         Column {
                             val miniVideo = miniPlayerVideo
                             if (miniVideo != null && shouldShowMiniPlayer(
