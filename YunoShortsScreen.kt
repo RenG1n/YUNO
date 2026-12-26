@@ -189,7 +189,10 @@ fun YunoShortsScreen(
                 var clipError by remember(activeVideo?.id) { mutableStateOf<String?>(null) }
                 var playbackRetry by remember(activeVideo?.id) { mutableStateOf(0) }
                 var playing by remember(mediaPlayer, activeVideo?.id) {
-                    mutableStateOf(mediaPlayer?.isPlaying == true)
+                    mutableStateOf(
+                        mediaPlayer?.currentMediaItem?.mediaId == activeVideo?.id &&
+                            mediaPlayer.isPlaying
+                    )
                 }
                 var muted by remember { mutableStateOf(false) }
                 // Read the latest selected clip after a suspend call; an older
@@ -282,6 +285,16 @@ fun YunoShortsScreen(
                         onDispose { }
                     } else {
                         val listener = object : Player.Listener {
+                            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                                val isCurrentItem = mediaItem?.mediaId == requestedId
+                                playing = isCurrentItem && player.isPlaying
+                                if (isCurrentItem) {
+                                    clipLoading = player.playbackState == Player.STATE_BUFFERING
+                                } else {
+                                    clipLoading = false
+                                }
+                            }
+
                             override fun onIsPlayingChanged(isPlaying: Boolean) {
                                 if (player.currentMediaItem?.mediaId == requestedId) {
                                     playing = isPlaying
