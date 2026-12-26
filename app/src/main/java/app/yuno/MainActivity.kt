@@ -9,6 +9,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,20 +22,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -310,25 +305,29 @@ private fun YunoApp() {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 7.dp),
+                                    .padding(horizontal = 10.dp, vertical = 4.dp),
                                 contentAlignment = Alignment.Center
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .yunoGlass(RoundedCornerShape(100.dp))
+                                )
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .yunoGlass(RoundedCornerShape(100.dp))
-                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                        .padding(horizontal = 8.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
                                     val items = listOf(
-                                        YunoDestination.HOME to Icons.Filled.Home,
-                                        YunoDestination.SHORTS to Icons.Filled.Bolt,
-                                        YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
-                                        YunoDestination.PROFILE to Icons.Filled.AccountCircle,
-                                        YunoDestination.SETTINGS to Icons.Filled.Settings
+                                        YunoDestination.HOME,
+                                        YunoDestination.SHORTS,
+                                        YunoDestination.SUBSCRIPTIONS,
+                                        YunoDestination.PROFILE,
+                                        YunoDestination.SETTINGS
                                     )
-                                    items.forEach { (item, icon) ->
+                                    items.forEach { item ->
                                         val selected = destination == item
                                         Column(
                                             modifier = Modifier
@@ -341,20 +340,52 @@ private fun YunoApp() {
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(width = 66.dp, height = 58.dp)
-                                                    .clip(RoundedCornerShape(30.dp))
+                                                    .size(width = 64.dp, height = 44.dp)
+                                                    .clip(RoundedCornerShape(28.dp))
                                                     .background(
                                                         if (selected) Color(0x665D536B)
                                                         else Color.Transparent
                                                     ),
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Icon(
-                                                    icon,
-                                                    contentDescription = item.label,
-                                                    tint = if (selected) Color.White else YunoVisual.Text,
-                                                    modifier = Modifier.size(34.dp)
-                                                )
+                                                when (item) {
+                                                    YunoDestination.HOME -> Icon(
+                                                        Icons.Filled.Home,
+                                                        contentDescription = "Главная",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(32.dp)
+                                                    )
+                                                    YunoDestination.SHORTS -> YunoShortsGlyph(
+                                                        modifier = Modifier.size(32.dp)
+                                                    )
+                                                    YunoDestination.SUBSCRIPTIONS -> Icon(
+                                                        Icons.Filled.Subscriptions,
+                                                        contentDescription = "Подписки",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(32.dp)
+                                                    )
+                                                    YunoDestination.PROFILE -> Box(
+                                                        modifier = Modifier
+                                                            .size(40.dp)
+                                                            .clip(RoundedCornerShape(50))
+                                                            .background(Color(0xFF83AEB5)),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            "M",
+                                                            color = Color.White,
+                                                            fontSize = 25.sp,
+                                                            fontWeight = FontWeight.Normal
+                                                        )
+                                                    }
+                                                    YunoDestination.SETTINGS -> Icon(
+                                                        Icons.Filled.Settings,
+                                                        contentDescription = "Мод",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(32.dp)
+                                                    )
+                                                    else -> Unit
+                                                }
                                             }
                                             Text(
                                                 text = when (item) {
@@ -366,7 +397,7 @@ private fun YunoApp() {
                                                     else -> item.label
                                                 },
                                                 color = if (selected) Color.White else YunoVisual.Text,
-                                                fontSize = 12.sp,
+                                                fontSize = 13.sp,
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
@@ -513,5 +544,36 @@ private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
                 Icon(Icons.Filled.Search, contentDescription = "Поиск")
             }
         }
+    }
+}
+
+
+@androidx.compose.runtime.Composable
+private fun YunoShortsGlyph(modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val ribbon = androidx.compose.ui.graphics.Path().apply {
+            moveTo(w * 0.70f, h * 0.08f)
+            cubicTo(w * 0.57f, h * 0.02f, w * 0.43f, h * 0.10f, w * 0.31f, h * 0.20f)
+            lineTo(w * 0.12f, h * 0.35f)
+            cubicTo(w * 0.03f, h * 0.43f, w * 0.08f, h * 0.56f, w * 0.21f, h * 0.56f)
+            cubicTo(w * 0.28f, h * 0.56f, w * 0.34f, h * 0.52f, w * 0.40f, h * 0.48f)
+            lineTo(w * 0.75f, h * 0.28f)
+            cubicTo(w * 0.88f, h * 0.20f, w * 0.98f, h * 0.32f, w * 0.91f, h * 0.42f)
+            cubicTo(w * 0.88f, h * 0.47f, w * 0.82f, h * 0.50f, w * 0.77f, h * 0.54f)
+            lineTo(w * 0.30f, h * 0.81f)
+            cubicTo(w * 0.17f, h * 0.89f, w * 0.03f, h * 0.80f, w * 0.09f, h * 0.67f)
+            cubicTo(w * 0.12f, h * 0.61f, w * 0.17f, h * 0.59f, w * 0.23f, h * 0.56f)
+        }
+        drawPath(
+            path = ribbon,
+            color = Color.White,
+            style = androidx.compose.ui.graphics.drawscope.Stroke(
+                width = size.minDimension * 0.095f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round,
+                join = androidx.compose.ui.graphics.StrokeJoin.Round
+            )
+        )
     }
 }

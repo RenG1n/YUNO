@@ -83,7 +83,7 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                         tint = Color(0x221A1724),
                         shape = shape
                     )
-                } else Modifier.background(glassBrush)
+                } else Modifier.background(YunoVisual.glassBrush)
             )
             .liquidGlass(
                 lensCenter = lensCenter,
@@ -99,7 +99,7 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
             )
             .drawBehind {
                 drawRoundRect(
-                    brush = glassLightBrush,
+                    brush = YunoVisual.glassLightBrush,
                     size = size,
                     cornerRadius = androidx.compose.ui.geometry.CornerRadius(
                         minOf(size.width, size.height) * 0.12f
@@ -112,9 +112,9 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                     size = size
                 )
             }
-            .border(1.dp, glassEdgeBrush, shape)
+            .border(1.dp, YunoVisual.glassEdgeBrush, shape)
     } else {
-        base.background(Surface).border(1.dp, Hairline, shape)
+        base.background(YunoVisual.Surface).border(1.dp, YunoVisual.Hairline, shape)
     }
 }
 
@@ -123,5 +123,5 @@ fun YunoPageSurface(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(modifier.fillMaxSize().background(pageBrush), content = content)
+    Box(modifier.fillMaxSize().background(YunoVisual.pageBrush), content = content)
 }
