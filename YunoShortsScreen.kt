@@ -283,10 +283,10 @@ fun YunoShortsScreen(
                     }
                 }
 
-                LaunchedEffect(mediaPlayer, muted) {
+                LaunchedEffect(mediaPlayer, muted, shortsBaseVolume) {
                     mediaPlayer?.let { player ->
                         if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
-                            player.volume = if (muted) 0f else 1f
+                            player.volume = if (muted) 0f else shortsBaseVolume
                         }
                     }
                 }
