@@ -100,10 +100,42 @@ fun YunoShortsScreen(
             when (val result = YunoVideoSource.search(SHORTS_QUERY)) {
                 is VideoSourceResult.Success -> {
                     if (refresh == requestedRefresh) {
-                        videos = mergeShortsPage(emptyList(), result.value.videos)
-                        nextPageCursor = result.value.nextPageCursor
-                        if (videos.isEmpty()) {
-                            error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
+                        var collected = mergeShortsPage(emptyList(), result.value.videos)
+                        var cursor = result.value.nextPageCursor
+                        var visited = emptySet<ExtractorPageCursor>()
+                        var scannedPages = 0
+
+                        // Search results can contain ordinary videos even for a
+                        // Shorts query. Scan a few continuation pages before
+                        // declaring the feed empty, but keep startup bounded.
+                        while (collected.isEmpty() && cursor != null && scannedPages < 3) {
+                            currentCoroutineContext().ensureActive()
+                            val token = cursor
+                            if (token in visited) break
+                            visited = visited + token
+                            when (val page = YunoVideoSource.search(SHORTS_QUERY, token)) {
+                                is VideoSourceResult.Success -> {
+                                    collected = mergeShortsPage(collected, page.value.videos)
+                                    cursor = nextShortsPageCursor(
+                                        current = token,
+                                        candidate = page.value.nextPageCursor,
+                                        visited = visited
+                                    )
+                                }
+                                is VideoSourceResult.Failure -> {
+                                    if (collected.isEmpty()) error = page.message
+                                    cursor = null
+                                }
+                            }
+                            scannedPages++
+                        }
+
+                        if (refresh == requestedRefresh) {
+                            videos = collected
+                            nextPageCursor = cursor
+                            if (videos.isEmpty() && error == null) {
+                                error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
+                            }
                         }
                     }
                 }
