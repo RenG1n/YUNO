@@ -176,7 +176,11 @@ fun YunoMiniPlayer(
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        contentDescription = if (isPlaying) "Пауза" else "Продолжить",
+                        contentDescription = when {
+                            isPlaying -> "Пауза"
+                            isCurrentVideo && player.playbackState == Player.STATE_ENDED -> "Повторить"
+                            else -> "Продолжить"
+                        },
                         tint = Color.White
                     )
                 }
