@@ -65,6 +65,9 @@ class YunoLibraryStore(context: Context) {
             } ?: JSONObject.NULL)
             .put("bodyBase64", cursor.bodyBase64 ?: JSONObject.NULL)
 
+    private fun JSONObject.optNullableString(key: String): String? =
+        if (!has(key) || isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+
     private fun cursorFromJson(item: JSONObject?): ExtractorPageCursor? {
         item ?: return null
         val url = item.optString("url").takeIf { it.isNotBlank() } ?: return null
@@ -82,10 +85,10 @@ class YunoLibraryStore(context: Context) {
         }
         return ExtractorPageCursor(
             url = url,
-            id = item.optString("id").takeIf { it.isNotBlank() },
+            id = item.optNullableString("id"),
             ids = ids,
             cookies = cookies,
-            bodyBase64 = item.optString("bodyBase64").takeIf { it.isNotBlank() }
+            bodyBase64 = item.optNullableString("bodyBase64")
         )
     }
 
