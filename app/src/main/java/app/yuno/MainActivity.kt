@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -302,64 +303,66 @@ private fun YunoApp() {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                    .padding(horizontal = 12.dp, vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                NavigationBar(
+                                Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .yunoGlass(RoundedCornerShape(30.dp)),
-                                    containerColor = Color.Transparent,
-                                    tonalElevation = 0.dp
+                                        .yunoGlass(RoundedCornerShape(100.dp))
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
                                     val items = listOf(
                                         YunoDestination.HOME to Icons.Filled.Home,
-                                        YunoDestination.SHORTS to Icons.Filled.PlayArrow,
+                                        YunoDestination.SHORTS to Icons.Filled.Bolt,
                                         YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
                                         YunoDestination.PROFILE to Icons.Filled.AccountCircle,
                                         YunoDestination.SETTINGS to Icons.Filled.Settings
                                     )
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceEvenly
-                                    ) {
-                                        items.forEach { (item, icon) ->
-                                            val selected = destination == item
-                                            Column(
-                                                modifier = Modifier.weight(1f).clip(RoundedCornerShape(28.dp))
-                                                    .background(if (selected) Color(0x665D536B) else Color.Transparent)
-                                                    .clickable { destination = item }
-                                                    .padding(horizontal = 2.dp, vertical = 7.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.Center
+                                    items.forEach { (item, icon) ->
+                                        val selected = destination == item
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(26.dp))
+                                                .clickable { destination = item }
+                                                .padding(horizontal = 1.dp, vertical = 2.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(width = 66.dp, height = 58.dp)
+                                                    .clip(RoundedCornerShape(30.dp))
+                                                    .background(
+                                                        if (selected) Color(0x665D536B)
+                                                        else Color.Transparent
+                                                    ),
+                                                contentAlignment = Alignment.Center
                                             ) {
-                                                Box(
-                                                    modifier = Modifier.size(42.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        icon,
-                                                        contentDescription = item.label,
-                                                        tint = if (selected) Color.White else YunoVisual.Text,
-                                                        modifier = Modifier.size(34.dp)
-                                                    )
-                                                }
-                                                Text(
-                                                    text = when (item) {
-                                                        YunoDestination.HOME -> "Главная"
-                                                        YunoDestination.SHORTS -> "Shorts"
-                                                        YunoDestination.SUBSCRIPTIONS -> "Подписки"
-                                                        YunoDestination.PROFILE -> "Вы"
-                                                        YunoDestination.SETTINGS -> "Мод"
-                                                        else -> item.label
-                                                    },
-                                                    color = if (selected) Color.White else YunoVisual.Text,
-                                                    fontSize = 12.sp,
-                                                    maxLines = 1,
-                                                    softWrap = false
+                                                Icon(
+                                                    icon,
+                                                    contentDescription = item.label,
+                                                    tint = if (selected) Color.White else YunoVisual.Text,
+                                                    modifier = Modifier.size(34.dp)
                                                 )
                                             }
+                                            Text(
+                                                text = when (item) {
+                                                    YunoDestination.HOME -> "Главная"
+                                                    YunoDestination.SHORTS -> "Shorts"
+                                                    YunoDestination.SUBSCRIPTIONS -> "Подписки"
+                                                    YunoDestination.PROFILE -> "Вы"
+                                                    YunoDestination.SETTINGS -> "Мод"
+                                                    else -> item.label
+                                                },
+                                                color = if (selected) Color.White else YunoVisual.Text,
+                                                fontSize = 12.sp,
+                                                maxLines = 1,
+                                                softWrap = false
+                                            )
                                         }
                                     }
                                 }
