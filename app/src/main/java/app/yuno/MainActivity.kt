@@ -172,14 +172,15 @@ private fun YunoApp() {
 
     fun openVideo(video: Video) {
         recordVideo(video)
-        val activeItem = sharedMediaPlayer?.currentMediaItem
-        if (activeItem != null && activeItem.mediaId != video.id) {
-            val position = sharedMediaPlayer.currentPosition.coerceAtLeast(0L)
-            val duration = sharedMediaPlayer.duration.takeIf { it > 0L } ?: 0L
+        val player = sharedMediaPlayer
+        val activeItem = player?.currentMediaItem
+        if (player != null && activeItem != null && activeItem.mediaId != video.id) {
+            val position = player.currentPosition.coerceAtLeast(0L)
+            val duration = player.duration.takeIf { it > 0L } ?: 0L
             if (position > 0L && duration > 0L) {
                 libraryStore.saveWatchProgress(activeItem.mediaId, position, duration)
             }
-            runCatching { sharedMediaPlayer.pause() }
+            runCatching { player.pause() }
         }
         miniPlayerVideo = null
         selectedVideo = video
