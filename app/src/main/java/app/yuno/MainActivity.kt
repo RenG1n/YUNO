@@ -343,7 +343,7 @@ private fun YunoApp() {
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(width = 64.dp, height = 44.dp)
+                                                    .size(width = 66.dp, height = 58.dp)
                                                     .clip(RoundedCornerShape(28.dp))
                                                     .background(
                                                         if (selected) Color(0x665D536B)
