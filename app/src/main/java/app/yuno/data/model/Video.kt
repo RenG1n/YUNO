@@ -2,6 +2,9 @@
 // Copyright (C) 2026 YUNO contributors
 package app.yuno.data.model
 
+/** NewPipe continuation URLs are opaque; keep them unchanged between page requests. */
+typealias ExtractorPageCursor = String
+
 data class Video(
     val id: String,
     val title: String,
@@ -11,7 +14,14 @@ data class Video(
     val viewCount: Long?,
     val streamUrl: String? = null,
     val channelUrl: String? = null,
-    val channelAvatarUrl: String? = null
+    val channelAvatarUrl: String? = null,
+    val uploadTimestampMs: Long? = null,
+    val uploadDateText: String? = null,
+    val likeCount: Long? = null,
+    val uploaderVerified: Boolean = false,
+    val uploaderSubscriberCount: Long? = null,
+    val description: String? = null,
+    val isShortForm: Boolean = false
 ) {
     init {
         require(id.isNotBlank()) { "Video id must not be blank" }
@@ -46,4 +56,6 @@ data class ChannelVideoPage(
     val details: ChannelDetails,
     val videos: List<Video>,
     val nextPageToken: String? = null
-)
+) {
+    val nextPageCursor: ExtractorPageCursor? get() = nextPageToken
+}

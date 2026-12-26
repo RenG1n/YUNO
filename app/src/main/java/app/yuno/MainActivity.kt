@@ -138,8 +138,8 @@ private fun YunoApp() {
                 video = selectedVideo!!,
                 onBack = { selectedVideo = null },
                 resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
-                onPlaybackProgress = { positionMs, durationMs ->
-                    libraryStore.saveWatchProgress(selectedVideo!!.id, positionMs, durationMs)
+                onPlaybackProgress = { videoId, positionMs, durationMs ->
+                    libraryStore.saveWatchProgress(videoId, positionMs, durationMs)
                 }
             )
         } else if (selectedChannel != null) {
