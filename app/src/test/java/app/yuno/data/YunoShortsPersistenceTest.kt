@@ -8,6 +8,23 @@ import org.junit.Test
 
 class YunoShortsPersistenceTest {
     @Test
+    fun nullableCursorString_returnsNullForMissingOrJsonNullValues() {
+        assertEquals(null, nullableCursorString(hasKey = false, isNull = false, value = "token"))
+        assertEquals(null, nullableCursorString(hasKey = true, isNull = true, value = "null"))
+    }
+
+    @Test
+    fun nullableCursorString_rejectsBlankValues() {
+        assertEquals(null, nullableCursorString(hasKey = true, isNull = false, value = ""))
+        assertEquals(null, nullableCursorString(hasKey = true, isNull = false, value = "   "))
+    }
+
+    @Test
+    fun nullableCursorString_preservesActualCursorValue() {
+        assertEquals("cursor-123", nullableCursorString(hasKey = true, isNull = false, value = "cursor-123"))
+    }
+
+    @Test
     fun windowStart_keepsCurrentClipInsideBoundedSnapshot() {
         val videos = (0 until 120).toList()
         val currentPage = 83

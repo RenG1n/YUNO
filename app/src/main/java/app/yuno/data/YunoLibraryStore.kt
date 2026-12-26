@@ -66,7 +66,11 @@ class YunoLibraryStore(context: Context) {
             .put("bodyBase64", cursor.bodyBase64 ?: JSONObject.NULL)
 
     private fun JSONObject.optNullableString(key: String): String? =
-        if (!has(key) || isNull(key)) null else optString(key).takeIf { it.isNotBlank() }
+        nullableCursorString(
+            hasKey = has(key),
+            isNull = isNull(key),
+            value = if (has(key) && !isNull(key)) optString(key) else null
+        )
 
     private fun cursorFromJson(item: JSONObject?): ExtractorPageCursor? {
         item ?: return null
@@ -286,6 +290,13 @@ data class VideoProgress(
     val durationMs: Long?,
     val updatedAtMs: Long
 )
+
+/**
+ * Converts an optional cursor string from JSON without turning JSON null into the
+ * literal string "null". Kept pure so edge cases can be covered by local unit tests.
+ */
+internal fun nullableCursorString(hasKey: Boolean, isNull: Boolean, value: String?): String? =
+    if (!hasKey || isNull) null else value?.takeIf { it.isNotBlank() }
 
 /** A bounded, process-death-safe snapshot of the Shorts feed. */
 data class ShortsFeedSnapshot(
