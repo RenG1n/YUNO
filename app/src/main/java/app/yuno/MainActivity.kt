@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Settings
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -120,6 +122,7 @@ private fun YunoApp() {
     var history by remember(libraryStore) { mutableStateOf(libraryStore.history()) }
     var saved by remember(libraryStore) { mutableStateOf(libraryStore.saved()) }
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
+    var showCreateDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var miniPlayerVideo by remember { mutableStateOf<Video?>(null) }
@@ -143,6 +146,19 @@ private fun YunoApp() {
     fun setAutoNext(enabled: Boolean) {
         autoNext = enabled
         settings.edit().putBoolean("auto_next", enabled).apply()
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            title = { Text("Создать") },
+            text = { Text("Загрузка и публикация видео пока не подключены. Функции записи видео здесь не будет.") },
+            confirmButton = {
+                TextButton(onClick = { showCreateDialog = false }) {
+                    Text("Понятно")
+                }
+            }
+        )
     }
     fun closeWatch() {
         val video = selectedVideo
@@ -323,27 +339,32 @@ private fun YunoApp() {
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceEvenly
                                 ) {
-                                    val items = listOf(
+                                    val items: List<YunoDestination?> = listOf(
                                         YunoDestination.HOME,
                                         YunoDestination.SHORTS,
+                                        null,
                                         YunoDestination.SUBSCRIPTIONS,
                                         YunoDestination.PROFILE,
                                         YunoDestination.SETTINGS
                                     )
                                     items.forEach { item ->
-                                        val selected = destination == item
+                                        val selected = item != null && destination == item
                                         Column(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(26.dp))
-                                                .clickable { destination = item }
+                                                .clickable {
+                                                    if (item == null) showCreateDialog = true
+                                                    else destination = item
+                                                }
                                                 .padding(horizontal = 1.dp, vertical = 2.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(width = 66.dp, height = 58.dp)
+                                                    .fillMaxWidth()
+                                                    .height(58.dp)
                                                     .clip(RoundedCornerShape(28.dp))
                                                     .background(
                                                         if (selected) Color(0x665D536B)
@@ -352,6 +373,12 @@ private fun YunoApp() {
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 when (item) {
+                                                    null -> Icon(
+                                                        Icons.Filled.Add,
+                                                        contentDescription = "Создать",
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(36.dp)
+                                                    )
                                                     YunoDestination.HOME -> Icon(
                                                         Icons.Filled.Home,
                                                         contentDescription = "Главная",
@@ -392,6 +419,7 @@ private fun YunoApp() {
                                             }
                                             Text(
                                                 text = when (item) {
+                                                    null -> "Создать"
                                                     YunoDestination.HOME -> "Главная"
                                                     YunoDestination.SHORTS -> "Shorts"
                                                     YunoDestination.SUBSCRIPTIONS -> "Подписки"
