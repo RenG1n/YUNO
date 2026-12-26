@@ -537,7 +537,14 @@ fun YunoShortsScreen(
                             ) {
                                 Icon(
                                     if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                                    contentDescription = if (playing) "Пауза" else "Продолжить",
+                                    contentDescription = when {
+                                        playing -> "Пауза"
+                                        mediaPlayer?.let { player ->
+                                            player.currentMediaItem?.mediaId == video.id &&
+                                                player.playbackState == Player.STATE_ENDED
+                                        } == true -> "Повторить"
+                                        else -> "Продолжить"
+                                    },
                                     tint = Color.White
                                 )
                             }
