@@ -41,7 +41,7 @@ import app.yuno.data.model.Video
 
 /** Whether the current item can be played, paused, or replayed with available commands. */
 internal fun canToggleYunoPlayback(player: Player): Boolean =
-    canToggleYunoPlayback(player) &&
+    player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE) &&
         (player.playbackState != Player.STATE_ENDED ||
             player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
 
