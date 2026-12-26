@@ -42,10 +42,10 @@ jobs:
           fi
           echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
           echo "SDKMANAGER=$SDKMANAGER" >> "$GITHUB_ENV"
-      - name: Install Android NDK
+      - name: Install Android SDK and NDK
         run: |
           yes | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" --install "ndk;27.2.12479018"
+          "$SDKMANAGER" --install "platforms;android-36" "ndk;27.2.12479018"
       - name: Build Xray Android library
         run: |
           export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
@@ -60,7 +60,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.13'
       - name: Build debug APK
         run: gradle :app:testDebugUnitTest :app:assembleDebug
       - name: Upload APK
