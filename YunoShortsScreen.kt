@@ -485,12 +485,12 @@ fun YunoShortsScreen(
                             Modifier.fillMaxSize().clickable(
                                 enabled = active && mediaPlayer?.let { player ->
                                     player.currentMediaItem?.mediaId == video.id &&
-                                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                        canToggleYunoPlayback(player)
                                 } == true
                             ) {
                                 mediaPlayer?.takeIf { player ->
                                     player.currentMediaItem?.mediaId == video.id &&
-                                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                        canToggleYunoPlayback(player)
                                 }?.let(::toggleYunoPlayback)
                             }
                         )
@@ -536,13 +536,13 @@ fun YunoShortsScreen(
                                 onClick = {
                                     mediaPlayer?.takeIf { player ->
                                         player.currentMediaItem?.mediaId == video.id &&
-                                            player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                            canToggleYunoPlayback(player)
                                     }?.let(::toggleYunoPlayback)
                                 },
                                 modifier = Modifier.background(Color(0x66000000), CircleShape),
                                 enabled = active && mediaPlayer?.let { player ->
                                     player.currentMediaItem?.mediaId == video.id &&
-                                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                        canToggleYunoPlayback(player)
                                 } == true
                             ) {
                                 Icon(

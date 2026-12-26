@@ -39,18 +39,22 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.data.model.Video
 
+/** Whether the current item can be played, paused, or replayed with available commands. */
+internal fun canToggleYunoPlayback(player: Player): Boolean =
+    canToggleYunoPlayback(player) &&
+        (player.playbackState != Player.STATE_ENDED ||
+            player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM))
+
 /** Resume playback from the beginning when the current item has already ended. */
 internal fun toggleYunoPlayback(player: Player) {
-    if (!player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) return
+    if (!canToggleYunoPlayback(player)) return
 
     if (player.isPlaying) {
         player.pause()
         return
     }
 
-    if (player.playbackState == Player.STATE_ENDED &&
-        player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
-    ) {
+    if (player.playbackState == Player.STATE_ENDED) {
         player.seekTo(0L)
     }
     player.play()
@@ -172,13 +176,13 @@ fun YunoMiniPlayer(
                 IconButton(
                     onClick = {
                         if (isCurrentVideo &&
-                            player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                            canToggleYunoPlayback(player)
                         ) {
                             toggleYunoPlayback(player)
                         }
                     },
                     enabled = isCurrentVideo &&
-                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                        canToggleYunoPlayback(player)
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
