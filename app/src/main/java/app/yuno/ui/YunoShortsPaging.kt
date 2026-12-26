@@ -23,6 +23,15 @@ internal fun mergeShortsPage(existing: List<Video>, incoming: List<Video>): List
     return if (additions.isEmpty()) existing else existing + additions
 }
 
+/**
+ * Preserve continuation cursors already consumed while scanning the initial Shorts feed.
+ * This state is persisted with the feed and prevents loops after process recreation.
+ */
+internal fun mergeShortsSeenPageCursors(
+    existing: Set<ExtractorPageCursor>,
+    newlyVisited: Set<ExtractorPageCursor>
+): Set<ExtractorPageCursor> = existing + newlyVisited
+
 /** Stop pagination when an extractor repeats the same continuation cursor. */
 internal fun nextShortsPageCursor(
     current: ExtractorPageCursor?,

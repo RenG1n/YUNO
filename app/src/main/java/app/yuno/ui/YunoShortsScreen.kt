@@ -144,6 +144,12 @@ fun YunoShortsScreen(
 
                         if (refresh == requestedRefresh) {
                             feed.videos = collected
+                            // Persist cursors consumed while skipping ordinary videos during
+                            // the initial Shorts scan, so restored pagination cannot revisit them.
+                            feed.seenPageCursors = mergeShortsSeenPageCursors(
+                                feed.seenPageCursors,
+                                visited
+                            )
                             feed.nextPageCursor = cursor
                             if (feed.videos.isEmpty() && error == null) {
                                 error = "Не удалось найти короткие ролики. Попробуй обновить ленту."

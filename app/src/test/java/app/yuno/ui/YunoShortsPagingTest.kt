@@ -71,6 +71,21 @@ class YunoShortsPagingTest {
     }
 
     @Test
+    fun initialScanCursors_arePreservedForRestoredPagination() {
+        val scanned = setOf(cursor("page-1"), cursor("page-2"))
+        val restoredSeen = mergeShortsSeenPageCursors(emptySet(), scanned)
+
+        assertEquals(scanned, restoredSeen)
+        assertNull(
+            nextShortsPageCursor(
+                current = cursor("page-3"),
+                candidate = cursor("page-1"),
+                visited = restoredSeen
+            )
+        )
+    }
+
+    @Test
     fun nextShortsPageCursor_acceptsNewContinuationAndNull() {
         val current = cursor("page-2")
         val next = cursor("page-3")
