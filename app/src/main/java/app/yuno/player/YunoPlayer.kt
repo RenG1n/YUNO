@@ -73,6 +73,13 @@ import app.yuno.ui.YunoVisual
 import app.yuno.ui.yunoGlass
 import kotlinx.coroutines.delay
 
+/**
+ * Keep a completed item completed when its screen is recreated.
+ * A new item or an explicit retry is the only reason to replace it.
+ */
+internal fun shouldReplaceYunoMediaItem(sameItem: Boolean, restartKey: Int): Boolean =
+    !sameItem || restartKey > 0
+
 @Composable
 fun YunoPlayer(
     streamUrl: String?,
@@ -117,7 +124,7 @@ fun YunoPlayer(
         val sameItem = currentItem?.mediaId == videoId &&
             (currentItem.localConfiguration?.uri ?: currentItem.requestMetadata.mediaUri) == uri
 
-        if (!sameItem || restartKey > 0 || activePlayer.playbackState == Player.STATE_ENDED) {
+        if (shouldReplaceYunoMediaItem(sameItem = sameItem, restartKey = restartKey)) {
             val item = MediaItem.Builder()
                 .setMediaId(videoId)
                 .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())

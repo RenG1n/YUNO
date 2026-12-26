@@ -113,6 +113,7 @@ private fun YunoApp() {
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var miniPlayerVideo by remember { mutableStateOf<Video?>(null) }
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
+    var channelReturnVideo by remember { mutableStateOf<Video?>(null) }
     val settings = remember(context) { context.getSharedPreferences("yuno_settings", android.content.Context.MODE_PRIVATE) }
     var liquidGlassEnabled by remember(settings) { mutableStateOf(settings.getBoolean("liquid_glass_enabled", true)) }
 
@@ -133,10 +134,25 @@ private fun YunoApp() {
         }
         selectedVideo = null
     }
+    fun openChannelFromWatch(video: Video) {
+        val url = video.channelUrl?.takeIf { it.isNotBlank() } ?: return
+        channelReturnVideo = selectedVideo
+        sharedMediaPlayer?.pause()
+        selectedVideo = null
+        selectedChannel = ChannelSubscription(
+            url,
+            video.channelName.ifBlank { "Канал YouTube" },
+            video.channelAvatarUrl
+        )
+    }
     androidx.activity.compose.BackHandler(selectedVideo != null || selectedChannel != null || destination != YunoDestination.HOME) {
         when {
             selectedVideo != null -> closeWatch()
-            selectedChannel != null -> selectedChannel = null
+            selectedChannel != null -> {
+                selectedChannel = null
+                selectedVideo = channelReturnVideo
+                channelReturnVideo = null
+            }
             else -> destination = YunoDestination.HOME
         }
     }
@@ -156,6 +172,15 @@ private fun YunoApp() {
 
     fun openVideo(video: Video) {
         recordVideo(video)
+        val activeItem = sharedMediaPlayer?.currentMediaItem
+        if (activeItem != null && activeItem.mediaId != video.id) {
+            val position = sharedMediaPlayer.currentPosition.coerceAtLeast(0L)
+            val duration = sharedMediaPlayer.duration.takeIf { it > 0L } ?: 0L
+            if (position > 0L && duration > 0L) {
+                libraryStore.saveWatchProgress(activeItem.mediaId, position, duration)
+            }
+            runCatching { sharedMediaPlayer.pause() }
+        }
         miniPlayerVideo = null
         selectedVideo = video
     }
@@ -197,6 +222,7 @@ private fun YunoApp() {
                 },
                 mediaPlayer = sharedMediaPlayer,
                 onVideoResolved = { selectedVideo = it },
+                onChannelClick = ::openChannelFromWatch,
                 onRelatedVideoClick = ::openVideo,
                 isSubscribed = { subscriptionStore.contains(it.channelUrl) },
                 onToggleSubscription = ::toggleSubscription,
@@ -210,7 +236,11 @@ private fun YunoApp() {
             YunoChannelScreen(
                 channel = channel,
                 subscribed = subscriptionStore.contains(channel.url),
-                onBack = { selectedChannel = null },
+                onBack = {
+                    selectedChannel = null
+                    selectedVideo = channelReturnVideo
+                    channelReturnVideo = null
+                },
                 onToggleSubscription = {
                     if (subscriptionStore.contains(channel.url)) subscriptionStore.unsubscribe(channel.url)
                     else subscriptionStore.subscribe(Video(
