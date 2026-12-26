@@ -206,7 +206,8 @@ fun YunoShortsScreen(
                         } == true
                     )
                 }
-                var muted by remember { mutableStateOf(false) }
+                val shortsBaseVolume = remember(mediaPlayer) { mediaPlayer?.volume ?: 1f }
+                var muted by remember(mediaPlayer) { mutableStateOf(shortsBaseVolume <= 0f) }
                 // Read the latest selected clip after a suspend call; an older
                 // stream response must never replace the clip now on screen.
                 val latestActiveVideoId by rememberUpdatedState(activeVideo?.id)
@@ -262,7 +263,7 @@ fun YunoShortsScreen(
                                         .build()
                                     player.repeatMode = Player.REPEAT_MODE_OFF
                                     if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
-                                        player.volume = if (muted) 0f else 1f
+                                        player.volume = if (muted) 0f else shortsBaseVolume
                                     }
                                     player.setMediaItem(item)
                                     player.prepare()
