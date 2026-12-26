@@ -48,29 +48,35 @@ fun YunoMiniPlayer(
     modifier: Modifier = Modifier
 ) {
     if (player == null) return
-    var isPlaying by remember(player) { mutableStateOf(player.isPlaying) }
-    var isBuffering by remember(player) {
-        mutableStateOf(player.playbackState == Player.STATE_BUFFERING)
-    }
-    DisposableEffect(player) {
+    var isPlaying by remember(player, video.id) { mutableStateOf(false) }
+    var isBuffering by remember(player, video.id) { mutableStateOf(false) }
+    DisposableEffect(player, video.id) {
+        fun isShowingThisVideo(): Boolean =
+            player.currentMediaItem?.mediaId == video.id
+
         val listener = object : Player.Listener {
             override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
+                if (isShowingThisVideo()) isPlaying = playing
             }
 
             override fun onPlaybackStateChanged(playbackState: Int) {
-                isBuffering = playbackState == Player.STATE_BUFFERING
+                if (isShowingThisVideo()) {
+                    isBuffering = playbackState == Player.STATE_BUFFERING
+                }
             }
 
             override fun onPlayerError(playbackException: PlaybackException) {
-                // A failed stream must not leave the mini-player's spinner visible.
-                isBuffering = false
-                isPlaying = false
+                if (isShowingThisVideo()) {
+                    // A failed stream must not leave the mini-player's spinner visible.
+                    isBuffering = false
+                    isPlaying = false
+                }
             }
         }
         player.addListener(listener)
-        isPlaying = player.isPlaying
-        isBuffering = player.playbackState == Player.STATE_BUFFERING
+        val isCurrentItem = isShowingThisVideo()
+        isPlaying = isCurrentItem && player.isPlaying
+        isBuffering = isCurrentItem && player.playbackState == Player.STATE_BUFFERING
         onDispose { player.removeListener(listener) }
     }
 
@@ -126,8 +132,11 @@ fun YunoMiniPlayer(
             ) {
                 IconButton(
                     onClick = {
-                        if (isPlaying) player.pause() else player.play()
-                    }
+                        if (player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) {
+                            if (isPlaying) player.pause() else player.play()
+                        }
+                    },
+                    enabled = player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
