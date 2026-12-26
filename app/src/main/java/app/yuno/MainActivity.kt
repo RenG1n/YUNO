@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +35,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -63,6 +65,8 @@ import app.yuno.ui.YunoSubscriptionsScreen
 import app.yuno.ui.YunoWatchScreen
 import app.yuno.ui.YunoVpnScreen
 import app.yuno.ui.YunoVisual
+import app.yuno.ui.LocalYunoLiquidGlassEnabled
+import app.yuno.ui.YunoSettingsScreen
 import app.yuno.ui.yunoGlass
 
 private val YunoRed = YunoVisual.AccentDeep
@@ -76,7 +80,8 @@ private enum class YunoDestination(val label: String) {
     SUBSCRIPTIONS("Подписки"),
     PROFILE("Вы"),
     SEARCH("Поиск"),
-    VPN("VPN")
+    VPN("VPN"),
+    SETTINGS("Настройки")
 }
 
 class MainActivity : ComponentActivity() {
@@ -100,6 +105,8 @@ private fun YunoApp() {
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
+    val settings = remember(context) { context.getSharedPreferences("yuno_settings", android.content.Context.MODE_PRIVATE) }
+    var liquidGlassEnabled by remember(settings) { mutableStateOf(settings.getBoolean("liquid_glass_enabled", true)) }
 
     fun recordVideo(video: Video) {
         libraryStore.addToHistory(video)
@@ -125,6 +132,7 @@ private fun YunoApp() {
         subscriptions = subscriptionStore.all()
     }
 
+    CompositionLocalProvider(LocalYunoLiquidGlassEnabled provides liquidGlassEnabled) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = YunoRed,
@@ -206,7 +214,10 @@ private fun YunoApp() {
             ) { innerPadding ->
                 Column(Modifier.fillMaxSize().padding(innerPadding)) {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
-                        YunoTopBar(onSearchClick = { destination = YunoDestination.SEARCH })
+                        YunoTopBar(
+                            onSearchClick = { destination = YunoDestination.SEARCH },
+                            onSettingsClick = { destination = YunoDestination.SETTINGS }
+                        )
                     }
                     when (destination) {
                         YunoDestination.HOME -> YunoDiscoverScreen(
@@ -253,6 +264,14 @@ private fun YunoApp() {
                             onChannelClick = { selectedChannel = it },
                             modifier = Modifier.weight(1f)
                         )
+                        YunoDestination.SETTINGS -> YunoSettingsScreen(
+                            liquidGlassEnabled = liquidGlassEnabled,
+                            onLiquidGlassChanged = { enabled ->
+                                liquidGlassEnabled = enabled
+                                settings.edit().putBoolean("liquid_glass_enabled", enabled).apply()
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                         YunoDestination.VPN -> YunoVpnScreen(
                             store = proxyConfigStore,
                             routingStore = vpnRoutingStore,
@@ -278,10 +297,11 @@ private fun YunoApp() {
             }
         }
     }
+    }
 }
 
 @androidx.compose.runtime.Composable
-private fun YunoTopBar(onSearchClick: () -> Unit) {
+private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).yunoGlass(RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -298,8 +318,13 @@ private fun YunoTopBar(onSearchClick: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Text("YUNO", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
         }
-        IconButton(onClick = onSearchClick) {
-            Icon(Icons.Filled.Search, contentDescription = "Поиск")
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onSettingsClick) {
+                Icon(Icons.Filled.Settings, contentDescription = "Настройки")
+            }
+            IconButton(onClick = onSearchClick) {
+                Icon(Icons.Filled.Search, contentDescription = "Поиск")
+            }
         }
     }
 }
