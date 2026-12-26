@@ -290,6 +290,20 @@ fun YunoShortsScreen(
                     }
                 }
 
+                // Shorts mute is temporary: preserve the service player's volume
+                // from before entering this screen and restore it only when leaving.
+                DisposableEffect(mediaPlayer) {
+                    val player = mediaPlayer
+                    val originalVolume = player?.volume
+                    onDispose {
+                        if (player != null && originalVolume != null &&
+                            player.isCommandAvailable(Player.COMMAND_SET_VOLUME)
+                        ) {
+                            runCatching { player.volume = originalVolume }
+                        }
+                    }
+                }
+
                 DisposableEffect(mediaPlayer, activeVideo?.id) {
                     val player = mediaPlayer
                     val requestedId = activeVideo?.id
@@ -365,10 +379,6 @@ fun YunoShortsScreen(
                             if (!keepForMiniPlayer) {
                                 runCatching { player.pause() }
                                 runCatching { player.clearMediaItems() }
-                            }
-                            if (player.isCommandAvailable(Player.COMMAND_SET_VOLUME)) {
-                                // Shorts mute is local to this screen.
-                                runCatching { player.volume = 1f }
                             }
                         }
                     }
