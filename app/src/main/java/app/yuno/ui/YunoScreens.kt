@@ -876,22 +876,16 @@ fun YunoWatchScreen(
                 YunoPlayer(
                     streamUrl = resolvedVideo?.streamUrl,
                     title = resolvedVideo?.title ?: video.title,
-                    videoId = video.id,
-                    player = mediaPlayer,
-                    channelName = resolvedVideo?.channelName ?: video.channelName,
                     modifier = when {
                         inPictureInPictureMode -> Modifier.fillMaxSize()
                         playerFullscreen -> Modifier.weight(1f)
                         else -> Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                     },
                     initialPositionMs = resumePositionMs,
-                    restartKey = retryCount,
-                    onProgress = onPlaybackProgress,
-                    onPlaybackError = { error = it },
-                    onPlaybackEnded = {
-                        if (autoPlayNext) relatedVideos.firstOrNull()?.let(onRelatedVideoClick)
+                    onProgress = { positionMs, durationMs ->
+                        onPlaybackProgress(video.id, positionMs, durationMs)
                     },
-                    isInPictureInPictureMode = inPictureInPictureMode,
+                    onPlaybackError = { error = it },
                     onFullscreenChanged = {
                         playerFullscreen = it
                         if (it) commentsVisible = false

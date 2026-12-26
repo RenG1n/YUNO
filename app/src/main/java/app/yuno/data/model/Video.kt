@@ -29,7 +29,47 @@ data class Video(
     }
 }
 
-data class VideoSearchPage(val videos: List<Video>, val nextPageToken: String? = null)
+data class VideoSearchPage(val videos: List<Video>, val nextPageToken: String? = null) {
+    val nextPageCursor: ExtractorPageCursor? get() = nextPageToken
+}
+
+/** Playlist metadata shown by the search screen when a playlist URL is entered. */
+data class PlaylistDetails(
+    val title: String,
+    val thumbnailUrl: String? = null,
+    val uploaderName: String? = null,
+    val videoCount: Int? = null,
+    val description: String? = null
+)
+
+data class PlaylistPage(
+    val details: PlaylistDetails,
+    val videos: List<Video>,
+    val nextPageToken: String? = null
+) {
+    val nextPageCursor: ExtractorPageCursor? get() = nextPageToken
+}
+
+/** Comment model reserved for providers that expose a supported comments endpoint. */
+data class VideoComment(
+    val id: String,
+    val authorName: String,
+    val text: String,
+    val authorAvatarUrl: String? = null,
+    val verifiedAuthor: Boolean = false,
+    val publishedText: String? = null,
+    val pinned: Boolean = false,
+    val heartedByCreator: Boolean = false,
+    val likeCountText: String? = null,
+    val replyCount: Int? = null
+)
+
+data class VideoCommentsPage(
+    val comments: List<VideoComment>,
+    val nextPageToken: String? = null,
+    val totalCount: Int? = null,
+    val commentsDisabled: Boolean = false
+)
 
 data class ChannelSubscription(val url: String, val name: String, val avatarUrl: String? = null) {
     init {

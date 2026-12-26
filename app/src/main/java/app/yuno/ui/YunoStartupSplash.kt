@@ -3,7 +3,6 @@
 
 package app.yuno.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,12 +17,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.yuno.R
 
 @Composable
 fun YunoStartupSplash() {
@@ -32,11 +28,12 @@ fun YunoStartupSplash() {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Image(
-            painter = painterResource(id = R.drawable.yuno_brand_mark),
-            contentDescription = "YUNO",
-            modifier = Modifier.size(112.dp),
-            contentScale = ContentScale.Fit
+        Text(
+            text = "Y",
+            color = Color(0xFFB34CFF),
+            fontSize = 92.sp,
+            fontWeight = FontWeight.Black,
+            letterSpacing = (-4).sp
         )
         Spacer(Modifier.height(34.dp))
         LinearProgressIndicator(

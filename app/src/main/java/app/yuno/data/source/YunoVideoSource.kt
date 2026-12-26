@@ -138,6 +138,22 @@ object YunoVideoSource : VideoSource {
             )
         }
 
+    /** Playlist loading is intentionally unavailable until its extractor contract is verified. */
+    suspend fun getPlaylist(
+        playlistUrl: String,
+        pageToken: String? = null
+    ): VideoSourceResult<PlaylistPage> = VideoSourceResult.Failure(
+        "Загрузка плейлистов пока не поддерживается. Обычный поиск и открытие отдельных видео доступны."
+    )
+
+    /** NewPipe Extractor 0.26.5 does not expose a stable comments API for this client. */
+    suspend fun getComments(
+        videoId: String,
+        pageToken: String? = null
+    ): VideoSourceResult<VideoCommentsPage> = VideoSourceResult.Failure(
+        "Комментарии пока недоступны в текущей версии источника видео."
+    )
+
     private fun toVideo(stream: StreamInfoItem) = Video(
         id = stream.url, title = stream.name.ifBlank { "Видео без названия" },
         channelName = stream.uploaderName.orEmpty(),
