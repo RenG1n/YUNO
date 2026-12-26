@@ -179,6 +179,16 @@ fun YunoShortsScreen(
             }
             else -> {
                 val pagerState = rememberPagerState(pageCount = { videos.size })
+
+                // A refresh can return a shorter feed than the previous one.
+                // Always restart at the first clip instead of retaining a stale
+                // page index from the old result set.
+                LaunchedEffect(refresh, pagerState) {
+                    if (pagerState.currentPage != 0) {
+                        pagerState.scrollToPage(0)
+                    }
+                }
+
                 val activeVideo = videos.getOrNull(pagerState.currentPage)
 
                 LaunchedEffect(activeVideo?.id) {
