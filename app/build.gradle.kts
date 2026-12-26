@@ -11,6 +11,7 @@ android {
     compileSdk = 36
 
     defaultConfig {
+        ndk { abiFilters += listOf("arm64-v8a") }
         applicationId = "app.yuno"
         minSdk = 23
         targetSdk = 35
