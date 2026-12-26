@@ -61,12 +61,29 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.13'
+      - name: Restore stable debug signing key
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: yuno-debug-signing-key-v1
+      - name: Verify Xray AAR architecture
+        run: |
+          AAR_ABIS="$(unzip -Z1 app/libs/xray.aar | sed -n 's|^jni/\\([^/]*\\)/.*|\\1|p' | sort -u)"
+          echo "Xray AAR ABIs: $AAR_ABIS"
+          test "$AAR_ABIS" = "arm64-v8a"
       - name: Build debug APK
         run: gradle :app:testDebugUnitTest :app:assembleDebug
+      - name: Verify APK architecture
+        run: |
+          APK="$(find app/build/outputs/apk/debug -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$APK"
+          APK_ABIS="$(unzip -Z1 "$APK" | sed -n 's|^lib/\\([^/]*\\)/.*|\\1|p' | sort -u)"
+          echo "APK ABIs: $APK_ABIS"
+          test "$APK_ABIS" = "arm64-v8a"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: YUNO-debug
+          name: YUNO-debug-arm64
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
