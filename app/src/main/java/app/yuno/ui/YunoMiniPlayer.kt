@@ -125,11 +125,6 @@ fun YunoMiniPlayer(
                 .align(Alignment.CenterEnd)
                 .aspectRatio(16f / 9f)
         ) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .yunoGlass(RoundedCornerShape(16.dp))
-            )
             AndroidView(
                 modifier = Modifier
                     .matchParentSize()

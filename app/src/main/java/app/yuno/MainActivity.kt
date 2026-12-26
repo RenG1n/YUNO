@@ -28,6 +28,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subscriptions
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -327,8 +328,7 @@ private fun YunoApp() {
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .matchParentSize()
-                                        .yunoGlass(RoundedCornerShape(100.dp))
+                                        
                                 )
                                 Row(
                                     modifier = Modifier
@@ -442,7 +442,7 @@ private fun YunoApp() {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
                         YunoTopBar(
                             onSearchClick = { destination = YunoDestination.SEARCH },
-                            onSettingsClick = { destination = YunoDestination.SETTINGS }
+                            onVpnClick = { destination = YunoDestination.VPN }
                         )
                     }
                     when (destination) {
@@ -548,7 +548,7 @@ private fun YunoApp() {
 }
 
 @androidx.compose.runtime.Composable
-private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
+private fun YunoTopBar(onSearchClick: () -> Unit, onVpnClick: () -> Unit) {
     Box(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
@@ -571,8 +571,8 @@ private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
             Text("YUNO", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
         }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onSettingsClick) {
-                    Icon(Icons.Filled.Settings, contentDescription = "Настройки")
+                IconButton(onClick = onVpnClick) {
+                    Icon(Icons.Filled.VpnKey, contentDescription = "VPN")
                 }
                 IconButton(onClick = onSearchClick) {
                     Icon(Icons.Filled.Search, contentDescription = "Поиск")
