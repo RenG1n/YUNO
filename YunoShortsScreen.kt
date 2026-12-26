@@ -462,6 +462,10 @@ fun YunoShortsScreen(
                                 update = {
                                     it.player = activePlayer
                                     it.keepScreenOn = false
+                                },
+                                onRelease = { view ->
+                                    // Release the page's surface without pausing the shared player.
+                                    view.player = null
                                 }
                             )
                         }

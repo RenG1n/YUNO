@@ -152,6 +152,10 @@ fun YunoMiniPlayer(
                 update = { view ->
                     view.player = player
                     view.keepScreenOn = false
+                },
+                onRelease = { view ->
+                    // Detach only this UI surface; the service-owned player keeps running.
+                    view.player = null
                 }
             )
             Box(
