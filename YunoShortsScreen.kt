@@ -190,6 +190,9 @@ fun YunoShortsScreen(
                 }
 
                 val activeVideo = videos.getOrNull(pagerState.currentPage)
+                var handoffToWatchScreen by remember(activeVideo?.id) {
+                    mutableStateOf(false)
+                }
 
                 LaunchedEffect(activeVideo?.id) {
                     activeVideo?.let(onVideoSeen)
@@ -375,9 +378,10 @@ fun YunoShortsScreen(
                                     activeVideo?.takeIf(keepPlaybackInMiniPlayer)?.id
                                 )
                             }
-                            // Preserve the active clip when the parent is navigating
-                            // to the home screen and will host it in YUNO's mini-player.
-                            if (!keepForMiniPlayer) {
+                            // The standard watch screen takes ownership of the same
+                            // service player. Do not clear the active item during the
+                            // navigation handoff; the watch screen receives its stream URL.
+                            if (!keepForMiniPlayer && !handoffToWatchScreen) {
                                 runCatching { player.pause() }
                                 runCatching { player.clearMediaItems() }
                             }
@@ -608,6 +612,7 @@ fun YunoShortsScreen(
                                         ?.localConfiguration
                                         ?.uri
                                         ?.toString()
+                                    handoffToWatchScreen = true
                                     onVideoClick(
                                         if (!activeStreamUrl.isNullOrBlank()) {
                                             video.copy(streamUrl = activeStreamUrl)
