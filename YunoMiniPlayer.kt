@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -55,6 +56,13 @@ fun YunoMiniPlayer(
             player.currentMediaItem?.mediaId == video.id
 
         val listener = object : Player.Listener {
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                val isCurrentItem = mediaItem?.mediaId == video.id
+                isPlaying = isCurrentItem && player.isPlaying
+                isBuffering = isCurrentItem &&
+                    player.playbackState == Player.STATE_BUFFERING
+            }
+
             override fun onIsPlayingChanged(playing: Boolean) {
                 if (isShowingThisVideo()) isPlaying = playing
             }
