@@ -482,10 +482,16 @@ fun YunoShortsScreen(
                         }
 
                         Box(
-                            Modifier.fillMaxSize().clickable(enabled = active && mediaPlayer != null) {
-                                mediaPlayer?.let { activePlayer ->
-                                    toggleYunoPlayback(activePlayer)
-                                }
+                            Modifier.fillMaxSize().clickable(
+                                enabled = active && mediaPlayer?.let { player ->
+                                    player.currentMediaItem?.mediaId == video.id &&
+                                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                } == true
+                            ) {
+                                mediaPlayer?.takeIf { player ->
+                                    player.currentMediaItem?.mediaId == video.id &&
+                                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                }?.let(::toggleYunoPlayback)
                             }
                         )
 
@@ -528,12 +534,16 @@ fun YunoShortsScreen(
                         ) {
                             IconButton(
                                 onClick = {
-                                    mediaPlayer?.let { player ->
-                                        toggleYunoPlayback(player)
-                                    }
+                                    mediaPlayer?.takeIf { player ->
+                                        player.currentMediaItem?.mediaId == video.id &&
+                                            player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                    }?.let(::toggleYunoPlayback)
                                 },
                                 modifier = Modifier.background(Color(0x66000000), CircleShape),
-                                enabled = active && mediaPlayer != null
+                                enabled = active && mediaPlayer?.let { player ->
+                                    player.currentMediaItem?.mediaId == video.id &&
+                                        player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
+                                } == true
                             ) {
                                 Icon(
                                     if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
