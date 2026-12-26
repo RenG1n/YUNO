@@ -53,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.delay
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
@@ -79,6 +80,7 @@ import app.yuno.ui.YunoSubscriptionsScreen
 import app.yuno.ui.YunoWatchScreen
 import app.yuno.ui.YunoVpnScreen
 import app.yuno.ui.YunoVisual
+import app.yuno.ui.YunoStartupSplash
 import app.yuno.ui.LocalYunoLiquidGlassEnabled
 import app.yuno.ui.YunoSettingsScreen
 import app.yuno.ui.yunoGlass
@@ -129,8 +131,15 @@ private fun YunoApp() {
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
     var channelReturnVideo by remember { mutableStateOf<Video?>(null) }
     val settings = remember(context) { context.getSharedPreferences("yuno_settings", android.content.Context.MODE_PRIVATE) }
-    // Start in the conservative rendering mode; users can re-enable Liquid Glass in Mod settings after startup is stable.
-    var liquidGlassEnabled by remember(settings) { mutableStateOf(false) }
+    var liquidGlassEnabled by remember(settings) {
+        mutableStateOf(settings.getBoolean("liquid_glass_enabled", false))
+    }
+    var homeFeedReady by remember { mutableStateOf(false) }
+    var splashMinimumElapsed by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        delay(650)
+        splashMinimumElapsed = true
+    }
 
     val shortsFeed = remember(libraryStore) { app.yuno.ui.ShortsFeedState(libraryStore.shortsFeedSnapshot()) }
     LaunchedEffect(shortsFeed.videos, shortsFeed.page, shortsFeed.nextPageCursor, shortsFeed.seenPageCursors) {
@@ -449,6 +458,7 @@ private fun YunoApp() {
                             history = history,
                             modifier = Modifier.weight(1f),
                             onVideoClick = ::openVideo,
+                            onInitialLoadComplete = { homeFeedReady = true },
                             isSaved = { video -> saved.any { it.id == video.id } },
                             onToggleSaved = ::toggleSaved,
                             isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
@@ -539,6 +549,9 @@ private fun YunoApp() {
                         )
                     }
                 }
+            }
+            if (!homeFeedReady || !splashMinimumElapsed) {
+                YunoStartupSplash()
             }
             }
         }
