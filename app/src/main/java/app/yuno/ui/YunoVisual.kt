@@ -10,19 +10,29 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.skydoves.cloudy.Sky
+import com.skydoves.cloudy.cloudy
+import com.skydoves.cloudy.liquidGlass
 
-/** App-wide switch for the optional glass visual mode. */
 val LocalYunoLiquidGlassEnabled = staticCompositionLocalOf { false }
+val LocalYunoSky = staticCompositionLocalOf<Sky?> { null }
 
-/** Original YUNO palette and Glisse-inspired layered glass treatments. */
 object YunoVisual {
     val Background = Color(0xFF0D0D11)
     val Surface = Color(0xFF17171D)
@@ -37,11 +47,8 @@ object YunoVisual {
     val pageBrush = Brush.verticalGradient(
         listOf(Color(0xFF111116), Background, Color(0xFF0A0A0D))
     )
-
-    // Keep the material genuinely translucent: the previous 0xC5/0x9B/0xB5
-    // layers were so opaque that the navigation looked like a black card.
     val glassBrush = Brush.linearGradient(
-        listOf(Color(0x552D303B), Color(0x3822232D), Color(0x4A2A2430))
+        listOf(Color(0x442D303B), Color(0x3022232D), Color(0x3D2A2430))
     )
     val glassEdgeBrush = Brush.linearGradient(
         listOf(Color(0xC8FFFFFF), Color(0x35FFFFFF), Color(0x70FF7896), Color(0x28FFFFFF))
@@ -57,19 +64,46 @@ object YunoVisual {
 @Composable
 fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
     val enabled = LocalYunoLiquidGlassEnabled.current
+    val sky = LocalYunoSky.current
+    var measuredSize by remember { mutableStateOf(IntSize.Zero) }
+    val lensSize = Size(
+        measuredSize.width.toFloat().coerceAtLeast(1f),
+        measuredSize.height.toFloat().coerceAtLeast(1f)
+    )
+    val lensCenter = Offset(lensSize.width / 2f, lensSize.height / 2f)
+
+    val base = clip(shape).onSizeChanged { measuredSize = it }
     return if (enabled) {
-        clip(shape)
-            .background(YunoVisual.glassBrush)
+        base
+            .then(
+                if (sky != null) {
+                    Modifier.cloudy(
+                        sky = sky,
+                        radius = 14,
+                        tint = Color(0x221A1724),
+                        shape = shape
+                    )
+                } else Modifier.background(glassBrush)
+            )
+            .liquidGlass(
+                lensCenter = lensCenter,
+                lensSize = lensSize,
+                cornerRadius = 28f,
+                refraction = 0.14f,
+                curve = 0.18f,
+                dispersion = 0.025f,
+                saturation = 1.04f,
+                contrast = 1.02f,
+                tint = Color(0x12DCC8FF),
+                edge = 0.28f
+            )
             .drawBehind {
-                // Specular highlights are intentionally subtle so the content
-                // behind the material remains visible in dark mode.
-                val radius = androidx.compose.ui.geometry.CornerRadius(
-                    minOf(size.width, size.height) * 0.12f
-                )
                 drawRoundRect(
-                    brush = YunoVisual.glassLightBrush,
+                    brush = glassLightBrush,
                     size = size,
-                    cornerRadius = radius
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                        minOf(size.width, size.height) * 0.12f
+                    )
                 )
                 drawRoundRect(
                     brush = Brush.linearGradient(
@@ -78,11 +112,9 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                     size = size
                 )
             }
-            .border(1.dp, YunoVisual.glassEdgeBrush, shape)
+            .border(1.dp, glassEdgeBrush, shape)
     } else {
-        clip(shape)
-            .background(YunoVisual.Surface)
-            .border(1.dp, YunoVisual.Hairline, shape)
+        base.background(Surface).border(1.dp, Hairline, shape)
     }
 }
 
@@ -91,5 +123,5 @@ fun YunoPageSurface(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    Box(modifier.fillMaxSize().background(YunoVisual.pageBrush), content = content)
+    Box(modifier.fillMaxSize().background(pageBrush), content = content)
 }

@@ -131,7 +131,7 @@ fun YunoMiniPlayer(
                 modifier = Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)),
                 factory = { context ->
                     (LayoutInflater.from(context).inflate(R.layout.yuno_mini_player, null, false) as PlayerView).apply {
-                        player = player
+                        this.player = player
                         keepScreenOn = false
                         setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)

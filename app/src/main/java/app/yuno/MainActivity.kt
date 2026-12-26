@@ -75,6 +75,9 @@ import app.yuno.ui.YunoVisual
 import app.yuno.ui.LocalYunoLiquidGlassEnabled
 import app.yuno.ui.YunoSettingsScreen
 import app.yuno.ui.yunoGlass
+import app.yuno.ui.LocalYunoSky
+import com.skydoves.cloudy.rememberSky
+import com.skydoves.cloudy.sky
 
 private val YunoRed = YunoVisual.AccentDeep
 private val YunoPink = YunoVisual.Accent
@@ -101,6 +104,7 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun YunoApp() {
     val context = LocalContext.current
+    val yunoSky = rememberSky()
     val sharedMediaPlayer = app.yuno.player.rememberYunoMediaController()
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
@@ -209,7 +213,10 @@ private fun YunoApp() {
         subscriptions = subscriptionStore.all()
     }
 
-    CompositionLocalProvider(LocalYunoLiquidGlassEnabled provides liquidGlassEnabled) {
+    CompositionLocalProvider(
+        LocalYunoLiquidGlassEnabled provides liquidGlassEnabled,
+        LocalYunoSky provides yunoSky
+    ) {
     MaterialTheme(
         colorScheme = darkColorScheme(
             onSurface = YunoVisual.Text,
@@ -263,6 +270,7 @@ private fun YunoApp() {
                 onVideoClick = ::openVideo
             )
         } else {
+            Box(modifier = Modifier.fillMaxSize().sky(yunoSky)) {
             Scaffold(
                 containerColor = YunoBackground,
                 bottomBar = {
@@ -434,6 +442,7 @@ private fun YunoApp() {
                         )
                     }
                 }
+            }
             }
         }
     }
