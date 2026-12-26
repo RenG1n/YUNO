@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.dp
 /** App-wide switch for the optional glass visual mode. */
 val LocalYunoLiquidGlassEnabled = staticCompositionLocalOf { false }
 
-/** Original YUNO palette and layered Liquid Glass treatments. */
+/** Original YUNO palette and Glisse-inspired layered glass treatments. */
 object YunoVisual {
     val Background = Color(0xFF0D0D11)
     val Surface = Color(0xFF17171D)
@@ -37,14 +37,17 @@ object YunoVisual {
     val pageBrush = Brush.verticalGradient(
         listOf(Color(0xFF111116), Background, Color(0xFF0A0A0D))
     )
+
+    // Keep the material genuinely translucent: the previous 0xC5/0x9B/0xB5
+    // layers were so opaque that the navigation looked like a black card.
     val glassBrush = Brush.linearGradient(
-        listOf(Color(0xC52D303B), Color(0x9B22232D), Color(0xB52A2430))
+        listOf(Color(0x552D303B), Color(0x3822232D), Color(0x4A2A2430))
     )
     val glassEdgeBrush = Brush.linearGradient(
-        listOf(Color(0xA6FFFFFF), Color(0x22FFFFFF), Color(0x55FF7896), Color(0x18FFFFFF))
+        listOf(Color(0xC8FFFFFF), Color(0x35FFFFFF), Color(0x70FF7896), Color(0x28FFFFFF))
     )
     val glassLightBrush = Brush.radialGradient(
-        colors = listOf(Color(0x38FFFFFF), Color(0x0CFFFFFF), Color.Transparent)
+        colors = listOf(Color(0x35FFFFFF), Color(0x12FFFFFF), Color.Transparent)
     )
     val accentBrush = Brush.linearGradient(
         listOf(Color(0xFFFF7896), Accent, AccentDeep)
@@ -58,15 +61,19 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
         clip(shape)
             .background(YunoVisual.glassBrush)
             .drawBehind {
-                // Layered specular highlights imitate curved glass reflections.
+                // Specular highlights are intentionally subtle so the content
+                // behind the material remains visible in dark mode.
+                val radius = androidx.compose.ui.geometry.CornerRadius(
+                    minOf(size.width, size.height) * 0.12f
+                )
                 drawRoundRect(
                     brush = YunoVisual.glassLightBrush,
                     size = size,
-                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(22.dp.toPx())
+                    cornerRadius = radius
                 )
                 drawRoundRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color(0x20FFFFFF), Color.Transparent, Color(0x12FF7896))
+                        colors = listOf(Color(0x28FFFFFF), Color.Transparent, Color(0x18FF7896))
                     ),
                     size = size
                 )

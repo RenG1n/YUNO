@@ -3,7 +3,6 @@
 
 package app.yuno.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -35,8 +34,9 @@ import androidx.compose.ui.unit.dp
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
-import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import android.view.LayoutInflater
+import app.yuno.R
 import app.yuno.data.model.Video
 
 /** Whether the current item can be played, paused, or replayed with available commands. */
@@ -77,21 +77,17 @@ fun YunoMiniPlayer(
         mutableStateOf(isCurrentVideo && player.isPlaying)
     }
     var isBuffering by remember(player, video.id) {
-        mutableStateOf(
-            isCurrentVideo && player.playbackState == Player.STATE_BUFFERING
-        )
+        mutableStateOf(isCurrentVideo && player.playbackState == Player.STATE_BUFFERING)
     }
     DisposableEffect(player, video.id) {
-        fun isShowingThisVideo(): Boolean =
-            player.currentMediaItem?.mediaId == video.id
+        fun isShowingThisVideo(): Boolean = player.currentMediaItem?.mediaId == video.id
 
         val listener = object : Player.Listener {
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val isCurrentItem = mediaItem?.mediaId == video.id
                 isCurrentVideo = isCurrentItem
                 isPlaying = isCurrentItem && player.isPlaying
-                isBuffering = isCurrentItem &&
-                    player.playbackState == Player.STATE_BUFFERING
+                isBuffering = isCurrentItem && player.playbackState == Player.STATE_BUFFERING
             }
 
             override fun onIsPlayingChanged(playing: Boolean) {
@@ -101,15 +97,12 @@ fun YunoMiniPlayer(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (isShowingThisVideo()) {
                     isBuffering = playbackState == Player.STATE_BUFFERING
-                    if (playbackState == Player.STATE_ENDED) {
-                        isPlaying = false
-                    }
+                    if (playbackState == Player.STATE_ENDED) isPlaying = false
                 }
             }
 
             override fun onPlayerError(playbackException: PlaybackException) {
                 if (isShowingThisVideo()) {
-                    // A failed stream must not leave the mini-player's spinner visible.
                     isBuffering = false
                     isPlaying = false
                 }
@@ -124,34 +117,31 @@ fun YunoMiniPlayer(
     }
 
     BoxWithConstraints(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 8.dp)
+        modifier = modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
     ) {
         Box(
             modifier = Modifier
                 .width(maxWidth * 0.53f)
                 .align(Alignment.CenterEnd)
                 .aspectRatio(16f / 9f)
-                // Keep a one-dp glass rim visible around the opaque native video surface.
                 .yunoGlass(RoundedCornerShape(16.dp))
                 .padding(1.dp)
         ) {
             AndroidView(
-                modifier = Modifier.matchParentSize()
-                    .clip(RoundedCornerShape(14.dp)),
+                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)),
                 factory = { context ->
-                    PlayerView(context).apply {
-                        this.player = player
-                        useController = false
-                        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    (LayoutInflater.from(context).inflate(R.layout.yuno_mini_player, null, false) as PlayerView).apply {
+                        player = player
                         keepScreenOn = false
-                        setShutterBackgroundColor(android.graphics.Color.BLACK)
+                        setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     }
                 },
                 update = { view ->
                     view.player = player
                     view.keepScreenOn = false
+                    view.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    view.setBackgroundColor(android.graphics.Color.TRANSPARENT)
                 },
                 onRelease = { view ->
                     // Detach only this UI surface; the service-owned player keeps running.
@@ -159,9 +149,7 @@ fun YunoMiniPlayer(
                 }
             )
             Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .clickable(enabled = isCurrentVideo, onClick = onExpand)
+                modifier = Modifier.matchParentSize().clickable(enabled = isCurrentVideo, onClick = onExpand)
             )
             if (isBuffering) {
                 CircularProgressIndicator(
@@ -171,22 +159,12 @@ fun YunoMiniPlayer(
                 )
             }
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .padding(horizontal = 4.dp, vertical = 2.dp),
+                modifier = Modifier.fillMaxWidth().align(Alignment.TopCenter).padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(
-                    onClick = {
-                        if (isCurrentVideo &&
-                            canToggleYunoPlayback(player)
-                        ) {
-                            toggleYunoPlayback(player)
-                        }
-                    },
-                    enabled = isCurrentVideo &&
-                        canToggleYunoPlayback(player)
+                    onClick = { if (isCurrentVideo && canToggleYunoPlayback(player)) toggleYunoPlayback(player) },
+                    enabled = isCurrentVideo && canToggleYunoPlayback(player)
                 ) {
                     Icon(
                         imageVector = if (isPlaying) Icons.Filled.Pause else Icons.Filled.PlayArrow,
@@ -200,11 +178,7 @@ fun YunoMiniPlayer(
                 }
                 androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 IconButton(onClick = onClose) {
-                    Icon(
-                        imageVector = Icons.Filled.Close,
-                        contentDescription = "Закрыть мини-плеер",
-                        tint = Color.White
-                    )
+                    Icon(Icons.Filled.Close, contentDescription = "Закрыть мини-плеер", tint = Color.White)
                 }
             }
         }
