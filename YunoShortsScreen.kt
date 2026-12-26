@@ -190,8 +190,10 @@ fun YunoShortsScreen(
                 var playbackRetry by remember(activeVideo?.id) { mutableStateOf(0) }
                 var playing by remember(mediaPlayer, activeVideo?.id) {
                     mutableStateOf(
-                        mediaPlayer?.currentMediaItem?.mediaId == activeVideo?.id &&
-                            mediaPlayer.isPlaying
+                        mediaPlayer?.let { player ->
+                            player.currentMediaItem?.mediaId == activeVideo?.id &&
+                                player.isPlaying
+                        } == true
                     )
                 }
                 var muted by remember { mutableStateOf(false) }
