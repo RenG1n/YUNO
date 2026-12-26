@@ -36,6 +36,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -48,6 +49,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import androidx.compose.ui.platform.LocalContext
 import app.yuno.data.YunoLibraryStore
 import app.yuno.data.YunoSubscriptionStore
@@ -94,6 +98,16 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun YunoApp() {
     val context = LocalContext.current
+    val sharedTrackSelector = remember(context) { DefaultTrackSelector(context) }
+    val sharedMediaPlayer = remember(context, sharedTrackSelector) {
+        ExoPlayer.Builder(context).setTrackSelector(sharedTrackSelector).build().apply {
+            repeatMode = Player.REPEAT_MODE_OFF
+            playWhenReady = true
+        }
+    }
+    DisposableEffect(sharedMediaPlayer) {
+        onDispose { sharedMediaPlayer.release() }
+    }
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
     val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
@@ -148,7 +162,9 @@ private fun YunoApp() {
                 resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
                 onPlaybackProgress = { videoId, positionMs, durationMs ->
                     libraryStore.saveWatchProgress(videoId, positionMs, durationMs)
-                }
+                },
+                mediaPlayer = sharedMediaPlayer,
+                trackSelector = sharedTrackSelector
             )
         } else if (selectedChannel != null) {
             val channel = selectedChannel!!
@@ -253,7 +269,21 @@ private fun YunoApp() {
                                 }
                             }
                         )
-                        YunoDestination.SHORTS -> YunoShortsScreen(modifier = Modifier.weight(1f), onVideoSeen = ::recordVideo)
+                        YunoDestination.SHORTS -> YunoShortsScreen(
+                            modifier = Modifier.weight(1f),
+                            onVideoSeen = ::recordVideo,
+                            onVideoClick = ::openVideo,
+                            isSubscribed = { video -> subscriptionStore.contains(video.channelUrl) },
+                            onToggleSubscription = ::toggleSubscription,
+                            onChannelClick = { video ->
+                                video.channelUrl?.let { url ->
+                                    selectedChannel = ChannelSubscription(
+                                        url, video.channelName.ifBlank { "Канал YouTube" }, video.channelAvatarUrl
+                                    )
+                                }
+                            },
+                            mediaPlayer = sharedMediaPlayer
+                        )
                         YunoDestination.SUBSCRIPTIONS -> YunoSubscriptionsScreen(
                             subscriptions = subscriptions,
                             onUnsubscribe = { channel ->

@@ -60,40 +60,29 @@ fun YunoPlayer(
     initialPositionMs: Long = 0L,
     onProgress: (Long, Long) -> Unit = { _, _ -> },
     onPlaybackError: (String) -> Unit = {},
-    onFullscreenChanged: (Boolean) -> Unit = {}
+    onFullscreenChanged: (Boolean) -> Unit = {},
+    mediaId: String? = null,
+    sharedPlayer: ExoPlayer? = null,
+    sharedTrackSelector: DefaultTrackSelector? = null
 ) {
     val context = LocalContext.current
-    val trackSelector = remember(context) { DefaultTrackSelector(context) }
+    val localTrackSelector = remember(context) { DefaultTrackSelector(context) }
+    val trackSelector = sharedTrackSelector ?: localTrackSelector
     var audioLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
     var textLanguages by remember { mutableStateOf<List<String>>(emptyList()) }
 
-    val player = remember(context, streamUrl, trackSelector) {
-        ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply {
+    val player = remember(context, streamUrl, trackSelector, sharedPlayer, mediaId) {
+        sharedPlayer ?: ExoPlayer.Builder(context).setTrackSelector(trackSelector).build().apply {
             repeatMode = Player.REPEAT_MODE_OFF
             playWhenReady = true
             if (!streamUrl.isNullOrBlank()) {
-                setMediaItem(
-                    MediaItem.fromUri(Uri.parse(streamUrl)),
-                    initialPositionMs.coerceAtLeast(0L)
-                )
+                val item = MediaItem.Builder()
+                    .setMediaId(mediaId ?: streamUrl)
+                    .setUri(Uri.parse(streamUrl))
+                    .build()
+                setMediaItem(item, initialPositionMs.coerceAtLeast(0L))
                 prepare()
             }
-            addListener(object : Player.Listener {
-                override fun onPlayerError(error: PlaybackException) {
-                    onPlaybackError(error.localizedMessage ?: "Не удалось воспроизвести видео")
-                }
-
-                override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
-                    audioLanguages = tracks.groups
-                        .filter { it.type == C.TRACK_TYPE_AUDIO }
-                        .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
-                        .distinct()
-                    textLanguages = tracks.groups
-                        .filter { it.type == C.TRACK_TYPE_TEXT }
-                        .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
-                        .distinct()
-                }
-            })
         }
     }
 
@@ -110,6 +99,56 @@ fun YunoPlayer(
     androidx.compose.runtime.LaunchedEffect(fullscreen) { onFullscreenChanged(fullscreen) }
 
     val latestProgressCallback = rememberUpdatedState(onProgress)
+    val latestPlaybackError = rememberUpdatedState(onPlaybackError)
+
+    DisposableEffect(player, sharedPlayer) {
+        val listener = object : Player.Listener {
+            override fun onPlayerError(error: PlaybackException) {
+                latestPlaybackError.value(
+                    error.localizedMessage ?: "Не удалось воспроизвести видео"
+                )
+            }
+
+            override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                audioLanguages = tracks.groups
+                    .filter { it.type == C.TRACK_TYPE_AUDIO }
+                    .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
+                    .distinct()
+                textLanguages = tracks.groups
+                    .filter { it.type == C.TRACK_TYPE_TEXT }
+                    .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
+                    .distinct()
+            }
+        }
+        player.addListener(listener)
+        onDispose {
+            player.removeListener(listener)
+            val position = player.currentPosition.coerceAtLeast(0L)
+            if (position > 0L) {
+                val duration = player.duration.takeIf { it > 0L } ?: 0L
+                latestProgressCallback.value(position, duration)
+            }
+            if (sharedPlayer == null) player.release()
+        }
+    }
+
+    LaunchedEffect(player, sharedPlayer, streamUrl, mediaId) {
+        if (sharedPlayer != null && !streamUrl.isNullOrBlank()) {
+            val desiredUri = Uri.parse(streamUrl)
+            val desiredId = mediaId ?: streamUrl
+            val currentItem = player.currentMediaItem
+            val currentUri = currentItem?.localConfiguration?.uri
+            if (currentItem?.mediaId != desiredId || currentUri != desiredUri) {
+                val item = MediaItem.Builder()
+                    .setMediaId(desiredId)
+                    .setUri(desiredUri)
+                    .build()
+                player.setMediaItem(item, initialPositionMs.coerceAtLeast(0L))
+                player.prepare()
+            }
+            player.playWhenReady = true
+        }
+    }
 
     LaunchedEffect(player) {
         while (true) {
@@ -119,17 +158,6 @@ fun YunoPlayer(
                 val duration = player.duration.takeIf { it > 0L } ?: 0L
                 latestProgressCallback.value(position, duration)
             }
-        }
-    }
-
-    DisposableEffect(player) {
-        onDispose {
-            val position = player.currentPosition.coerceAtLeast(0L)
-            if (position > 0L) {
-                val duration = player.duration.takeIf { it > 0L } ?: 0L
-                latestProgressCallback.value(position, duration)
-            }
-            player.release()
         }
     }
 
@@ -250,11 +278,9 @@ fun YunoPlayer(
                             text = { Text("Автоматически") },
                             onClick = {
                                 selectedQuality = null
-                                trackSelector.setParameters(
-                                    trackSelector.buildUponParameters()
-                                        .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
-                                        .build()
-                                )
+                                player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                    .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE)
+                                    .build()
                                 qualityMenuExpanded = false
                             }
                         )
@@ -263,11 +289,9 @@ fun YunoPlayer(
                                 text = { Text("${height}p") },
                                 onClick = {
                                     selectedQuality = height
-                                    trackSelector.setParameters(
-                                        trackSelector.buildUponParameters()
-                                            .setMaxVideoSize(Int.MAX_VALUE, height)
-                                            .build()
-                                    )
+                                    player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                                        .setMaxVideoSize(Int.MAX_VALUE, height)
+                                        .build()
                                     qualityMenuExpanded = false
                                 }
                             )

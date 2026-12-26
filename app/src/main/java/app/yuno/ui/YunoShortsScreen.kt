@@ -230,8 +230,19 @@ fun YunoShortsScreen(
                     }
 
                     try {
+                        // Returning from the watch screen should keep the already
+                        // loaded Shorts item instead of resolving and buffering it again.
+                        if (playbackRetry == 0 &&
+                            player.currentMediaItem?.mediaId == requestedVideo.id &&
+                            player.currentMediaItem?.localConfiguration?.uri != null
+                        ) {
+                            clipLoading = false
+                            playing = player.isPlaying
+                            return@LaunchedEffect
+                        }
+
                         // Stop the previous Shorts item immediately. The same
-                        // service-owned player is used by normal watch playback.
+                        // app-scoped player is shared with normal watch playback.
                         // Keep these calls inside the guarded block: Media3 can
                         // reject commands while the shared session is transitioning.
                         player.pause()
