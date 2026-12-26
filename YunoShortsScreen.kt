@@ -598,8 +598,26 @@ fun YunoShortsScreen(
                                 )
                             }
                             IconButton(
-                                onClick = { onVideoClick(video) },
-                                modifier = Modifier.background(Color(0x66000000), CircleShape)
+                                onClick = {
+                                    // Reuse the stream already playing in Shorts when
+                                    // opening the standard watch screen. This avoids a
+                                    // second extractor resolve and an unnecessary player reload.
+                                    val activeStreamUrl = mediaPlayer
+                                        ?.takeIf { it.currentMediaItem?.mediaId == video.id }
+                                        ?.currentMediaItem
+                                        ?.localConfiguration
+                                        ?.uri
+                                        ?.toString()
+                                    onVideoClick(
+                                        if (!activeStreamUrl.isNullOrBlank()) {
+                                            video.copy(streamUrl = activeStreamUrl)
+                                        } else {
+                                            video
+                                        }
+                                    )
+                                },
+                                modifier = Modifier.background(Color(0x66000000), CircleShape),
+                                enabled = active
                             ) {
                                 Icon(
                                     Icons.Filled.OpenInFull,
