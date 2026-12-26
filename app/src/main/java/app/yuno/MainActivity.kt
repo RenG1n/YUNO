@@ -565,7 +565,7 @@ private fun YunoTopBar(onSearchClick: () -> Unit, onVpnClick: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
         Box(
-            modifier = Modifier.matchParentSize().yunoGlass(RoundedCornerShape(18.dp))
+            modifier = Modifier.matchParentSize().yunoGlass(RoundedCornerShape(18.dp), cornerRadius = 18.dp)
         )
         Row(
             modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),

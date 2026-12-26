@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import com.skydoves.cloudy.Sky
 import com.skydoves.cloudy.cloudy
 import com.skydoves.cloudy.liquidGlass
@@ -59,7 +60,10 @@ object YunoVisual {
 }
 
 @Composable
-fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
+fun Modifier.yunoGlass(
+    shape: Shape = RoundedCornerShape(18.dp),
+    cornerRadius: androidx.compose.ui.unit.Dp = 18.dp
+): Modifier {
     val enabled = LocalYunoLiquidGlassEnabled.current
     val sky = LocalYunoSky.current
     var measuredSize by remember { mutableStateOf(IntSize.Zero) }
@@ -68,6 +72,7 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
         measuredSize.height.toFloat().coerceAtLeast(1f)
     )
     val lensCenter = Offset(lensSize.width / 2f, lensSize.height / 2f)
+    val cornerRadiusPx = with(LocalDensity.current) { cornerRadius.toPx() }
 
     val base = clip(shape).onSizeChanged { measuredSize = it }
     return if (enabled) {
@@ -85,7 +90,7 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
             .liquidGlass(
                 lensCenter = lensCenter,
                 lensSize = lensSize,
-                cornerRadius = 28f,
+                cornerRadius = cornerRadiusPx,
                 refraction = 0.085f,
                 curve = 0.12f,
                 dispersion = 0.004f,

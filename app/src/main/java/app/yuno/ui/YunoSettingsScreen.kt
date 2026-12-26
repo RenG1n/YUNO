@@ -88,7 +88,7 @@ private fun SettingsSwitchCard(
         Box(
             modifier = Modifier
                 .matchParentSize()
-                .yunoGlass(RoundedCornerShape(18.dp))
+                .yunoGlass(RoundedCornerShape(18.dp), cornerRadius = 18.dp)
         )
         Row(
             modifier = Modifier.fillMaxWidth().padding(16.dp),
