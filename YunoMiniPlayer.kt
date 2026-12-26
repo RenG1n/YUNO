@@ -39,6 +39,23 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import app.yuno.data.model.Video
 
+/** Resume playback from the beginning when the current item has already ended. */
+internal fun toggleYunoPlayback(player: Player) {
+    if (!player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)) return
+
+    if (player.isPlaying) {
+        player.pause()
+        return
+    }
+
+    if (player.playbackState == Player.STATE_ENDED &&
+        player.isCommandAvailable(Player.COMMAND_SEEK_IN_CURRENT_MEDIA_ITEM)
+    ) {
+        player.seekTo(0L)
+    }
+    player.play()
+}
+
 /** Compact, right-aligned in-app video surface shown above the bottom navigation. */
 @Composable
 fun YunoMiniPlayer(
@@ -151,7 +168,7 @@ fun YunoMiniPlayer(
                         if (isCurrentVideo &&
                             player.isCommandAvailable(Player.COMMAND_PLAY_PAUSE)
                         ) {
-                            if (isPlaying) player.pause() else player.play()
+                            toggleYunoPlayback(player)
                         }
                     },
                     enabled = isCurrentVideo &&
