@@ -51,10 +51,10 @@ object YunoVisual {
         listOf(Color(0x442D303B), Color(0x3022232D), Color(0x3D2A2430))
     )
     val glassEdgeBrush = Brush.linearGradient(
-        listOf(Color(0xC8FFFFFF), Color(0x35FFFFFF), Color(0x70FF7896), Color(0x28FFFFFF))
+        listOf(Color(0x20FFFFFF), Color(0x08FFFFFF), Color(0x18FF7896), Color(0x06FFFFFF))
     )
     val glassLightBrush = Brush.radialGradient(
-        colors = listOf(Color(0x35FFFFFF), Color(0x12FFFFFF), Color.Transparent)
+        colors = listOf(Color(0x18FFFFFF), Color(0x08FFFFFF), Color.Transparent)
     )
     val accentBrush = Brush.linearGradient(
         listOf(Color(0xFFFF7896), Accent, AccentDeep)
@@ -89,13 +89,13 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                 lensCenter = lensCenter,
                 lensSize = lensSize,
                 cornerRadius = 28f,
-                refraction = 0.14f,
-                curve = 0.18f,
-                dispersion = 0.025f,
+                refraction = 0.085f,
+                curve = 0.12f,
+                dispersion = 0.008f,
                 saturation = 1.04f,
                 contrast = 1.02f,
                 tint = Color(0x12DCC8FF),
-                edge = 0.28f
+                edge = 0.08f
             )
             .drawBehind {
                 drawRoundRect(
@@ -107,12 +107,11 @@ fun Modifier.yunoGlass(shape: Shape = RoundedCornerShape(18.dp)): Modifier {
                 )
                 drawRoundRect(
                     brush = Brush.linearGradient(
-                        colors = listOf(Color(0x28FFFFFF), Color.Transparent, Color(0x18FF7896))
+                        colors = listOf(Color(0x0CFFFFFF), Color.Transparent, Color(0x0AFF7896))
                     ),
                     size = size
                 )
             }
-            .border(1.dp, YunoVisual.glassEdgeBrush, shape)
     } else {
         base.background(YunoVisual.Surface).border(1.dp, YunoVisual.Hairline, shape)
     }
