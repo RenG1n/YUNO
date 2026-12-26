@@ -62,6 +62,8 @@ import app.yuno.data.model.ChannelSubscription
 import app.yuno.ui.YunoEmptyScreen
 import app.yuno.ui.YunoDiscoverScreen
 import app.yuno.ui.YunoLibraryScreen
+import app.yuno.ui.YunoMiniPlayer
+import app.yuno.ui.shouldShowMiniPlayer
 import app.yuno.ui.YunoChannelScreen
 import app.yuno.ui.YunoSearchScreen
 import app.yuno.ui.YunoShortsScreen
@@ -118,6 +120,7 @@ private fun YunoApp() {
     var destination by remember { mutableStateOf(YunoDestination.HOME) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedVideo by remember { mutableStateOf<Video?>(null) }
+    var miniPlayerVideo by remember { mutableStateOf<Video?>(null) }
     var selectedChannel by remember { mutableStateOf<ChannelSubscription?>(null) }
     val settings = remember(context) { context.getSharedPreferences("yuno_settings", android.content.Context.MODE_PRIVATE) }
     var liquidGlassEnabled by remember(settings) { mutableStateOf(settings.getBoolean("liquid_glass_enabled", true)) }
@@ -129,6 +132,7 @@ private fun YunoApp() {
 
     fun openVideo(video: Video) {
         recordVideo(video)
+        miniPlayerVideo = null
         selectedVideo = video
     }
 
@@ -158,7 +162,13 @@ private fun YunoApp() {
         if (selectedVideo != null) {
             YunoWatchScreen(
                 video = selectedVideo!!,
-                onBack = { selectedVideo = null },
+                onBack = {
+                    val closingVideo = selectedVideo
+                    miniPlayerVideo = closingVideo?.takeIf {
+                        sharedMediaPlayer.currentMediaItem?.mediaId == it.id
+                    }
+                    selectedVideo = null
+                },
                 resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
                 onPlaybackProgress = { videoId, positionMs, durationMs ->
                     libraryStore.saveWatchProgress(videoId, positionMs, durationMs)
@@ -188,40 +198,65 @@ private fun YunoApp() {
                 containerColor = YunoBackground,
                 bottomBar = {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            NavigationBar(
+                        Column {
+                            val miniVideo = miniPlayerVideo
+                            if (miniVideo != null && shouldShowMiniPlayer(
+                                    destination = destination.name,
+                                    miniPlayerVideoId = miniVideo.id,
+                                    currentMediaId = sharedMediaPlayer.currentMediaItem?.mediaId
+                                )
+                            ) {
+                                YunoMiniPlayer(
+                                    video = miniVideo,
+                                    player = sharedMediaPlayer,
+                                    onExpand = {
+                                        selectedVideo = miniVideo
+                                        miniPlayerVideo = null
+                                    },
+                                    onClose = {
+                                        runCatching {
+                                            sharedMediaPlayer.pause()
+                                            sharedMediaPlayer.clearMediaItems()
+                                        }
+                                        miniPlayerVideo = null
+                                    }
+                                )
+                            }
+                            Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .yunoGlass(RoundedCornerShape(30.dp)),
-                                containerColor = Color.Transparent,
-                                tonalElevation = 0.dp
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                contentAlignment = Alignment.Center
                             ) {
-                                val items = listOf(
-                                    YunoDestination.HOME to Icons.Filled.Home,
-                                    YunoDestination.SHORTS to Icons.Filled.PlayArrow,
-                                    YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
-                                    YunoDestination.PROFILE to Icons.Filled.AccountCircle,
-                                    YunoDestination.VPN to Icons.Filled.Shield
-                                )
-                                items.forEach { (item, icon) ->
-                                    NavigationBarItem(
-                                        selected = destination == item,
-                                        onClick = { destination = item },
-                                        icon = { Icon(icon, contentDescription = item.label) },
-                                        label = { Text(item.label) },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = YunoVisual.Accent,
-                                            selectedTextColor = YunoVisual.Text,
-                                            indicatorColor = Color(0x33FF557D),
-                                            unselectedIconColor = YunoVisual.Muted,
-                                            unselectedTextColor = YunoVisual.Muted
-                                        )
+                                NavigationBar(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .yunoGlass(RoundedCornerShape(30.dp)),
+                                    containerColor = Color.Transparent,
+                                    tonalElevation = 0.dp
+                                ) {
+                                    val items = listOf(
+                                        YunoDestination.HOME to Icons.Filled.Home,
+                                        YunoDestination.SHORTS to Icons.Filled.PlayArrow,
+                                        YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
+                                        YunoDestination.PROFILE to Icons.Filled.AccountCircle,
+                                        YunoDestination.VPN to Icons.Filled.Shield
                                     )
+                                    items.forEach { (item, icon) ->
+                                        NavigationBarItem(
+                                            selected = destination == item,
+                                            onClick = { destination = item },
+                                            icon = { Icon(icon, contentDescription = item.label) },
+                                            label = { Text(item.label) },
+                                            colors = NavigationBarItemDefaults.colors(
+                                                selectedIconColor = YunoVisual.Accent,
+                                                selectedTextColor = YunoVisual.Text,
+                                                indicatorColor = Color(0x33FF557D),
+                                                unselectedIconColor = YunoVisual.Muted,
+                                                unselectedTextColor = YunoVisual.Muted
+                                            )
+                                        )
+                                    }
                                 }
                             }
                         }

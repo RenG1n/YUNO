@@ -79,8 +79,6 @@ import app.yuno.data.model.VideoSourceResult
 import app.yuno.data.source.YunoVideoSource
 import app.yuno.player.YunoPlayer
 import androidx.media3.common.Player
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 
 private val YunoAccent = Color(0xFFFF557D)
 private val CardSurface = Color(0xFF202027)
@@ -786,8 +784,7 @@ fun YunoWatchScreen(
     onAutoPlayNextChange: (Boolean) -> Unit = {},
     onRelatedVideoClick: (Video) -> Unit = {},
     inPictureInPictureMode: Boolean = false,
-    mediaPlayer: Player? = null,
-    trackSelector: DefaultTrackSelector? = null
+    mediaPlayer: Player? = null
 ) {
     var resolvedVideo by remember(video.id) { mutableStateOf<Video?>(null) }
     var error by remember(video.id) { mutableStateOf<String?>(null) }
@@ -879,9 +876,6 @@ fun YunoWatchScreen(
                 YunoPlayer(
                     streamUrl = resolvedVideo?.streamUrl,
                     title = resolvedVideo?.title ?: video.title,
-                    mediaId = video.id,
-                    sharedPlayer = mediaPlayer as? ExoPlayer,
-                    sharedTrackSelector = trackSelector,
                     modifier = when {
                         inPictureInPictureMode -> Modifier.fillMaxSize()
                         playerFullscreen -> Modifier.weight(1f)
