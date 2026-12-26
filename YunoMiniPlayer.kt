@@ -74,6 +74,9 @@ fun YunoMiniPlayer(
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (isShowingThisVideo()) {
                     isBuffering = playbackState == Player.STATE_BUFFERING
+                    if (playbackState == Player.STATE_ENDED) {
+                        isPlaying = false
+                    }
                 }
             }
 
