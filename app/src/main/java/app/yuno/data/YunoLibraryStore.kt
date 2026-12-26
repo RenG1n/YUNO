@@ -41,10 +41,13 @@ class YunoLibraryStore(context: Context) {
         nextPageCursor: ExtractorPageCursor?,
         seenPageCursors: Set<ExtractorPageCursor>
     ) = synchronized(SHORTS_FEED_LOCK) {
-        writeVideos(KEY_SHORTS_FEED, videos.take(MAX_SHORTS_FEED))
+        val windowStart = shortsFeedWindowStart(videos.size, page, MAX_SHORTS_FEED)
+        val savedVideos = videos.drop(windowStart).take(MAX_SHORTS_FEED)
+        writeVideos(KEY_SHORTS_FEED, savedVideos)
+        val savedPage = if (savedVideos.isEmpty()) 0 else (page - windowStart).coerceIn(savedVideos.indices)
         val boundedSeen = seenPageCursors.toList().takeLast(MAX_SHORTS_SEEN_CURSORS)
         val metadata = JSONObject()
-            .put("page", page.coerceAtLeast(0))
+            .put("page", savedPage)
             .put("nextPageCursor", nextPageCursor?.let { cursorToJson(it) } ?: JSONObject.NULL)
             .put("seenPageCursors", JSONArray().apply {
                 boundedSeen.forEach { put(cursorToJson(it)) }
@@ -288,3 +291,14 @@ data class ShortsFeedSnapshot(
     val nextPageCursor: ExtractorPageCursor? = null,
     val seenPageCursors: Set<ExtractorPageCursor> = emptySet()
 )
+
+/**
+ * Chooses a bounded Shorts window that still contains the currently visible clip.
+ * The returned value is the first source index to persist.
+ */
+internal fun shortsFeedWindowStart(videoCount: Int, currentPage: Int, maxItems: Int): Int {
+    if (videoCount <= 0 || maxItems <= 0 || videoCount <= maxItems) return 0
+    val safePage = currentPage.coerceIn(0, videoCount - 1)
+    val maxStart = videoCount - maxItems
+    return (safePage - maxItems / 2).coerceIn(0, maxStart)
+}
