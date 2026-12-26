@@ -116,6 +116,39 @@ private fun YunoApp() {
     val settings = remember(context) { context.getSharedPreferences("yuno_settings", android.content.Context.MODE_PRIVATE) }
     var liquidGlassEnabled by remember(settings) { mutableStateOf(settings.getBoolean("liquid_glass_enabled", true)) }
 
+    val shortsFeed = remember { app.yuno.ui.ShortsFeedState() }
+    var miniEnabled by remember { mutableStateOf(settings.getBoolean("mini_enabled", true)) }
+    var background by remember { mutableStateOf(settings.getBoolean("background", false)) }
+    var autoNext by remember { mutableStateOf(settings.getBoolean("auto_next", false)) }
+    fun setAutoNext(enabled: Boolean) {
+        autoNext = enabled
+        settings.edit().putBoolean("auto_next", enabled).apply()
+    }
+    fun closeWatch() {
+        val video = selectedVideo
+        miniPlayerVideo = video?.takeIf { miniEnabled && sharedMediaPlayer?.currentMediaItem?.mediaId == it.id }
+        if (miniPlayerVideo == null && destination != YunoDestination.SHORTS) {
+            sharedMediaPlayer?.pause()
+            sharedMediaPlayer?.clearMediaItems()
+        }
+        selectedVideo = null
+    }
+    androidx.activity.compose.BackHandler(selectedVideo != null || selectedChannel != null || destination != YunoDestination.HOME) {
+        when {
+            selectedVideo != null -> closeWatch()
+            selectedChannel != null -> selectedChannel = null
+            else -> destination = YunoDestination.HOME
+        }
+    }
+    DisposableEffect(context, sharedMediaPlayer, background) {
+        val activity = context as MainActivity
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP && !background && !activity.isChangingConfigurations) sharedMediaPlayer?.pause()
+        }
+        activity.lifecycle.addObserver(observer)
+        onDispose { activity.lifecycle.removeObserver(observer) }
+    }
+
     fun recordVideo(video: Video) {
         libraryStore.addToHistory(video)
         history = libraryStore.history()
@@ -144,6 +177,8 @@ private fun YunoApp() {
     CompositionLocalProvider(LocalYunoLiquidGlassEnabled provides liquidGlassEnabled) {
     MaterialTheme(
         colorScheme = darkColorScheme(
+            onSurface = YunoVisual.Text,
+            onBackground = YunoVisual.Text,
             primary = YunoRed,
             secondary = YunoPink,
             background = YunoBackground,
@@ -153,13 +188,9 @@ private fun YunoApp() {
         if (selectedVideo != null) {
             YunoWatchScreen(
                 video = selectedVideo!!,
-                onBack = {
-                    val closingVideo = selectedVideo
-                    miniPlayerVideo = closingVideo?.takeIf {
-                        sharedMediaPlayer?.currentMediaItem?.mediaId == it.id
-                    }
-                    selectedVideo = null
-                },
+                onBack = ::closeWatch,
+                autoPlayNext = autoNext,
+                onAutoPlayNextChange = ::setAutoNext,
                 resumePositionMs = libraryStore.watchProgress(selectedVideo!!.id)?.positionMs ?: 0L,
                 onPlaybackProgress = { videoId, positionMs, durationMs ->
                     libraryStore.saveWatchProgress(videoId, positionMs, durationMs)
@@ -303,6 +334,7 @@ private fun YunoApp() {
                             }
                         )
                         YunoDestination.SHORTS -> YunoShortsScreen(
+                            feed = shortsFeed,
                             modifier = Modifier.weight(1f),
                             onVideoSeen = ::recordVideo,
                             onVideoClick = ::openVideo,
@@ -328,6 +360,11 @@ private fun YunoApp() {
                             modifier = Modifier.weight(1f)
                         )
                         YunoDestination.SETTINGS -> YunoSettingsScreen(
+                            miniEnabled = miniEnabled,
+                            onMiniChanged = { miniEnabled = it; settings.edit().putBoolean("mini_enabled", it).apply(); if (!it && miniPlayerVideo != null) { miniPlayerVideo = null; sharedMediaPlayer?.pause(); sharedMediaPlayer?.clearMediaItems() } },
+                            background = background,
+                            onBackgroundChanged = { background = it; settings.edit().putBoolean("background", it).apply() },
+                            autoNext = autoNext, onAutoNextChanged = ::setAutoNext,
                             liquidGlassEnabled = liquidGlassEnabled,
                             onLiquidGlassChanged = { enabled ->
                                 liquidGlassEnabled = enabled

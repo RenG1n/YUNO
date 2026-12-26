@@ -50,3 +50,9 @@ The debug APK is produced at `app/build/outputs/apk/debug/app-debug.apk`. GitHub
 This project is licensed under **GNU General Public License v3.0 only**. See [LICENSE](LICENSE).
 
 Third-party dependencies retain their own licenses. YUNO is independent and is not affiliated with or endorsed by YouTube or Google.
+
+## Просмотр, Shorts и настройки
+
+Обычное видео, Shorts и мини-плеер используют один ExoPlayer в MediaSessionService. Кнопка и жест «Назад» сворачивают обычное видео в мини-плеер, если он включён. В настройках доступны Liquid Glass, мини-плеер, переход к следующему видео и фоновое воспроизведение при сворачивании или блокировке экрана. В меню плеера доступны варианты качества из дорожек самого потока. Выбранное ограничение сохраняется на устройстве.
+
+GitHub Actions собирает Xray AAR, выполняет модульные тесты и собирает debug APK. Файл доступен в артефакте YUNO-debug успешного запуска рабочей ветки.

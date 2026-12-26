@@ -73,6 +73,8 @@ class YunoPlaybackService : MediaSessionService() {
         val player = ExoPlayer.Builder(this, mediaSourceFactory)
             .setHandleAudioBecomingNoisy(true)
             .build().apply {
+            val height = getSharedPreferences("yuno_settings", Context.MODE_PRIVATE).getInt("max_video_height", Int.MAX_VALUE)
+            trackSelectionParameters = trackSelectionParameters.buildUpon().setMaxVideoSize(Int.MAX_VALUE, height).build()
             repeatMode = Player.REPEAT_MODE_OFF
             setAudioAttributes(AudioAttributes.DEFAULT, true)
             // Keep streaming alive while the screen is off. MediaSessionService

@@ -3,6 +3,8 @@
 
 package app.yuno.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,12 +23,15 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun YunoSettingsScreen(
+    miniEnabled: Boolean, onMiniChanged: (Boolean) -> Unit,
+    background: Boolean, onBackgroundChanged: (Boolean) -> Unit,
+    autoNext: Boolean, onAutoNextChanged: (Boolean) -> Unit,
     liquidGlassEnabled: Boolean,
     onLiquidGlassChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
@@ -54,10 +59,16 @@ fun YunoSettingsScreen(
                 Switch(checked = liquidGlassEnabled, onCheckedChange = onLiquidGlassChanged)
             }
         }
-        Text(
-            "Настройки фонового воспроизведения появятся после подключения отдельного сервиса плеера.",
-            style = MaterialTheme.typography.bodySmall,
-            color = YunoVisual.Muted
-        )
+        PlaybackSwitch("Мини-плеер при выходе из просмотра", miniEnabled, onMiniChanged)
+        PlaybackSwitch("Следующее видео автоматически", autoNext, onAutoNextChanged)
+        PlaybackSwitch("Продолжать при сворачивании и блокировке экрана", background, onBackgroundChanged)
+    }
+}
+
+@Composable
+private fun PlaybackSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(18.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f).padding(end = 12.dp))
+        Switch(checked = checked, onCheckedChange = onChange)
     }
 }

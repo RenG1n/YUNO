@@ -158,7 +158,9 @@ fun YunoPlayer(
     var textMenuExpanded by remember { mutableStateOf(false) }
     var settingsMenuExpanded by remember { mutableStateOf(false) }
     var subtitlesEnabled by remember(activePlayer) { mutableStateOf(true) }
-    var selectedQuality by remember(activePlayer) { mutableStateOf<Int?>(null) }
+    val prefs = remember(context) { context.getSharedPreferences("yuno_settings", Context.MODE_PRIVATE) }
+    var selectedQuality by remember(activePlayer) { mutableStateOf(prefs.getInt("max_video_height", Int.MAX_VALUE).takeUnless { it == Int.MAX_VALUE }) }
+    var availableHeights by remember(activePlayer) { mutableStateOf(emptyList<Int>()) }
     var fullscreen by remember(activePlayer) { mutableStateOf(false) }
     var controlsVisible by remember(activePlayer, videoId) { mutableStateOf(true) }
     var uiIsPlaying by remember(activePlayer) { mutableStateOf(activePlayer.isPlaying) }
@@ -201,6 +203,9 @@ fun YunoPlayer(
             }
 
             override fun onTracksChanged(tracks: androidx.media3.common.Tracks) {
+                availableHeights = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO }.flatMap { group ->
+                    (0 until group.length).filter { group.isTrackSupported(it) }.map { group.getTrackFormat(it).height }
+                }.filter { it > 0 }.distinct().sortedDescending()
                 audioLanguages = tracks.groups
                     .filter { it.type == C.TRACK_TYPE_AUDIO }
                     .flatMap { group -> (0 until group.length).mapNotNull { group.getTrackFormat(it).language } }
@@ -212,6 +217,7 @@ fun YunoPlayer(
             }
         }
         activePlayer.addListener(listener)
+        listener.onTracksChanged(activePlayer.currentTracks)
         onDispose {
             val itemId = activePlayer.currentMediaItem?.mediaId
             val position = activePlayer.currentPosition.coerceAtLeast(0L)
@@ -396,16 +402,18 @@ fun YunoPlayer(
                                         text = { Text("Автоматически") },
                                         onClick = {
                                             selectedQuality = null
+                                            prefs.edit().remove("max_video_height").apply()
                                             activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
                                                 .setMaxVideoSize(Int.MAX_VALUE, Int.MAX_VALUE).build()
                                             qualityMenuExpanded = false
                                         }
                                     )
-                                    listOf(2160, 1440, 1080, 720, 480, 360).forEach { height ->
+                                    availableHeights.forEach { height ->
                                         DropdownMenuItem(
                                             text = { Text("${height}p") },
                                             onClick = {
                                                 selectedQuality = height
+                                                prefs.edit().putInt("max_video_height", height).apply()
                                                 activePlayer.trackSelectionParameters = activePlayer.trackSelectionParameters.buildUpon()
                                                     .setMaxVideoSize(Int.MAX_VALUE, height).build()
                                                 qualityMenuExpanded = false

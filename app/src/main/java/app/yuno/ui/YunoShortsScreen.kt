@@ -65,8 +65,16 @@ import kotlinx.coroutines.ensureActive
 
 private const val SHORTS_QUERY = "youtube shorts #shorts короткие видео"
 
+class ShortsFeedState {
+    var videos by mutableStateOf<List<Video>>(emptyList())
+    var nextPageCursor by mutableStateOf<ExtractorPageCursor?>(null)
+    var seenPageCursors by mutableStateOf<Set<ExtractorPageCursor>>(emptySet())
+    var page = 0
+}
+
 @Composable
 fun YunoShortsScreen(
+    feed: ShortsFeedState,
     modifier: Modifier = Modifier,
     onVideoSeen: (Video) -> Unit,
     onVideoClick: (Video) -> Unit = {},
@@ -76,26 +84,28 @@ fun YunoShortsScreen(
     mediaPlayer: Player? = null,
     shouldKeepPlaybackInMiniPlayer: (Video) -> Boolean = { false }
 ) {
-    var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
+
     var loading by remember { mutableStateOf(true) }
     val keepPlaybackInMiniPlayer by rememberUpdatedState(shouldKeepPlaybackInMiniPlayer)
     var error by remember { mutableStateOf<String?>(null) }
     var refresh by remember { mutableStateOf(0) }
-    var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
-    var seenPageCursors by remember { mutableStateOf<Set<ExtractorPageCursor>>(emptySet()) }
+
+
     var loadingMore by remember { mutableStateOf(false) }
     var paginationError by remember { mutableStateOf<String?>(null) }
     var paginationRetry by remember { mutableStateOf(0) }
 
     LaunchedEffect(refresh) {
+        if (refresh == 0 && feed.videos.isNotEmpty()) { loading = false; return@LaunchedEffect }
+        feed.page = 0
         val requestedRefresh = refresh
         loading = true
         error = null
         paginationError = null
         loadingMore = false
-        videos = emptyList()
-        nextPageCursor = null
-        seenPageCursors = emptySet()
+        feed.videos = emptyList()
+        feed.nextPageCursor = null
+        feed.seenPageCursors = emptySet()
         try {
             when (val result = YunoVideoSource.search(SHORTS_QUERY)) {
                 is VideoSourceResult.Success -> {
@@ -131,9 +141,9 @@ fun YunoShortsScreen(
                         }
 
                         if (refresh == requestedRefresh) {
-                            videos = collected
-                            nextPageCursor = cursor
-                            if (videos.isEmpty() && error == null) {
+                            feed.videos = collected
+                            feed.nextPageCursor = cursor
+                            if (feed.videos.isEmpty() && error == null) {
                                 error = "Не удалось найти короткие ролики. Попробуй обновить ленту."
                             }
                         }
@@ -160,7 +170,7 @@ fun YunoShortsScreen(
                 modifier = Modifier.align(Alignment.Center),
                 color = Color(0xFFFF557D)
             )
-            videos.isEmpty() -> Column(
+            feed.videos.isEmpty() -> Column(
                 modifier = Modifier.align(Alignment.Center).padding(28.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -178,18 +188,11 @@ fun YunoShortsScreen(
                 }
             }
             else -> {
-                val pagerState = rememberPagerState(pageCount = { videos.size })
+                val pagerState = rememberPagerState(initialPage = feed.page.coerceIn(feed.videos.indices), pageCount = { feed.videos.size })
 
-                // A refresh can return a shorter feed than the previous one.
-                // Always restart at the first clip instead of retaining a stale
-                // page index from the old result set.
-                LaunchedEffect(refresh, pagerState) {
-                    if (pagerState.currentPage != 0) {
-                        pagerState.scrollToPage(0)
-                    }
-                }
+                LaunchedEffect(pagerState.currentPage) { feed.page = pagerState.currentPage }
 
-                val activeVideo = videos.getOrNull(pagerState.currentPage)
+                val activeVideo = feed.videos.getOrNull(pagerState.currentPage)
                 var handoffToWatchScreen by remember(activeVideo?.id) {
                     mutableStateOf(false)
                 }
@@ -234,6 +237,10 @@ fun YunoShortsScreen(
                         // service-owned player is used by normal watch playback.
                         // Keep these calls inside the guarded block: Media3 can
                         // reject commands while the shared session is transitioning.
+                        if (playbackRetry == 0 && player.currentMediaItem?.mediaId == requestedVideo.id && player.playerError == null && player.playbackState != Player.STATE_IDLE) {
+                            clipLoading = player.playbackState == Player.STATE_BUFFERING
+                            return@LaunchedEffect
+                        }
                         player.pause()
                         player.clearMediaItems()
                         val result = YunoVideoSource.resolveStream(requestedVideo.id)
@@ -392,33 +399,33 @@ fun YunoShortsScreen(
 
                 LaunchedEffect(
                     pagerState.currentPage,
-                    videos.size,
-                    nextPageCursor,
+                    feed.videos.size,
+                    feed.nextPageCursor,
                     paginationRetry,
                     refresh
                 ) {
-                    if (!loadingMore && nextPageCursor != null &&
-                        pagerState.currentPage >= videos.size - 3
+                    if (!loadingMore && feed.nextPageCursor != null &&
+                        pagerState.currentPage >= feed.videos.size - 3
                     ) {
-                        val token = nextPageCursor ?: return@LaunchedEffect
+                        val token = feed.nextPageCursor ?: return@LaunchedEffect
                         val requestedRefresh = refresh
                         loadingMore = true
-                        seenPageCursors = seenPageCursors + token
+                        feed.seenPageCursors = feed.seenPageCursors + token
                         paginationError = null
                         try {
                             when (val result = YunoVideoSource.search(SHORTS_QUERY, token)) {
                                 is VideoSourceResult.Success -> if (
-                                    refresh == requestedRefresh && nextPageCursor == token
+                                    refresh == requestedRefresh && feed.nextPageCursor == token
                                 ) {
-                                    videos = mergeShortsPage(videos, result.value.videos)
-                                    nextPageCursor = nextShortsPageCursor(
+                                    feed.videos = mergeShortsPage(feed.videos, result.value.videos)
+                                    feed.nextPageCursor = nextShortsPageCursor(
                                         current = token,
                                         candidate = result.value.nextPageCursor,
-                                        visited = seenPageCursors
+                                        visited = feed.seenPageCursors
                                     )
                                 }
                                 is VideoSourceResult.Failure -> if (
-                                    refresh == requestedRefresh && nextPageCursor == token
+                                    refresh == requestedRefresh && feed.nextPageCursor == token
                                 ) {
                                     paginationError = result.message
                                 }
@@ -426,7 +433,7 @@ fun YunoShortsScreen(
                         } catch (cancelled: CancellationException) {
                             throw cancelled
                         } catch (failure: Exception) {
-                            if (refresh == requestedRefresh && nextPageCursor == token) {
+                            if (refresh == requestedRefresh && feed.nextPageCursor == token) {
                                 paginationError = failure.message
                                     ?: "Не удалось загрузить следующие Shorts."
                             }
@@ -439,9 +446,9 @@ fun YunoShortsScreen(
                 VerticalPager(
                     state = pagerState,
                     modifier = Modifier.fillMaxSize(),
-                    key = { index -> videos[index].id }
+                    key = { index -> feed.videos[index].id }
                 ) { page ->
-                    val video = videos[page]
+                    val video = feed.videos[page]
                     val active = pagerState.currentPage == page
                     Box(Modifier.fillMaxSize().background(Color(0xFF09090D))) {
                         if (active && mediaPlayer != null &&
@@ -614,8 +621,7 @@ fun YunoShortsScreen(
                                     val activeStreamUrl = mediaPlayer
                                         ?.takeIf { it.currentMediaItem?.mediaId == video.id }
                                         ?.currentMediaItem
-                                        ?.localConfiguration
-                                        ?.uri
+                                        ?.let { it.localConfiguration?.uri ?: it.requestMetadata.mediaUri }
                                         ?.toString()
                                     handoffToWatchScreen = true
                                     onVideoClick(
@@ -689,7 +695,7 @@ fun YunoShortsScreen(
                 ) {
                     Text("YUNO SHORTS", color = Color.White, fontWeight = FontWeight.Black)
                     Text(
-                        (pagerState.currentPage + 1).toString() + " / " + videos.size,
+                        (pagerState.currentPage + 1).toString() + " / " + feed.videos.size,
                         color = Color.White.copy(alpha = 0.8f)
                     )
                 }
