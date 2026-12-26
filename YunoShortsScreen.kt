@@ -372,12 +372,6 @@ fun YunoShortsScreen(
                         if (player != null && requestedId != null &&
                             player.currentMediaItem?.mediaId == requestedId
                         ) {
-                            val keepForMiniPlayer = requestedId.let { id ->
-                                shouldKeepShortsPlaybackInMiniPlayer(
-                                    id,
-                                    activeVideo?.takeIf(keepPlaybackInMiniPlayer)?.id
-                                )
-                            }
                             // The standard watch screen takes ownership of the same
                             // service player. Do not clear the active item during the
                             // navigation handoff; the watch screen receives its stream URL.
