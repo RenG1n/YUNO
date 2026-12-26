@@ -520,12 +520,18 @@ private fun YunoApp() {
 
 @androidx.compose.runtime.Composable
 private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp).yunoGlass(RoundedCornerShape(18.dp)).padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Box(
+            modifier = Modifier.matchParentSize().yunoGlass(RoundedCornerShape(18.dp))
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 6.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier.size(36.dp).clip(RoundedCornerShape(12.dp))
                     .background(YunoVisual.accentBrush),
@@ -536,12 +542,13 @@ private fun YunoTopBar(onSearchClick: () -> Unit, onSettingsClick: () -> Unit) {
             Spacer(Modifier.width(10.dp))
             Text("YUNO", fontSize = 23.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onSettingsClick) {
-                Icon(Icons.Filled.Settings, contentDescription = "Настройки")
-            }
-            IconButton(onClick = onSearchClick) {
-                Icon(Icons.Filled.Search, contentDescription = "Поиск")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onSettingsClick) {
+                    Icon(Icons.Filled.Settings, contentDescription = "Настройки")
+                }
+                IconButton(onClick = onSearchClick) {
+                    Icon(Icons.Filled.Search, contentDescription = "Поиск")
+                }
             }
         }
     }

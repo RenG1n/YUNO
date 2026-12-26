@@ -124,11 +124,17 @@ fun YunoMiniPlayer(
                 .width(maxWidth * 0.53f)
                 .align(Alignment.CenterEnd)
                 .aspectRatio(16f / 9f)
-                .yunoGlass(RoundedCornerShape(16.dp))
-                .padding(1.dp)
         ) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .yunoGlass(RoundedCornerShape(16.dp))
+            )
             AndroidView(
-                modifier = Modifier.matchParentSize().clip(RoundedCornerShape(14.dp)),
+                modifier = Modifier
+                    .matchParentSize()
+                    .padding(1.dp)
+                    .clip(RoundedCornerShape(14.dp)),
                 factory = { context ->
                     (LayoutInflater.from(context).inflate(R.layout.yuno_mini_player, null, false) as PlayerView).apply {
                         this.player = player

@@ -3,17 +3,17 @@
 
 package app.yuno.ui
 
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,44 +31,82 @@ fun YunoSettingsScreen(
     modifier: Modifier = Modifier
 ) {
     Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        modifier = modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Настройки", style = MaterialTheme.typography.headlineSmall)
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            color = YunoVisual.Surface
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text("Liquid Glass", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Прозрачные стеклянные панели и блики интерфейса.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = YunoVisual.Muted
-                    )
-                }
-                Switch(checked = liquidGlassEnabled, onCheckedChange = onLiquidGlassChanged)
-            }
-        }
-        PlaybackSwitch("Мини-плеер при выходе из просмотра", miniEnabled, onMiniChanged)
-        PlaybackSwitch("Следующее видео автоматически", autoNext, onAutoNextChanged)
-        PlaybackSwitch("Продолжать при сворачивании и блокировке экрана", background, onBackgroundChanged)
+
+        Text(
+            "Внешний вид",
+            style = MaterialTheme.typography.titleMedium,
+            color = YunoVisual.Muted
+        )
+        SettingsSwitchCard(
+            title = "Liquid Glass",
+            description = "Полупрозрачные панели, размытие фона и стеклянные блики.",
+            checked = liquidGlassEnabled,
+            onCheckedChange = onLiquidGlassChanged
+        )
+
+        Text(
+            "Воспроизведение",
+            style = MaterialTheme.typography.titleMedium,
+            color = YunoVisual.Muted
+        )
+        SettingsSwitchCard(
+            title = "Мини-плеер",
+            description = "Оставлять компактное видео при выходе из полноэкранного просмотра.",
+            checked = miniEnabled,
+            onCheckedChange = onMiniChanged
+        )
+        SettingsSwitchCard(
+            title = "Следующее видео автоматически",
+            description = "Запускать следующий ролик после завершения текущего.",
+            checked = autoNext,
+            onCheckedChange = onAutoNextChanged
+        )
+        SettingsSwitchCard(
+            title = "Фоновое воспроизведение",
+            description = "Продолжать воспроизведение при сворачивании приложения и блокировке экрана.",
+            checked = background,
+            onCheckedChange = onBackgroundChanged
+        )
     }
 }
 
 @Composable
-private fun PlaybackSwitch(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.fillMaxWidth().yunoGlass(RoundedCornerShape(18.dp)).padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, Modifier.weight(1f).padding(end = 12.dp))
-        Switch(checked = checked, onCheckedChange = onChange)
+private fun SettingsSwitchCard(
+    title: String,
+    description: String,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .yunoGlass(RoundedCornerShape(18.dp))
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(title, style = MaterialTheme.typography.titleMedium)
+                Text(
+                    description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = YunoVisual.Muted
+                )
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
     }
 }
