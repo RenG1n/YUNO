@@ -5,6 +5,7 @@ package app.yuno.data.source
 
 import app.yuno.data.model.Video
 import app.yuno.data.model.VideoSearchPage
+import app.yuno.data.model.ExtractorPageCursor
 import app.yuno.data.model.VideoSourceResult
 
 /**
@@ -12,7 +13,7 @@ import app.yuno.data.model.VideoSourceResult
  * Implementations must return real provider data and must not fabricate results.
  */
 interface VideoSource {
-    suspend fun search(query: String, pageToken: String? = null): VideoSourceResult<VideoSearchPage>
+    suspend fun search(query: String, pageToken: ExtractorPageCursor? = null): VideoSourceResult<VideoSearchPage>
     suspend fun getTrending(region: String, pageToken: String? = null): VideoSourceResult<VideoSearchPage>
     suspend fun getRelated(videoId: String): VideoSourceResult<List<Video>>
     suspend fun resolveStream(videoId: String): VideoSourceResult<Video>

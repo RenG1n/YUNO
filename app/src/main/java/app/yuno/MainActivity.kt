@@ -100,16 +100,7 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun YunoApp() {
     val context = LocalContext.current
-    val sharedTrackSelector = remember(context) { DefaultTrackSelector(context) }
-    val sharedMediaPlayer = remember(context, sharedTrackSelector) {
-        ExoPlayer.Builder(context).setTrackSelector(sharedTrackSelector).build().apply {
-            repeatMode = Player.REPEAT_MODE_OFF
-            playWhenReady = true
-        }
-    }
-    DisposableEffect(sharedMediaPlayer) {
-        onDispose { sharedMediaPlayer.release() }
-    }
+    val sharedMediaPlayer = app.yuno.player.rememberYunoMediaController()
     val libraryStore = remember(context) { YunoLibraryStore(context) }
     val subscriptionStore = remember(context) { YunoSubscriptionStore(context) }
     val proxyConfigStore = remember(context) { ProxyConfigStore(context) }
@@ -165,7 +156,7 @@ private fun YunoApp() {
                 onBack = {
                     val closingVideo = selectedVideo
                     miniPlayerVideo = closingVideo?.takeIf {
-                        sharedMediaPlayer.currentMediaItem?.mediaId == it.id
+                        sharedMediaPlayer?.currentMediaItem?.mediaId == it.id
                     }
                     selectedVideo = null
                 },
@@ -174,7 +165,14 @@ private fun YunoApp() {
                     libraryStore.saveWatchProgress(videoId, positionMs, durationMs)
                 },
                 mediaPlayer = sharedMediaPlayer,
-                trackSelector = sharedTrackSelector
+                onVideoResolved = { selectedVideo = it },
+                onRelatedVideoClick = ::openVideo,
+                isSubscribed = { subscriptionStore.contains(it.channelUrl) },
+                onToggleSubscription = ::toggleSubscription,
+                onShareVideo = { video ->
+                    val url = if (video.id.startsWith("https://")) video.id else "https://www.youtube.com/watch?v=" + video.id
+                    context.startActivity(android.content.Intent.createChooser(android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT, url), null))
+                }
             )
         } else if (selectedChannel != null) {
             val channel = selectedChannel!!
@@ -203,7 +201,7 @@ private fun YunoApp() {
                             if (miniVideo != null && shouldShowMiniPlayer(
                                     destination = destination.name,
                                     miniPlayerVideoId = miniVideo.id,
-                                    currentMediaId = sharedMediaPlayer.currentMediaItem?.mediaId
+                                    currentMediaId = sharedMediaPlayer?.currentMediaItem?.mediaId
                                 )
                             ) {
                                 YunoMiniPlayer(
@@ -215,8 +213,8 @@ private fun YunoApp() {
                                     },
                                     onClose = {
                                         runCatching {
-                                            sharedMediaPlayer.pause()
-                                            sharedMediaPlayer.clearMediaItems()
+                                            sharedMediaPlayer?.pause()
+                                            sharedMediaPlayer?.clearMediaItems()
                                         }
                                         miniPlayerVideo = null
                                     }

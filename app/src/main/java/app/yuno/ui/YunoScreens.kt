@@ -218,7 +218,6 @@ fun YunoSearchScreen(
 ) {
     var videos by remember { mutableStateOf<List<Video>>(emptyList()) }
     var nextPageCursor by remember { mutableStateOf<ExtractorPageCursor?>(null) }
-    var seenSearchCursors by remember { mutableStateOf<Set<ExtractorPageCursor>>(emptySet()) }
     var cursorQuery by remember { mutableStateOf<String?>(null) }
     var loading by remember { mutableStateOf(false) }
     var loadingMore by remember { mutableStateOf(false) }
@@ -227,7 +226,6 @@ fun YunoSearchScreen(
     val searchListState = rememberLazyListState()
     var playlistDetails by remember { mutableStateOf<PlaylistDetails?>(null) }
     var playlistNextPage by remember { mutableStateOf<ExtractorPageCursor?>(null) }
-    var seenPlaylistCursors by remember { mutableStateOf<Set<ExtractorPageCursor>>(emptySet()) }
     var playlistLoadingMore by remember { mutableStateOf(false) }
     var playlistMoreError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
@@ -262,18 +260,13 @@ fun YunoSearchScreen(
 
             val requestedQuery = query.trim()
             loadingMore = true
-            seenSearchCursors = seenSearchCursors + cursor
             pageError = null
             try {
                 when (val result = YunoVideoSource.search(requestedQuery, cursor)) {
                     is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
                         val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                         videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                        nextPageCursor = nextShortsPageCursor(
-                            current = cursor,
-                            candidate = result.value.nextPageCursor,
-                            visited = seenSearchCursors
-                        )
+                        nextPageCursor = result.value.nextPageCursor?.takeUnless { it == cursor }
                     }
                     is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) {
                         pageError = result.message
@@ -320,18 +313,13 @@ fun YunoSearchScreen(
             val requestedUrl = query.trim()
             val token = cursor
             playlistLoadingMore = true
-            seenPlaylistCursors = seenPlaylistCursors + token
             playlistMoreError = null
             try {
                 when (val result = YunoVideoSource.getPlaylist(requestedUrl, token)) {
                     is VideoSourceResult.Success -> if (query.trim() == requestedUrl) {
                         val known = videos.mapTo(mutableSetOf()) { it.id }
                         videos = videos + result.value.videos.filter { known.add(it.id) }
-                        playlistNextPage = nextShortsPageCursor(
-                            current = token,
-                            candidate = result.value.nextPageCursor,
-                            visited = seenPlaylistCursors
-                        )
+                        playlistNextPage = result.value.nextPageCursor?.takeUnless { it == token }
                     }
                     is VideoSourceResult.Failure -> if (query.trim() == requestedUrl) {
                         playlistMoreError = result.message
@@ -355,10 +343,8 @@ fun YunoSearchScreen(
             searchListState.scrollToItem(0)
             videos = emptyList()
             nextPageCursor = null
-            seenSearchCursors = emptySet()
             playlistDetails = null
             playlistNextPage = null
-            seenPlaylistCursors = emptySet()
             playlistMoreError = null
             pageError = null
             loadingMore = false
@@ -375,10 +361,8 @@ fun YunoSearchScreen(
             loadingMore = false
             videos = emptyList()
             nextPageCursor = null
-            seenSearchCursors = emptySet()
             playlistDetails = null
             playlistNextPage = null
-            seenPlaylistCursors = emptySet()
             playlistMoreError = null
             val requestContext = currentCoroutineContext()
             if (isYouTubePlaylistUrl(requestedQuery)) {
@@ -570,17 +554,12 @@ fun YunoSearchScreen(
                                         if (query.trim() != requestedUrl) return@launch
                                         playlistLoadingMore = true
                                         playlistMoreError = null
-                                        seenPlaylistCursors = seenPlaylistCursors + cursor
                                         try {
                                             when (val result = YunoVideoSource.getPlaylist(requestedUrl, cursor)) {
                                                 is VideoSourceResult.Success -> if (query.trim() == requestedUrl) {
                                                     val known = videos.mapTo(mutableSetOf()) { it.id }
                                                     videos = videos + result.value.videos.filter { known.add(it.id) }
-                                                    playlistNextPage = nextShortsPageCursor(
-                                                        current = cursor,
-                                                        candidate = result.value.nextPageCursor,
-                                                        visited = seenPlaylistCursors
-                                                    )
+                                                    playlistNextPage = result.value.nextPageCursor?.takeUnless { it == cursor }
                                                 }
                                                 is VideoSourceResult.Failure -> if (query.trim() == requestedUrl) {
                                                     playlistMoreError = result.message
@@ -635,17 +614,12 @@ fun YunoSearchScreen(
                                     if (query.trim() != requestedQuery) return@launch
                                     loadingMore = true
                                     pageError = null
-                                    seenSearchCursors = seenSearchCursors + token
                                     try {
                                         when (val result = YunoVideoSource.search(requestedQuery, token)) {
                                             is VideoSourceResult.Success -> if (query.trim() == requestedQuery) {
                                                 val knownIds = videos.mapTo(mutableSetOf()) { it.id }
                                                 videos = videos + result.value.videos.filter { knownIds.add(it.id) }
-                                                nextPageCursor = nextShortsPageCursor(
-                                                    current = token,
-                                                    candidate = result.value.nextPageCursor,
-                                                    visited = seenSearchCursors
-                                                )
+                                                nextPageCursor = result.value.nextPageCursor?.takeUnless { it == token }
                                             }
                                             is VideoSourceResult.Failure -> if (query.trim() == requestedQuery) pageError = result.message
                                         }
@@ -671,10 +645,7 @@ fun YunoSearchScreen(
 @Composable
 fun VideoResultCard(video: Video, onClick: () -> Unit, saved: Boolean, onToggleSaved: () -> Unit, subscribed: Boolean, onSubscribe: () -> Unit, onChannelClick: (() -> Unit)? = null) {
     Column(
-        Modifier.fillMaxWidth()
-            .yunoGlass(RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(10.dp)
+        Modifier.fillMaxWidth().clickable(onClick = onClick)
     ) {
         Box(
             Modifier.fillMaxWidth().aspectRatio(16f / 9f)
@@ -876,16 +847,22 @@ fun YunoWatchScreen(
                 YunoPlayer(
                     streamUrl = resolvedVideo?.streamUrl,
                     title = resolvedVideo?.title ?: video.title,
+                    videoId = video.id,
+                    player = mediaPlayer,
+                    channelName = resolvedVideo?.channelName ?: video.channelName,
                     modifier = when {
                         inPictureInPictureMode -> Modifier.fillMaxSize()
                         playerFullscreen -> Modifier.weight(1f)
                         else -> Modifier.fillMaxWidth().aspectRatio(16f / 9f)
                     },
                     initialPositionMs = resumePositionMs,
-                    onProgress = { positionMs, durationMs ->
-                        onPlaybackProgress(video.id, positionMs, durationMs)
-                    },
+                    restartKey = retryCount,
+                    onProgress = onPlaybackProgress,
                     onPlaybackError = { error = it },
+                    onPlaybackEnded = {
+                        if (autoPlayNext) relatedVideos.firstOrNull()?.let(onRelatedVideoClick)
+                    },
+                    isInPictureInPictureMode = inPictureInPictureMode,
                     onFullscreenChanged = {
                         playerFullscreen = it
                         if (it) commentsVisible = false

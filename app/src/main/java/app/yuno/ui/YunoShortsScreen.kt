@@ -257,6 +257,7 @@ fun YunoShortsScreen(
                                     val item = MediaItem.Builder()
                                         .setMediaId(requestedVideo.id)
                                         .setUri(streamUrl)
+                                        .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(android.net.Uri.parse(streamUrl)).build())
                                         .setMediaMetadata(
                                             MediaMetadata.Builder()
                                                 .setTitle(requestedVideo.title)

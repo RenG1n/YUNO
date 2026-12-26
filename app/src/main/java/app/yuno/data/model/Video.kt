@@ -2,9 +2,6 @@
 // Copyright (C) 2026 YUNO contributors
 package app.yuno.data.model
 
-/** NewPipe continuation URLs are opaque; keep them unchanged between page requests. */
-typealias ExtractorPageCursor = String
-
 data class Video(
     val id: String,
     val title: String,
@@ -17,11 +14,11 @@ data class Video(
     val channelAvatarUrl: String? = null,
     val uploadTimestampMs: Long? = null,
     val uploadDateText: String? = null,
-    val likeCount: Long? = null,
-    val uploaderVerified: Boolean = false,
-    val uploaderSubscriberCount: Long? = null,
+    val isShortForm: Boolean = false,
     val description: String? = null,
-    val isShortForm: Boolean = false
+    val likeCount: Long? = null,
+    val uploaderSubscriberCount: Long? = null,
+    val uploaderVerified: Boolean = false
 ) {
     init {
         require(id.isNotBlank()) { "Video id must not be blank" }
@@ -29,47 +26,7 @@ data class Video(
     }
 }
 
-data class VideoSearchPage(val videos: List<Video>, val nextPageToken: String? = null) {
-    val nextPageCursor: ExtractorPageCursor? get() = nextPageToken
-}
-
-/** Playlist metadata shown by the search screen when a playlist URL is entered. */
-data class PlaylistDetails(
-    val title: String,
-    val thumbnailUrl: String? = null,
-    val uploaderName: String? = null,
-    val videoCount: Int? = null,
-    val description: String? = null
-)
-
-data class PlaylistPage(
-    val details: PlaylistDetails,
-    val videos: List<Video>,
-    val nextPageToken: String? = null
-) {
-    val nextPageCursor: ExtractorPageCursor? get() = nextPageToken
-}
-
-/** Comment model reserved for providers that expose a supported comments endpoint. */
-data class VideoComment(
-    val id: String,
-    val authorName: String,
-    val text: String,
-    val authorAvatarUrl: String? = null,
-    val verifiedAuthor: Boolean = false,
-    val publishedText: String? = null,
-    val pinned: Boolean = false,
-    val heartedByCreator: Boolean = false,
-    val likeCountText: String? = null,
-    val replyCount: Int? = null
-)
-
-data class VideoCommentsPage(
-    val comments: List<VideoComment>,
-    val nextPageToken: String? = null,
-    val totalCount: Int? = null,
-    val commentsDisabled: Boolean = false
-)
+data class VideoSearchPage(val videos: List<Video>, val nextPageCursor: ExtractorPageCursor? = null)
 
 data class ChannelSubscription(val url: String, val name: String, val avatarUrl: String? = null) {
     init {
@@ -95,7 +52,53 @@ data class ChannelDetails(
 data class ChannelVideoPage(
     val details: ChannelDetails,
     val videos: List<Video>,
-    val nextPageToken: String? = null
-) {
-    val nextPageCursor: ExtractorPageCursor? get() = nextPageToken
-}
+    val nextPageCursor: ExtractorPageCursor? = null
+)
+
+
+data class VideoComment(
+    val id: String,
+    val authorName: String,
+    val authorAvatarUrl: String?,
+    val authorUrl: String?,
+    val text: String,
+    val publishedText: String?,
+    val likeCountText: String?,
+    val verifiedAuthor: Boolean,
+    val pinned: Boolean,
+    val heartedByCreator: Boolean,
+    val replyCount: Int?
+)
+
+data class VideoCommentsPage(
+    val comments: List<VideoComment>,
+    val nextPageToken: String?,
+    val totalCount: Int? = null,
+    val commentsDisabled: Boolean = false
+)
+
+
+/** Serializable value representation of every NewPipe playlist continuation field. */
+data class ExtractorPageCursor(
+    val url: String,
+    val id: String?,
+    val ids: List<String>?,
+    val cookies: Map<String, String>?,
+    val bodyBase64: String?
+)
+
+data class PlaylistDetails(
+    val title: String,
+    val thumbnailUrl: String?,
+    val description: String?,
+    val uploaderName: String?,
+    val uploaderUrl: String?,
+    val uploaderAvatarUrl: String?,
+    val videoCount: Long?
+)
+
+data class PlaylistVideoPage(
+    val details: PlaylistDetails?,
+    val videos: List<Video>,
+    val nextPageCursor: ExtractorPageCursor?
+)
