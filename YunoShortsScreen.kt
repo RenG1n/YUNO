@@ -484,7 +484,7 @@ fun YunoShortsScreen(
                         Box(
                             Modifier.fillMaxSize().clickable(enabled = active && mediaPlayer != null) {
                                 mediaPlayer?.let { activePlayer ->
-                                    if (activePlayer.isPlaying) activePlayer.pause() else activePlayer.play()
+                                    toggleYunoPlayback(activePlayer)
                                 }
                             }
                         )
@@ -529,7 +529,7 @@ fun YunoShortsScreen(
                             IconButton(
                                 onClick = {
                                     mediaPlayer?.let { player ->
-                                        if (player.isPlaying) player.pause() else player.play()
+                                        toggleYunoPlayback(player)
                                     }
                                 },
                                 modifier = Modifier.background(Color(0x66000000), CircleShape),
