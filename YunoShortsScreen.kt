@@ -307,7 +307,11 @@ fun YunoShortsScreen(
                                 if (player.currentMediaItem?.mediaId != requestedId) return
                                 when (playbackState) {
                                     Player.STATE_BUFFERING -> clipLoading = true
-                                    Player.STATE_READY, Player.STATE_ENDED -> clipLoading = false
+                                    Player.STATE_READY -> clipLoading = false
+                                    Player.STATE_ENDED -> {
+                                        clipLoading = false
+                                        playing = false
+                                    }
                                 }
                             }
 
@@ -316,6 +320,7 @@ fun YunoShortsScreen(
                                     clipError = playbackException.localizedMessage
                                         ?: "Не удалось воспроизвести Shorts."
                                     clipLoading = false
+                                    playing = false
                                 }
                             }
                         }
