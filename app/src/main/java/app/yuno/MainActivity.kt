@@ -164,28 +164,41 @@ private fun YunoApp() {
                 containerColor = YunoBackground,
                 bottomBar = {
                     if (destination != YunoDestination.SEARCH && destination != YunoDestination.SHORTS) {
-                        NavigationBar(containerColor = YunoSurface) {
-                            val items = listOf(
-                                YunoDestination.HOME to Icons.Filled.Home,
-                                YunoDestination.SHORTS to Icons.Filled.PlayArrow,
-                                YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
-                                YunoDestination.PROFILE to Icons.Filled.AccountCircle,
-                                YunoDestination.VPN to Icons.Filled.Shield
-                            )
-                            items.forEach { (item, icon) ->
-                                NavigationBarItem(
-                                    selected = destination == item,
-                                    onClick = { destination = item },
-                                    icon = { Icon(icon, contentDescription = item.label) },
-                                    label = { Text(item.label) },
-                                    colors = NavigationBarItemDefaults.colors(
-                                        selectedIconColor = YunoVisual.Accent,
-                                        selectedTextColor = YunoVisual.Text,
-                                        indicatorColor = Color(0x33FF557D),
-                                        unselectedIconColor = YunoVisual.Muted,
-                                        unselectedTextColor = YunoVisual.Muted
-                                    )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            NavigationBar(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .yunoGlass(RoundedCornerShape(30.dp)),
+                                containerColor = Color.Transparent,
+                                tonalElevation = 0.dp
+                            ) {
+                                val items = listOf(
+                                    YunoDestination.HOME to Icons.Filled.Home,
+                                    YunoDestination.SHORTS to Icons.Filled.PlayArrow,
+                                    YunoDestination.SUBSCRIPTIONS to Icons.Filled.Subscriptions,
+                                    YunoDestination.PROFILE to Icons.Filled.AccountCircle,
+                                    YunoDestination.VPN to Icons.Filled.Shield
                                 )
+                                items.forEach { (item, icon) ->
+                                    NavigationBarItem(
+                                        selected = destination == item,
+                                        onClick = { destination = item },
+                                        icon = { Icon(icon, contentDescription = item.label) },
+                                        label = { Text(item.label) },
+                                        colors = NavigationBarItemDefaults.colors(
+                                            selectedIconColor = YunoVisual.Accent,
+                                            selectedTextColor = YunoVisual.Text,
+                                            indicatorColor = Color(0x33FF557D),
+                                            unselectedIconColor = YunoVisual.Muted,
+                                            unselectedTextColor = YunoVisual.Muted
+                                        )
+                                    )
+                                }
                             }
                         }
                     }
