@@ -336,7 +336,6 @@ private fun YunoApp() {
                                     .navigationBarsPadding()
                                     .padding(horizontal = 12.dp, vertical = 2.dp)
                                     .clip(RoundedCornerShape(34.dp))
-                                    .background(Color(0xD91A1821))
                                     .then(
                                         if (liquidGlassEnabled) {
                                             Modifier.yunoGlass(
