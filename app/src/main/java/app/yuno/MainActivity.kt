@@ -336,14 +336,6 @@ private fun YunoApp() {
                                     .navigationBarsPadding()
                                     .padding(horizontal = 12.dp, vertical = 2.dp)
                                     .clip(RoundedCornerShape(34.dp))
-                                    .then(
-                                        if (liquidGlassEnabled) {
-                                            Modifier.yunoGlass(
-                                                RoundedCornerShape(34.dp),
-                                                cornerRadius = 34.dp
-                                            )
-                                        } else Modifier
-                                    )
                                     .padding(horizontal = 4.dp, vertical = 3.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -443,8 +435,9 @@ private fun YunoApp() {
                                                     else -> item.label
                                                 },
                                                 color = if (selected) Color.White else YunoVisual.Text,
-                                                fontSize = 9.5.sp,
-                                                lineHeight = 11.sp,
+                                                fontSize = 8.5.sp,
+                                                lineHeight = 10.sp,
+                                                letterSpacing = (-0.2).sp,
                                                 maxLines = 1,
                                                 softWrap = false
                                             )
